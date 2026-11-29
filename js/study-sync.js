@@ -416,17 +416,22 @@
       // Keep this call in the click handler so the browser permits the popup.
       window.Telegram.Login.auth({client_id:Number(config.botId),scope:['profile'],lang:'ru',nonce},async result=>{
         if(!result){
-          message='Вход отменён или не завершён. Попробуйте ещё раз.';
+          // Popup вернул пустой результат — чаще всего Telegram отклонил запрос на oauth.telegram.org.
+          // Причина №1 — в BotFather не прописан домен: /setdomain → disklay.github.io
+          // №2 — сбой Telegram на мобильном браузере/VPN. Сообщение Telegram «Authentication failed» как на скриншоте не доходит до нас.
+          message='Вход отменён. Если вы видели «Authentication failed» на oauth.telegram.org — проверьте домен бота в @BotFather (/setdomain → disklay.github.io), отключите VPN и попробуйте другой браузер (Chrome). Либо войдите по логину/паролю или QR-коду.';
           notify();
+          prepareLogin();
           return;
         }
         if(result.error){
           if(result.error==='popup_closed'){
-            message='Окно входа закрыто. Попробуйте ещё раз.';
+            message='Окно входа закрыто. На Xiaomi/Mi Browser разрешите всплывающие окна, отключите VPN и попробуйте ещё раз. Альтернатива — «Войти по QR-коду».';
             notify();
             return;
           }
-          message='Вход не завершён: '+String(result.error);
+          // Telegram вернул явную ошибку (например, domain_invalid, bot_invalid)
+          message='Telegram не подтвердил вход: '+String(result.error)+'. Проверьте домен в @BotFather и попробуйте снова без VPN.';
           notify();
           prepareLogin();
           return;
@@ -448,7 +453,8 @@
           return;
         }
         if(!result.id_token){
-          message='Вход отменён или не завершён. Попробуйте ещё раз.';notify();
+          message='Telegram не вернул токен. Отключите VPN/блокировщики, проверьте домен бота и повторите (или используйте QR-вход).';notify();
+          prepareLogin();
           return;
         }
         busy=true;notify();
@@ -462,9 +468,13 @@
           // network -> keep challenge for retry
           const msg=String(e.message);
           if(msg==='network'){
-            message='Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.';
+            message='Нет связи с сервером Medzo. Проверьте интернет и попробуйте ещё раз.';
+          } else if(msg==='auth' || msg==='request_failed'){
+            message='Сервер отклонил проверку Telegram (nonce/домен/подпись). Подождите 30 сек, обновите страницу и войдите снова; при повторе проверьте домен в @BotFather.';
+            challenge=null;
+            prepareLogin();
           } else {
-            message='Вход не удалось проверить. Попробуйте ещё раз.';
+            message='Вход не удалось проверить ('+msg+'). Попробуйте ещё раз без VPN.';
             challenge=null;
             prepareLogin();
           }
