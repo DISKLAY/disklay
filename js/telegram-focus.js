@@ -29,12 +29,7 @@
     } catch (_) { return false; }
   }
   function prefersFocus() {
-    // пользователь явно вышел — не навязываем
-    try {
-      if (sessionStorage.getItem(STORAGE_KEY) === 'off') return false;
-      // если явно включил — уважаем
-      if (sessionStorage.getItem(STORAGE_KEY) === 'on') return true;
-    } catch (_) {}
+    // в обязательных разделах вход обязателен — игнорируем сохранённый off
     return true;
   }
   function applyFocus(on) {
@@ -65,14 +60,16 @@
     if (isFocus()) disable();
     else enable();
   }
+  function syncFocus() {
+    if (isFocusEligibleRoute()) {
+      if (!isFocus()) enable();
+    } else {
+      if (isFocus()) disable();
+    }
+  }
   function autoEnableIfNeeded() {
-    if (!isTelegram()) return;
-    if (!isFocusEligibleRoute()) return;
-    if (!prefersFocus()) return;
-    // не включаем повторно если уже в фокусе
-    if (isFocus()) return;
-    // включаем только когда действительно в тренировке/теории, а не на дашборде
-    enable();
+    // обязательный вход — для всех устройств, без проверки Telegram
+    syncFocus();
   }
   function updateButton() {
     const btn = document.getElementById('tgFocusToggle');
@@ -88,10 +85,10 @@
     btn.type = 'button';
     btn.className = 'tg-focus-toggle';
     btn.setAttribute('aria-pressed', 'false');
-    btn.innerHTML = '<span class="tg-focus-toggle__icon" aria-hidden="true">⛶</span><span class="when-nofocus">На весь экран</span><span class="when-focus">☰ Меню</span>';
+    btn.innerHTML = '<span class="tg-focus-toggle__icon" aria-hidden="true">☰</span><span class="when-focus">Меню</span>';
     btn.addEventListener('click', function (e) {
       e.preventDefault();
-      toggle();
+      disable();
     });
     document.body.appendChild(btn);
     updateButton();
@@ -106,30 +103,21 @@
     toggle: toggle,
     autoEnableIfNeeded: autoEnableIfNeeded,
     applyFocus: applyFocus,
-    update: function () { if (isTelegram()) autoEnableIfNeeded(); }
+    syncFocus: syncFocus,
+    update: function () { syncFocus(); }
   };
 
   // Инициализация после DOM
   function init() {
     createButton();
-    // Если уже в фокусе по сохранённому состоянию — восстановим
-    try {
-      if (isTelegram() && sessionStorage.getItem(STORAGE_KEY) === 'on') applyFocus(true);
-    } catch (_) {}
+    syncFocus();
     // Наблюдаем смены хэша и рендеры
     window.addEventListener('hashchange', function () {
-      // сбрасываем ручной off при уходе с фокус-маршрута, чтобы при следующем заходе снова включился
-      if (!isFocusEligibleRoute()) {
-        try { if (sessionStorage.getItem(STORAGE_KEY) === 'off') { /* оставляем off до следующего eligible */ } } catch (_) {}
-      } else {
-        // зашли в новый eligible — если был off из-за предыдущего выхода, даём шанс снова автоматически?
-        // не сбрасываем сразу, пользователь сам решит
-        autoEnableIfNeeded();
-      }
+      syncFocus();
     });
     // AT.rerender вызывается после каждого рендера — подпишемся через MutationObserver на появление карточек
     const observer = new MutationObserver(function () {
-      if (isFocusEligibleRoute()) autoEnableIfNeeded();
+      syncFocus();
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
     // Также слушаем кастомное событие от вьюх
