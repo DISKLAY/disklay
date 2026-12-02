@@ -16,7 +16,6 @@
 .oral-select { min-height: 44px; max-width: 100%; padding: 8px 12px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; font: inherit; }
 .oral-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
 .oral-ticket-image { display: block; max-width: min(100%, 700px); margin: 16px auto; border-radius: 12px; }
-.oral-image-link { display: block; }
 .oral-rating-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 8px; margin: 14px 0 24px; }
 .oral-rating { padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .oral-rating strong { display: block; margin-bottom: 8px; }

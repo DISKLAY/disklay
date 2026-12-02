@@ -76,7 +76,7 @@
     const s = game.state.session;
     if (!s) { screen = 'setup'; return setupView(); }
     const known = s.order.filter(id => s.answers[id] === 'known').length, again = s.order.filter(id => s.answers[id] === 'again').length, unanswered = s.order.length - known - again;
-    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1></header><div class="ps-stats"><div><strong>' + known + '</strong><span>знаю и покажу</span></div><div><strong>' + again + '</strong><span>повторить</span></div><div><strong>' + unanswered + '</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">' + s.order.map((id, index) => '<div class="ps-summary-item"><span><small>№ ' + id + ' · ' + statusLabel(s.answers[id]) + '</small><strong lang="la">' + esc(skills.byId[id].latin) + '</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="' + index + '">Открыть</button></div>').join('') + '</div><div class="ps-summary-actions"><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button></div></section>';
+    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1></header><div class="ps-stats"><div><strong>' + known + '</strong><span>знаю и покажу</span></div><div><strong>' + again + '</strong><span>повторить</span></div><div><strong>' + unanswered + '</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">' + s.order.map((id, index) => '<div class="ps-summary-item'+(s.answers[id]==='known'?' ps-summary-item--known':s.answers[id]==='again'?' ps-summary-item--again':'')+'"><span><small>№ ' + id + ' · ' + statusLabel(s.answers[id]) + '</small><strong lang="la">' + esc(skills.byId[id].latin) + '</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="' + index + '">Открыть</button></div>').join('') + '</div><div class="ps-summary-actions"><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button></div></section>';
   }
   function jumpTop() { requestAnimationFrame(() => { const term = document.querySelector('.ps-term'); if (term) { term.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'auto' }); } }); }
   function syncSearch(view) {
@@ -225,21 +225,8 @@
         if (s && !s.finished) { const ok = await AT.ui.confirmDialog({ title: 'Начать новую подборку?', text: 'Текущая подборка будет заменена. Уже выставленные оценки и избранное сохранятся.', confirm: 'Начать' }); if (!ok) return; }
         if (sectionId ? game.startSection(sectionId) : game.start()) { screen = 'run'; AT.rerender(); jumpTop(); warn(); }
       }
-      function openMyoViewer(src, alt) {
-        let dlg = document.getElementById('myoImageViewer');
-        if (dlg) dlg.remove();
-        dlg = document.createElement('dialog');
-        dlg.id = 'myoImageViewer';
-        dlg.className = 'myo-viewer';
-        dlg.innerHTML = '<div class="myo-viewer__head"><span>' + esc(alt || 'Изображение') + '</span><button type="button" class="btn btn--ghost btn--sm" data-myo-viewer-close>Закрыть</button></div><img src="' + esc(src) + '" alt="' + esc(alt || '') + '"><p class="muted small" style="margin:10px 0 0">Нажмите вне картинки или Esc, чтобы закрыть</p>';
-        dlg.addEventListener('click', e => {
-          if (e.target === dlg || e.target.closest('[data-myo-viewer-close]')) dlg.close();
-        });
-        dlg.addEventListener('close', () => dlg.remove());
-        document.body.appendChild(dlg);
-        if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
-        dlg.querySelector('[data-myo-viewer-close]')?.focus();
-      }
+      // Увеличение — общий лайтбокс сайта.
+      function openMyoViewer(src, alt) { window.MedzoImageZoom ? window.MedzoImageZoom.open(src, alt) : console.warn('нет лайтбокса'); }
       view.addEventListener('click', async event => {
         const zoom = event.target.closest('[data-myo-zoom]');
         if (zoom) {

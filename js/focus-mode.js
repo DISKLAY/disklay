@@ -1,9 +1,8 @@
 /* Фокус-режим: во время тренировки или чтения теории интерфейс сайта скрыт —
-   на экране только материал и кнопка выхода к настройкам.
-   Включается в Telegram и на мобильных устройствах (мобильная раскладка +
-   сенсорный экран). Выход ведёт к настройкам тренировки и не сбрасывает
-   сессию: продолжить можно баннером «Продолжить», начать заново — из настроек.
-   На обычном десктопе всё как раньше. */
+   на экране только материал и кнопка выхода к настройкам. Выход ведёт к
+   настройкам тренировки и не сбрасывает сессию: продолжить можно баннером
+   «Продолжить», начать заново — из настроек.
+   Включается в Telegram и на любых маленьких экранах (мобильная раскладка). */
 (function () {
   'use strict';
   // Маршруты, целиком открывающиеся в фокус-режиме: прохождение тестов и
@@ -11,9 +10,8 @@
   const ROUTES_ALWAYS = ['run', 'anatomy-oral'];
   // Маршруты, где фокус нужен только на экране выполнения (не в настройках).
   const ROUTES_CONDITIONAL = ['anatomy-skills', 'myology'];
-  // Мобильная раскладка: тот же порог, на котором включается нижняя панель сайта.
+  // Маленький экран: тот же порог, на котором включается мобильная раскладка.
   const MOBILE_QUERY = '(max-width: 700px)';
-  const COARSE_QUERY = '(pointer: coarse)';
 
   function matches(query) {
     return !!(window.matchMedia && window.matchMedia(query).matches);
@@ -25,10 +23,9 @@
     return !!(app && app.initData);
   }
 
-  // Мобильный веб: телефон или планшет с сенсорным экраном в узкой раскладке.
-  // Узкое окно на десктопе с мышью интерфейс не скрывает.
-  function isMobileWeb() {
-    return matches(MOBILE_QUERY) && matches(COARSE_QUERY);
+  // Любой маленький экран: телефон, планшет и узкое окно на десктопе.
+  function isSmallScreen() {
+    return matches(MOBILE_QUERY);
   }
 
   let focus = false, btn = null, lastViewName = null, exercise = false;
@@ -68,7 +65,7 @@
   }
 
   function apply() {
-    const active = !!lastViewName && routeActive(lastViewName) && (isTelegram() || isMobileWeb());
+    const active = !!lastViewName && routeActive(lastViewName) && (isTelegram() || isSmallScreen());
     if (active === focus) { if (focus) label(); return; }
     focus = active;
     syncClasses();
@@ -105,7 +102,7 @@
 
   // Поворот экрана или изменение размера: включаем и выключаем режим на лету.
   if (window.matchMedia) {
-    [MOBILE_QUERY, COARSE_QUERY].forEach((query) => {
+    [MOBILE_QUERY].forEach((query) => {
       const media = window.matchMedia(query);
       const onChange = () => { if (lastViewName) apply(); };
       if (media.addEventListener) media.addEventListener('change', onChange);

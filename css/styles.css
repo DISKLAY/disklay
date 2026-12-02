@@ -1997,6 +1997,19 @@ html.focus-mode .main { padding-bottom: 104px; }
 @media (max-width: 700px) {
   .btn-text { display: none; }
 }
+
+/* Любой рисунок в контенте кликабелен: курсор-лупа, кроме служебных зон
+   и гистологии (там свой просмотрщик с метками). */
+.view img { cursor: zoom-in; }
+.histo-view img, .histo-image-dialog img, dialog img { cursor: auto; }
+
+/* Простой лайтбокс: рисунок вписан в экран, подпись снизу, закрытие кликом или Esc. */
+.img-lightbox { max-width: none; max-height: none; width: 100vw; height: 100vh; padding: 20px; border: 0; background: transparent; overflow: visible; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.img-lightbox:not([open]) { display: none; }
+.img-lightbox::backdrop { background: rgba(6, 8, 14, .86); backdrop-filter: blur(3px); }
+.img-lightbox img { max-width: 94vw; max-height: 86vh; width: auto; height: auto; border-radius: 10px; background: transparent; box-shadow: 0 24px 80px rgba(0, 0, 0, .5); }
+.img-lightbox__caption { margin: 0; max-width: 92vw; color: rgba(255, 255, 255, .82); font-size: .8rem; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .img-lightbox, .img-lightbox::backdrop { transition: none; } }
 .focus-exit { position: fixed; z-index: 60; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 40px; padding: 9px 18px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface); color: var(--text-2); font: inherit; font-size: .84rem; font-weight: 650; box-shadow: var(--shadow-lg); opacity: .68; transition: opacity .18s, color .18s; }
 .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; color: var(--primary); }
 @media (prefers-reduced-motion: reduce) { .focus-exit { transition: none; } }

@@ -127,7 +127,7 @@ test('уход с тренировки убирает режим и кнопку
 });
 
 test('на мобильном устройстве тренировка тоже открывается без интерфейса', () => {
-  const { mode, classList, appended } = make(false, { '(max-width: 700px)': true, '(pointer: coarse)': true });
+  const { mode, classList, appended } = make(false, { '(max-width: 700px)': true });
   mode.sync('run');
   assert.ok(classList.names.has('focus-mode'));
   assert.equal(appended.length, 1);
@@ -139,15 +139,15 @@ test('на мобильном устройстве тренировка тоже
   assert.equal(appended.length, 1);
 });
 
-test('узкое окно на десктопе с мышью интерфейс не скрывает', () => {
+test('любой маленький экран включает фокус, включая узкое окно на десктопе', () => {
   const { mode, classList, appended } = make(false, { '(max-width: 700px)': true, '(pointer: coarse)': false });
   mode.sync('run');
-  assert.ok(!classList.names.has('focus-mode'));
-  assert.equal(appended.length, 0);
+  assert.ok(classList.names.has('focus-mode'), 'узкое окно с мышью тоже в фокусе');
+  assert.equal(appended.length, 1);
 });
 
 test('при повороте экрана режим переключается на лету через слушатели media', () => {
-  const { mode, classList, appended, flip } = make(false, { '(max-width: 700px)': false, '(pointer: coarse)': true });
+  const { mode, classList, appended, flip } = make(false, { '(max-width: 700px)': false });
   mode.sync('run');
   assert.ok(!classList.names.has('focus-mode'));
   // Поворот в портрет: раскладка стала мобильной — режим включился сам.
@@ -259,4 +259,23 @@ test('на мобильных слова навигации заменяются
   assert.match(study, /btn-text">Назад</);
   assert.match(study, /btn-text">Далее</);
   assert.match(study, /btn-text">Продолжить</);
+});
+
+test('кнопки самооценки прозрачно цветные: зелёная и красная заливки', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'anatomy-skills.css'), 'utf8');
+  assert.match(css, /\.ps-mark--known \{ --btn-bg:color-mix\(in srgb, var\(--ok\) 16%, transparent\)/);
+  assert.match(css, /\.ps-mark--again \{ --btn-bg:color-mix\(in srgb, var\(--rose\) 16%, transparent\)/);
+  assert.match(css, /\.ps-mark--known\.is-active \{ --btn-bg:color-mix\(in srgb, var\(--ok\) 30%/);
+  assert.match(css, /\.ps-mark--again\.is-active \{ --btn-bg:color-mix\(in srgb, var\(--rose\) 30%/);
+});
+
+test('итоги подборки подкрашивают навыки по оценке', () => {
+  const root = path.join(__dirname, '..');
+  for (const name of ['js/views-anatomy-skills.js', 'js/views-myology.js']) {
+    const src = fs.readFileSync(path.join(root, name), 'utf8');
+    assert.match(src, /ps-summary-item'\+\(s\.answers\[id\]==='known'\?' ps-summary-item--known':s\.answers\[id\]==='again'\?' ps-summary-item--again':''\)/, name);
+  }
+  const css = fs.readFileSync(path.join(root, 'css', 'anatomy-skills.css'), 'utf8');
+  assert.match(css, /\.ps-summary-item--known \{/);
+  assert.match(css, /\.ps-summary-item--again \{/);
 });
