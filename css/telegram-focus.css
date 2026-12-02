@@ -43,7 +43,7 @@ html:not(.telegram-mini-app):not(.tg-focus) .tg-focus-toggle { display: none !im
 html.tg-focus .tg-focus-toggle .when-focus { display: inline; }
 html.tg-focus .tg-focus-toggle .when-nofocus { display: none; }
 
-/* ФОКУС: прячем хром */
+/* ФОКУС: прячем хром — остаётся только карточка теста/навыка и кнопка выхода */
 html.tg-focus .topbar,
 html.tg-focus .course-sidebar,
 html.tg-focus .course-backdrop,
@@ -51,22 +51,35 @@ html.tg-focus .context-nav,
 html.tg-focus .mobile-nav,
 html.tg-focus .footer,
 html.tg-focus #syncAlert,
-html.tg-focus #offlineBanner {
+html.tg-focus #offlineBanner,
+html.tg-focus .course-sidebar__heading,
+html.tg-focus .context-nav,
+html.tg-focus #courseSwitch,
+html.tg-focus #topbarProfile {
   display: none !important;
+}
+html.tg-focus {
+  background: var(--bg);
+}
+html.tg-focus body {
+  background: var(--bg);
 }
 html.tg-focus .app-layout {
   display: block;
   max-width: none;
+  background: var(--bg);
 }
 html.tg-focus .content-shell {
   width: 100%;
   max-width: none;
   margin: 0;
+  padding: 0;
 }
 html.tg-focus .main {
   max-width: 860px;
   margin: 0 auto;
-  padding: 10px 14px 88px;
+  padding: 44px 14px 88px;
+  min-height: 100dvh;
 }
 html.tg-focus .view {
   max-width: 760px;
@@ -76,9 +89,24 @@ html.tg-focus .view {
 html.tg-focus .ps-card,
 html.tg-focus .histo-card,
 html.tg-focus .ps-panel,
-html.tg-focus .histo-panel {
+html.tg-focus .histo-panel,
+html.tg-focus .myo-panel,
+html.tg-focus .question,
+html.tg-focus .runner {
   box-shadow: none;
   border-color: var(--border);
+}
+html.tg-focus .ps-run-top,
+html.tg-focus .histo-run-top,
+html.tg-focus .runner__top {
+  position: sticky;
+  top: 6px;
+  z-index: 5;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(8px);
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
 }
 
 /* На десктопе оставляем чуть больше полей */

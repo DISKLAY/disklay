@@ -49,10 +49,23 @@
       '<details class="ps-data"><summary>О данных</summary><p>Навыки, оценки и заметки сохраняются в этом браузере. Оценки синхронизируются при входе в аккаунт; при конфликте выберите версию в профиле. Самооценка не начисляет очков. Подсказки — ориентир, сверяйтесь с атласом.</p><button type="button" data-ps="reset">Сбросить оценки</button></details>';
     return html;
   }
+  const tabletByGroup = {
+    face: ['embedded-p7-0.jpeg','embedded-p8-0.jpeg'],
+    chewing: ['embedded-p7-0.jpeg'],
+    neck: ['embedded-p1-0.jpeg','embedded-p3-0.jpeg','embedded-p5-0.jpeg','embedded-p10-0.jpeg'],
+    back: ['embedded-p11-0.jpeg','embedded-p13-0.jpeg','embedded-p15-0.jpeg'],
+    chest: ['embedded-p16-0.jpeg','embedded-p18-0.jpeg'],
+    diaphragm: [],
+    abdomen: ['embedded-p16-0.jpeg'],
+    upper: ['embedded-p20-0.jpeg','embedded-p21-0.jpeg','embedded-p22-0.jpeg','embedded-p24-0.jpeg'],
+    lower: ['embedded-p28-0.jpeg','embedded-p29-0.jpeg','embedded-p30-0.jpeg','embedded-p26-0.jpeg','embedded-p26-1.jpeg'],
+    topography: ['embedded-p36-0.jpeg','embedded-p38-0.jpeg']
+  };
   function referencesView(item) {
-    if (!item.references.length) return '';
-    return '<details class="ps-reference"><summary>Свериться с рисунком (' + item.references.length + ' ' + (item.references.length === 1 ? 'вариант' : 'варианта') + ')</summary>' +
-      item.references.map(r => '<div class="ps-reference-row"><strong>Вариант ' + r.variant + ' · стр. ' + r.page + '</strong><img src="' + folder + 'variant-' + r.variant + '-pages/' + pad(r.page) + '.webp" alt="Навык № ' + item.id + ' · вариант ' + r.variant + ', страница ' + r.page + ': рисунок с подписью" loading="lazy"></div>').join('') +
+    const tablets = tabletByGroup[item.group] || [];
+    if (!tablets.length) return '';
+    return '<details class="ps-reference"><summary>Свериться с планшетом (' + tablets.length + ')</summary>' +
+      tablets.map((file, idx) => '<div class="ps-reference-row"><strong>Планшет ' + (idx+1) + '</strong><button type="button" class="myo-figure__btn" data-myo-zoom="' + esc(folder + 'tablets/' + file) + '" data-myo-zoom-alt="Планшет ' + esc(item.group) + '"><img src="' + esc(folder + 'tablets/' + file) + '" alt="Планшет ' + esc(item.group) + '" loading="lazy"></button></div>').join('') +
       '</details>';
   }
   function runView() {
@@ -62,7 +75,7 @@
     return '<div class="ps-run-top"><button type="button" class="ps-back" data-ps="setup">← К настройкам</button><span>НАВЫК ' + (s.index + 1) + ' / ' + s.order.length + '</span></div>' +
       '<div class="ps-progress" role="progressbar" aria-label="Позиция в подборке" aria-valuemin="1" aria-valuemax="' + s.order.length + '" aria-valuenow="' + (s.index + 1) + '"><span style="width:' + ((s.index + 1) / s.order.length * 100) + '%"></span></div>' +
       '<article class="ps-card"><div class="ps-card-head"><span class="ps-eyebrow">НАВЫК № ' + item.id + '</span><button class="ps-favorite' + (fav ? ' is-active' : '') + '" data-ps="favorite" data-id="' + item.id + '" aria-label="' + (fav ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + fav + '" type="button">' + (fav ? '★' : '☆') + '</button></div>' +
-      '<h1 tabindex="-1" class="ps-term" lang="la">' + esc(item.latin) + '</h1>' + (s.index === 0 ? '<p class="ps-prompt">Переведите и покажите структуру, затем сверьте себя с атласом.</p>' : '') +
+      '<h1 tabindex="-1" class="ps-term" lang="la">' + esc(item.latin) + '</h1>' +
       (s.index===0?'<p class="ps-prompt ps-prompt--kbd">Клавиатура: 1 — знаю, 2 — повторить, H — подсказка, ← / → — назад / далее, Enter — далее.</p>':'') +
       '<div class="ps-hint">' + (showHint ? '<strong tabindex="-1" data-ps-hint-result>Ориентир:</strong> ' + esc(item.hint) : '<button type="button" class="ps-hint__button" data-ps="hint"><span aria-hidden="true">✧</span> Подсказка</button>') + '</div>' +
       referencesView(item) +

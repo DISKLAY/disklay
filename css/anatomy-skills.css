@@ -147,3 +147,5 @@
     .ps-section__train { margin:0 0 3px 27px; min-width:0; max-width:calc(100% - 27px); white-space:normal; }
   }
 }
+.skills-hub-switch { display:flex; justify-content:flex-end; margin:10px 0; }
+.skills-hub-switch .btn { font-size:.78rem; }
