@@ -173,7 +173,6 @@
   AT.views.myology = function (params) {
     const section = ['skills', 'questions'].includes(params.section) ? params.section : 'skills';
     // Экран настройки — обычная страница; сам прогон навыков — фокус-режим.
-    if (window.MedzoFocusMode) window.MedzoFocusMode.setExercise(section === 'skills' && screen === 'run');
     const body = section === 'skills' ? (screen === 'run' ? runView() : screen === 'summary' ? summaryView() : setupView()) : questionsView();
     // Внутри объединённой страницы навыков шапку и отступы даёт общий каркас,
     // поэтому собственный заголовок показываем только на странице теории.

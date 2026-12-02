@@ -298,7 +298,7 @@
       '<span class="topic__go">' + icon('chevronRight') + '</span></a>';
   }
 
-  function resumeBanner() {
+  function resumeBanner(cta) {
     const active = AT.currentSession();
     if (active) {
       const aq = AT.sessionQuestions(active);
@@ -310,7 +310,7 @@
         '<span class="banner__icon">' + icon(active.mode === 'exam' ? 'exam' : 'play') + '</span>' +
         '<span class="banner__body"><strong>' + (active.mode === 'exam' ? 'Незаконченный экзамен' : 'Незаконченная тренировка') + '</strong>' +
         '<span>Отвечено ' + answered + ' из ' + aq.length + ' · ' + esc(active.label || sessionLabel(active.topicIds)) + '</span></span>' +
-        '<span class="banner__cta"><span class="btn-text">Продолжить</span>' + icon('chevronRight') + '</span></a>';
+        '<span class="banner__cta"><span class="btn-text">' + esc(cta || 'Продолжить') + '</span>' + icon('chevronRight') + '</span></a>';
     }
     return '';
   }
@@ -343,6 +343,7 @@
 
     let html = '<div class="view">';
     html += pageHead('Тренировка тестов', AT.keyApi.count() === 0 ? 'Ключа у этой базы нет — работайте с самооценкой.' : '', '#/tests');
+    html += resumeBanner('Продолжить тест');
     html += '<div class="panel">' +
       '<div class="panel__block"><div class="panel__label">Темы</div>' +
       topicChips(s.topics, 'toggle-topic-train') +
@@ -636,7 +637,6 @@
       (hint ? '<span class="badge badge--accent">верных: ' + answer.answers.length + '</span>' : '') +
       keyWarningBadge(q) + favoriteButton(q) + '</div>' +
       '<h2 class="question__text">' + esc(q.text) + '</h2>' +
-      '<p class="question__hint">' + (isExam ? 'Можно вернуться к вопросу позже' : 'Выберите все правильные варианты') + '</p>' +
       '<div class="options">';
 
     AT.optionOrder(session, q).forEach((originalIndex, i) => {
@@ -649,8 +649,8 @@
       html += '<div class="question__actions">';
       if (!revealed) {
         html += '<button class="btn btn--primary" data-action="check"' + (entry.selected.length ? '' : ' disabled') + '>' +
-          icon('check') + (answer ? 'Проверить' : 'К самооценке') + '</button>';
-        html += '<button class="btn btn--ghost" data-action="skip">Пропустить</button>';
+          icon('check') + '<span class="btn-text">' + (answer ? 'Проверить' : 'К самооценке') + '</span></button>';
+        html += '<button class="btn btn--ghost" data-action="skip"><span class="btn-text">Пропустить</span><span class="btn-text-mobile">skip</span></button>';
         html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>';
         html += (session.index === 0 && !coarsePointer ? '<span class="question__kb"><kbd>1</kbd>–<kbd>' + q.options.length + '</kbd> выбор, <kbd>Enter</kbd> проверить</span>' : '');
       } else {

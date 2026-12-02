@@ -75,7 +75,6 @@
   }
   AT.views.anatomySkills=function(params){
     // Экран настройки — обычная страница; сам прогон — фокус-режим.
-    if (window.MedzoFocusMode) window.MedzoFocusMode.setExercise(screen==='run');
     // Внутри объединённой страницы навыков шапку даёт общий каркас.
     const embedded=params && params.colloquium==='1' && params.embedded==='1';
     const html='<div class="view ps-view'+(embedded?' ps-view--embedded':'')+'">'+(screen==='run'?runView():screen==='summary'?summaryView():setupView(embedded))+'</div>';

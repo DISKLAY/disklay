@@ -23,7 +23,6 @@
   const BANK_BY_MODULE = { '1': '1', '2': '2', 'credit-1': '1' };
 
   AT.views.anatomySkillsAll = function (params) {
-    if (window.MedzoFocusMode) window.MedzoFocusMode.setExercise(false);
     const fromParam = params && banks[params.colloquium] ? params.colloquium : null;
     const id = fromParam || BANK_BY_MODULE[AT.colloquium.id] || null;
     if (!id) {
