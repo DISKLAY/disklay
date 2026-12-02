@@ -19,30 +19,19 @@
   const resolveId = () => {
     const cur = AT.colloquium && AT.colloquium.id;
     if (cur && banks[cur]) return cur;
-    // фолбэк: для стоматов и прочих без навыков — показываем их отсутствие, не первый
     if (cur && !banks[cur]) return null;
     return '1';
   };
   AT.views.anatomySkillsAll = function (params) {
-    // params.colloquium игнорируем — источник один: выбранная база
     const id = resolveId();
-    const heads = {
-      '1': ['Кости и их соединения', ''],
-      '2': ['Мышцы, фасции, топография', '']
-    };
     if (!id) {
       return {
         title: 'Практические навыки',
-        html: '<div class="view skills-hub-view"><header class="skills-hub-head"><span class="theory-eyebrow">АНАТОМИЯ · НАВЫКИ</span><h1>Практические навыки</h1><p>Для базы «' + esc(AT.colloquium.name) + '» практические навыки не предусмотрены.</p></header>' +
-              '<div class="card card--pad"><p>Смените базу в разделе «Тренировка · Базы», если нужен другой коллоквиум.</p><a class="btn btn--primary" href="#/tests">К базам</a></div></div>'
+        html: '<div class="view skills-hub-view"><div class="card card--pad"><p>Для базы «' + esc(AT.colloquium.name) + '» практические навыки не предусмотрены.</p><a class="btn btn--primary" href="#/tests">К базам</a></div></div>'
       };
     }
     const bank = banks[id];
-    const [title, lead] = heads[id] || ['Практические навыки', ''];
-    const html = '<div class="view skills-hub-view">' +
-      '<header class="skills-hub-head"><span class="theory-eyebrow">АНАТОМИЯ · НАВЫКИ</span><h1>' + esc(title) + '</h1>' + (lead ? '<p>' + esc(lead) + '</p>' : '') + '</header>' +
-      '<div data-skills-host></div>' +
-      '</div>';
+    const html = '<div class="view skills-hub-view"><div data-skills-host></div></div>';
     return {
       title: 'Практические навыки',
       html,
