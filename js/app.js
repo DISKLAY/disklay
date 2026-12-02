@@ -204,18 +204,23 @@
   // Лента тренировки — короткая и постоянная: тесты, экзамен, навыки, билеты
   // (если они есть у базы), ошибки. Теория сюда не дублируется — для неё есть
   // отдельный раздел «Теория», а «Навыки» — один пункт на оба коллоквиума.
+  function hasExam() { return !!(AT.colloquium && AT.colloquium.examAvailable); }
+  function hasSkills() {
+    const id = AT.colloquium && AT.colloquium.id;
+    return id === '1' || id === '2';
+  }
+  function hasTickets() {
+    const id = AT.colloquium && AT.colloquium.id;
+    return id === '1';
+  }
   function trainingSections() {
     const sections = [
       { key: 'tests', label: 'Базы', href: '#/tests' },
-      { key: 'train', label: 'Тесты', href: '#/train' },
-      { key: 'exam', label: AT.colloquium.kind === 'credit' ? 'Пробный зачёт' : 'Экзамен', href: '#/exam' }
+      { key: 'train', label: 'Тесты', href: '#/train' }
     ];
-    // Материалы (навыки, билеты, карточки) есть только у первого семестра —
-    // у остальных баз пункты не показываем, чтобы лента не пухла пустыми ссылками.
-    if (Number(AT.colloquium.semester) === 1) {
-      sections.push({ key: 'skills', label: 'Навыки', href: '#/anatomy-skills', match: r => r.name === 'anatomy-skills' });
-      sections.push({ key: 'tickets', label: 'Билеты', href: '#/anatomy-oral?section=tickets', match: r => r.name === 'anatomy-oral' && r.params.section === 'tickets' });
-    }
+    if (hasExam()) sections.push({ key: 'exam', label: AT.colloquium.kind === 'credit' ? 'Пробный зачёт' : 'Экзамен', href: '#/exam' });
+    if (hasSkills()) sections.push({ key: 'skills', label: 'Навыки', href: '#/anatomy-skills', match: r => r.name === 'anatomy-skills' });
+    if (hasTickets()) sections.push({ key: 'tickets', label: 'Билеты', href: '#/anatomy-oral?section=tickets', match: r => r.name === 'anatomy-oral' && r.params.section === 'tickets' });
     sections.push({ key: 'mistakes', label: 'Ошибки', href: '#/mistakes' });
     return sections;
   }

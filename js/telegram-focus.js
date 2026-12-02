@@ -1,6 +1,6 @@
 /* Telegram Mini App — фокус-режим для тренировок/теории.
    Показываем только контент, прячем топбар/сайдбар/футер.
-   Кнопка .tg-focus-toggle возвращает интерфейс. */
+   Вход обязателен, кнопки нет. */
 (function () {
   'use strict';
   const STORAGE_KEY = 'medzo-tg-focus';
@@ -28,16 +28,10 @@
       return false;
     } catch (_) { return false; }
   }
-  function prefersFocus() {
-    // в обязательных разделах вход обязателен — игнорируем сохранённый off
-    return true;
-  }
   function applyFocus(on) {
     const html = document.documentElement;
     if (on) html.classList.add('tg-focus');
     else html.classList.remove('tg-focus');
-    // обновим текст кнопки
-    updateButton();
     try {
       if (isTelegram() && window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.expand === 'function') {
         // расширяем WebApp при входе в фокус
@@ -71,28 +65,6 @@
     // обязательный вход — для всех устройств, без проверки Telegram
     syncFocus();
   }
-  function updateButton() {
-    const btn = document.getElementById('tgFocusToggle');
-    if (!btn) return;
-    const inFocus = isFocus();
-    btn.setAttribute('aria-pressed', String(inFocus));
-    btn.setAttribute('aria-label', inFocus ? 'Показать меню и навигацию' : 'Скрыть интерфейс, оставить тренажёр');
-  }
-  function createButton() {
-    if (document.getElementById('tgFocusToggle')) return;
-    const btn = document.createElement('button');
-    btn.id = 'tgFocusToggle';
-    btn.type = 'button';
-    btn.className = 'tg-focus-toggle';
-    btn.setAttribute('aria-pressed', 'false');
-    btn.innerHTML = '<span class="tg-focus-toggle__icon" aria-hidden="true">☰</span><span class="when-focus">Меню</span>';
-    btn.addEventListener('click', function (e) {
-      e.preventDefault();
-      disable();
-    });
-    document.body.appendChild(btn);
-    updateButton();
-  }
   // публичный API для app.js
   window.MedzoTelegramFocus = {
     isTelegram: isTelegram,
@@ -109,7 +81,6 @@
 
   // Инициализация после DOM
   function init() {
-    createButton();
     syncFocus();
     // Наблюдаем смены хэша и рендеры
     window.addEventListener('hashchange', function () {

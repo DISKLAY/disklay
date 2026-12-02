@@ -156,13 +156,16 @@
       statCard('Ошибки', mistakes, mistakes ? 'в работе' : 'нет', 'mistakes') +
       '</div>';
 
+    const hasSkillsDash = AT.colloquium && (AT.colloquium.id === '1' || AT.colloquium.id === '2');
+    const hasTicketsDash = AT.colloquium && AT.colloquium.id === '1';
     html +=
       '<section class="section">' +
       '<div class="section__head"><h2>Режимы</h2></div>' +
       '<div class="mode-grid">' +
-      modeCard('Тренировка', 'Тесты и экзамен', 'train', '#/tests', 'primary') +
+      modeCard('Тренировка', AT.colloquium.examAvailable ? 'Тесты и экзамен' : 'Тесты', 'train', '#/tests', 'primary') +
+      (hasSkillsDash ? modeCard('Навыки', AT.colloquium.id === '2' ? 'Миология' : 'Остеология и суставы', 'anatomy', '#/anatomy-skills', 'violet') : '') +
+      (hasTicketsDash ? modeCard('Билеты', 'Устный опрос', 'exam', '#/anatomy-oral?section=tickets', 'violet') : '') +
       modeCard('Теория', 'Конспекты · 72 темы', 'book', '#/theory', 'violet') +
-      modeCard('Навыки', '1 и 2 коллоквиумы', 'anatomy', '#/theory?section=skills', 'violet') +
       modeCard('Статистика', 'По темам', 'stats', '#/stats', 'teal') +
       modeCard('Портфель', 'Избранное', 'star', '#/portfolio', 'primary') +
       '</div></section>';

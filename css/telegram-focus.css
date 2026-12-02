@@ -1,41 +1,7 @@
 /* Telegram Mini App — фокус-режим: прячем лишний хром при тренировке/теории.
    Включается только когда сайт открыт из Telegram (window.MedzoTelegramLaunch).
-   Возврат — кнопкой .tg-focus-toggle. */
-.tg-focus-toggle {
-  position: fixed;
-  z-index: 60;
-  bottom: max(14px, env(safe-area-inset-bottom, 14px));
-  right: 14px;
-  top: auto;
-  display: none; /* покажем только в фокусе как кнопку выхода */
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 7px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 96%, transparent);
-  backdrop-filter: blur(10px) saturate(140%);
-  box-shadow: var(--shadow-md);
-  color: var(--text);
-  font-size: .78rem;
-  font-weight: 800;
-  letter-spacing: .01em;
-  cursor: pointer;
-}
-.tg-focus-toggle:hover { border-color: var(--primary-border); color: var(--primary); }
-.tg-focus-toggle:active { transform: scale(.98); }
-.tg-focus-toggle__icon { font-size: .95rem; line-height: 1; }
-
-/* Кнопка видна только в фокусе — для выхода */
-html.tg-focus .tg-focus-toggle { display: inline-flex; }
-html:not(.tg-focus) .tg-focus-toggle { display: none !important; }
-
-/* Состояния надписи */
-.tg-focus-toggle .when-focus { display: none; }
-.tg-focus-toggle .when-nofocus { display: inline; }
-html.tg-focus .tg-focus-toggle .when-focus { display: inline; }
-html.tg-focus .tg-focus-toggle .when-nofocus { display: none; }
+   Вход обязателен, кнопка убрана. */
+/* кнопка убрана — вход в фокус обязателен */
 
 /* ФОКУС: прячем хром — остаётся только карточка теста/навыка и кнопка выхода */
 html.tg-focus .topbar,
@@ -47,7 +13,6 @@ html.tg-focus .footer,
 html.tg-focus #syncAlert,
 html.tg-focus #offlineBanner,
 html.tg-focus .course-sidebar__heading,
-html.tg-focus .context-nav,
 html.tg-focus #courseSwitch,
 html.tg-focus #topbarProfile {
   display: none !important;
@@ -72,7 +37,7 @@ html.tg-focus .content-shell {
 html.tg-focus .main {
   max-width: 860px;
   margin: 0 auto;
-  padding: 44px 14px 88px;
+  padding: 14px 14px 24px;
   min-height: 100dvh;
 }
 html.tg-focus .view {
