@@ -119,3 +119,34 @@
     .ps-section__train { margin:0 0 3px 27px; min-width:0; max-width:calc(100% - 27px); white-space:normal; }
   }
 }
+
+/* Планшет вместо фото-сверки: фото макета с метками-цифрами, точка подсвечивает
+   метку навыка. Клик по картинке не открывает лайтбокс — точка важнее чистого зума. */
+.ps-reference--plate { padding: 0; }
+.ps-reference--plate summary { padding: 12px 14px; }
+.plate { position: relative; display: block; line-height: 0; }
+.plate img { width: 100%; height: auto; display: block; border-radius: 0 0 10px 10px; }
+.plate-dot {
+  position: absolute; z-index: 2; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  border-radius: 50%; border: 3px solid var(--primary, #4f46e5);
+  background: color-mix(in srgb, var(--primary, #4f46e5) 30%, transparent);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 2px 10px rgba(0, 0, 0, .45);
+  pointer-events: none; line-height: 1;
+}
+.plate-dot::after {
+  content: ''; position: absolute; inset: -6px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--primary, #4f46e5) 65%, transparent);
+  animation: plate-pulse 1.8s ease-out infinite;
+}
+@keyframes plate-pulse {
+  0% { transform: scale(.7); opacity: 1; }
+  75%, 100% { transform: scale(1.5); opacity: 0; }
+}
+.plate-dot__num {
+  position: absolute; left: 50%; top: -14px; transform: translateX(-50%);
+  padding: 1px 6px; border-radius: 8px; background: var(--primary, #4f46e5); color: #fff;
+  font-size: .68rem; font-weight: 800; line-height: 1.35; white-space: nowrap;
+}
+.plate-legend { margin: 0; padding: 10px 14px 12px; font-size: .82rem; color: var(--text-2); line-height: 1.5; }
+.plate-legend__note { color: var(--muted, #8a8a93); font-style: italic; }
+@media (prefers-reduced-motion: reduce) { .plate-dot::after { animation: none; } }

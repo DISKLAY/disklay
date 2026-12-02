@@ -1988,6 +1988,7 @@ html.focus-mode:not(.ui-revealed) .footer,
 html.focus-mode:not(.ui-revealed) .sync-alert,
 html.focus-mode:not(.ui-revealed) .anatomy-training-nav,
 html.focus-mode:not(.ui-revealed) .oral-head,
+html.focus-mode:not(.ui-revealed) .histo-nav,
 html.focus-mode:not(.ui-revealed) .runner [data-action="exit"],
 html.focus-mode:not(.ui-revealed) .ps-run-top .ps-back { display: none !important; }
 html.focus-mode .course-sidebar,

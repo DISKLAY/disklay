@@ -1,7 +1,8 @@
 /* Фокус-режим: во время тренировки или чтения теории интерфейс сайта скрыт —
    на экране только материал и кнопка «Интерфейс».
    Распространяется на все разделы тренировки без исключений: прохождение,
-   выбор базы, настройка тестов и экзамена, ошибки, навыки, теория.
+   выбор базы, настройка тестов и экзамена, ошибки, навыки, теория — и на
+   тренировки гистологии (препараты, структуры, тесты по теории, ошибки).
    Включается в Telegram и на любых маленьких экранах (мобильная раскладка).
    Кнопка возвращает интерфейс и скрывает его обратно; сессия при этом не
    сбрасывается — продолжить можно баннером «Продолжить», сбросить — начав
@@ -26,10 +27,17 @@
     return matches(MOBILE_QUERY);
   }
 
-  let focus = false, revealed = false, btn = null, lastViewName = null;
+  let focus = false, revealed = false, btn = null, lastViewName = null, lastSection = null;
 
-  function routeActive(viewName) {
-    return ['run', 'tests', 'train', 'exam', 'mistakes', 'anatomy-skills', 'myology', 'anatomy-oral'].indexOf(viewName) !== -1;
+  // Тренировочные разделы анатомии — весь маршрут целиком.
+  const ROUTES_ALWAYS = ['run', 'tests', 'train', 'exam', 'mistakes', 'anatomy-skills', 'myology', 'anatomy-oral'];
+  // Гистология — один маршрут с разделами: фокус только в тренировках
+  // (препараты, структуры, тесты по теории, ошибки); атлас и статистика — нет.
+  const HISTO_TRAINING = ['setup', 'structures', 'theory', 'errors'];
+
+  function routeActive(viewName, section) {
+    if (viewName === 'histology') return HISTO_TRAINING.indexOf(section || 'setup') !== -1;
+    return ROUTES_ALWAYS.indexOf(viewName) !== -1;
   }
 
   function syncClasses() {
@@ -53,7 +61,7 @@
   }
 
   function apply() {
-    const active = !!lastViewName && routeActive(lastViewName) && (isTelegram() || isSmallScreen());
+    const active = !!lastViewName && routeActive(lastViewName, lastSection) && (isTelegram() || isSmallScreen());
     if (active === focus) { if (focus) label(); return; }
     focus = active;
     if (!focus) revealed = false;
@@ -77,8 +85,9 @@
     label();
   }
 
-  function sync(viewName) {
+  function sync(viewName, section) {
     lastViewName = viewName;
+    lastSection = section || null;
     apply();
   }
 

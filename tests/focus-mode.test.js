@@ -154,7 +154,7 @@ test('подключение: скрипт на странице, в кэше, �
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
-  assert.match(app, /MedzoFocusMode\.sync\(viewName\)/);
+  assert.match(app, /MedzoFocusMode\.sync\(viewName, viewName === 'histology' \? \(route\.params\.section \|\| 'setup'\) : null\)/);
   assert.match(html, /<script src="js\/focus-mode\.js\?v=/);
   assert.match(sw, /'\.\/js\/focus-mode\.js\?v=/);
   assert.match(css, /html\.focus-mode:not\(\.ui-revealed\) \.topbar/);

@@ -51,7 +51,32 @@
       '<details class="ps-data"><summary>О данных</summary><p>Навыки, оценки и заметки сохраняются в этом браузере и синхронизируются при входе в аккаунт.</p><button type="button" data-ps="reset">Сбросить оценки</button></details>';
     return html;
   }
+  /* Планшет вместо фото-сверки: фотография макета с пронумерованными метками.
+     Навык → (планшет, метки) берётся из js/myology-plates.js; координаты меток
+     отмечены точками. Если у навыка нет планшета — остаётся прежний рисунок-скан. */
+  function plateView(item) {
+    const P = window.MedzoMyologyPlates;
+    const mapping = P && P.skills && P.skills[item.id];
+    if (!mapping) return null;
+    const plate = P.plates[mapping.plate];
+    if (!plate) return null;
+    const coords = (P.pins && P.pins[mapping.plate]) || {};
+    const dots = mapping.pins.map(num => {
+      const c = coords[num];
+      if (!c) return '';
+      return '<span class="plate-dot" style="left:' + c[0] + '%;top:' + c[1] + '%"><span class="plate-dot__num" aria-hidden="true">' + num + '</span></span>';
+    }).join('');
+    const legend = mapping.pins.map(num => '№ ' + num + ' — ' + (plate.labels[num] || 'метка без подписи')).join('; ');
+    const missing = mapping.pins.filter(num => !coords[num]).length;
+    return '<details class="ps-reference ps-reference--plate" open>' +
+      '<summary>Свериться с планшетом «' + esc(plate.title) + '»</summary>' +
+      '<div class="plate" data-plate="' + mapping.plate + '"><img src="assets/anatomy/myology/plates/' + plate.file + '" alt="Планшет «' + esc(plate.title) + '»: навык № ' + item.id + ' — метка ' + mapping.pins.join(', ') + '" loading="lazy" data-zoom-skip>' + dots + '</div>' +
+      '<p class="plate-legend">На планшете: ' + esc(legend) + '.' + (missing ? ' <span class="plate-legend__note">Позиция метки уточняется — ориентируйтесь по цифрам на фото.</span>' : '') + '</p>' +
+      '</details>';
+  }
   function referencesView(item) {
+    const plate = plateView(item);
+    if (plate) return plate;
     if (!item.references.length) return '';
     return '<details class="ps-reference"><summary>Свериться с рисунком (' + item.references.length + ' ' + (item.references.length === 1 ? 'вариант' : 'варианта') + ')</summary>' +
       item.references.map(r => '<div class="ps-reference-row"><strong>Вариант ' + r.variant + ' · стр. ' + r.page + '</strong><img src="' + folder + 'variant-' + r.variant + '-pages/' + pad(r.page) + '.webp" alt="Навык № ' + item.id + ' · вариант ' + r.variant + ', страница ' + r.page + ': рисунок с подписью" loading="lazy"></div>').join('') +

@@ -162,8 +162,8 @@
       '<div class="section__head"><h2>Режимы</h2></div>' +
       '<div class="mode-grid">' +
       modeCard('Тренировка', 'Тесты, экзамен, навыки, билеты и ошибки', 'train', '#/tests', 'primary') +
-      modeCard('Теория', 'Конспекты обоих коллоквиумов', 'book', '#/theory', 'violet') +
-      modeCard('Практические навыки', 'Первый и второй коллоквиумы', 'anatomy', '#/theory?section=skills', 'violet') +
+      modeCard('Теория', 'Конспекты, карточки и билеты выбранной базы', 'book', '#/theory', 'violet') +
+      modeCard('Практические навыки', 'Навыки выбранной базы', 'anatomy', '#/theory?section=skills', 'violet') +
       modeCard('Статистика', 'Прогресс по темам', 'stats', '#/stats', 'teal') +
       modeCard('Портфель избранного', 'Отмеченные вопросы из всех баз', 'star', '#/portfolio', 'primary') +
       '</div></section>';
@@ -654,8 +654,8 @@
         html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>';
         html += (session.index === 0 && !coarsePointer ? '<span class="question__kb"><kbd>1</kbd>–<kbd>' + q.options.length + '</kbd> выбор, <kbd>Enter</kbd> проверить</span>' : '');
       } else {
-        html += '<button class="btn btn--primary" data-action="next">' + icon('arrowRight') + '<span class="btn-text">Далее</span></button>';
         html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>';
+        html += '<button class="btn btn--primary" data-action="next">' + icon('arrowRight') + '<span class="btn-text">Далее</span></button>';
         html += (session.index === 0 && !coarsePointer ? '<span class="question__kb"><kbd>Enter</kbd> далее</span>' : '');
       }
       html += '</div>';
