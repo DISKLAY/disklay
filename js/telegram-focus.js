@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const STORAGE_KEY = 'medzo-tg-focus';
-  const FOCUS_ROUTES = new Set(['train', 'exam', 'run', 'summary', 'histology', 'anatomy-skills', 'anatomy-oral', 'myology', 'theory', 'mistakes']);
+  const FOCUS_ROUTES = new Set(['train', 'exam', 'run', 'summary', 'anatomy-skills', 'anatomy-oral', 'myology', 'mistakes']);
   // Дополнительно: если открыт любой тренажёр (tests) — тоже можно в фокус, но только когда уже в run
   // Поэтому проверяем не только route, но и наличие карточки тренировки в DOM
   function isTelegram() {
@@ -23,8 +23,6 @@
       if (FOCUS_ROUTES.has(seg)) return true;
       // также считаем фокусом любой экран с карточкой тренировки
       if (document.querySelector('.ps-card, .histo-card, .ps-view .ps-card, .myo-view .ps-card, .histo-run-top, .ps-run-top')) return true;
-      // теория myology/anatomy-oral тоже
-      if (seg === 'myology' || seg === 'anatomy-oral') return true;
       return false;
     } catch (_) { return false; }
   }
