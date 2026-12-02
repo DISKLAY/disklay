@@ -317,7 +317,7 @@
   views.tests = function () {
     const select = document.getElementById('colloquiumSelect');
     const groups = Array.from(select.querySelectorAll('optgroup'));
-    const html = '<div class="view tests-view"><header class="tests-head"><div><span class="tests-head__eyebrow">АНАТОМИЯ</span><h1>Тренировка</h1><p>Выберите базу, затем режим подготовки</p></div><div class="tests-head__mark" aria-hidden="true">'+icon('book')+'</div></header>' + resumeBanner() + '<div class="test-groups">' + groups.map((group, index) =>
+    const html = '<div class="view tests-view"><header class="tests-head"><div><span class="tests-head__eyebrow">АНАТОМИЯ</span><h1>Тренировка</h1></div><div class="tests-head__mark" aria-hidden="true">'+icon('book')+'</div></header>' + resumeBanner() + '<div class="test-groups">' + groups.map((group, index) =>
       '<details class="test-group"'+(group.contains(select.selectedOptions[0])?' open':'')+'><summary><span class="test-group__number" aria-hidden="true">'+utils.pad(index+1)+'</span><span class="test-group__heading"><strong>'+esc(group.label)+'</strong><small>'+group.children.length+' '+utils.plural(group.children.length,'раздел','раздела','разделов')+'</small></span><span class="test-group__chevron" aria-hidden="true">⌄</span></summary><div class="test-group__items">'+Array.from(group.children).map(option => {
         const module=window.COLLOQUIUM_MODULES && window.COLLOQUIUM_MODULES[option.value];
         const credit=option.value.startsWith('credit-'),parts=option.textContent.replace(/^Стом\s*·\s*/,'').split(' · ');
@@ -340,7 +340,7 @@
     const total = availableCount(s.topics, 'all');
 
     let html = '<div class="view">';
-    html += pageHead('Тренировка тестов', keyApi.count() === dataset.total ? '' : 'Для вопросов без ключа доступна самооценка.', '#/tests');
+    html += pageHead('Тренировка тестов', AT.keyApi.count() === 0 ? 'Ключа у этой базы нет — работайте с самооценкой.' : '', '#/tests');
     html += '<div class="panel">' +
       '<div class="panel__block"><div class="panel__label">Темы</div>' +
       topicChips(s.topics, 'toggle-topic-train') +
@@ -397,8 +397,6 @@
       '<p class="muted small">Итого ' + plan.total + ' ' + utils.plural(plan.total, 'вопрос', 'вопроса', 'вопросов') +
       ' — из каждого раздела случайно выбирается своё количество заданий, ' +
       'порядок вопросов совпадает с планом. На ответ — около ' + per + ' сек., таймер на ' + plan.minutes + ' мин.</p>' +
-      '<p class="muted small">Вопросы о черепе в целом и размерах таза распределены по ближайшим разделам.</p>' +
-      (AT.game ? '<div class="exam-game-note"><strong>Игровые ставки</strong><p>Верный ответ приносит валюту и рейтинг. За каждую ошибку или пропуск: −5 валюты и −3 рейтинга. Баланс и рейтинг не опускаются ниже нуля.</p></div>' : '') +
       '</div>' +
 
       '<div class="panel__footer">' +

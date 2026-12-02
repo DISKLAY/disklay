@@ -79,8 +79,10 @@
 .ps-hint { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin:22px 0; color:var(--text-2); }
 .ps-hint__button { display:inline-flex; gap:8px; align-items:center; padding:9px 13px; border:1px solid var(--primary-border); border-radius:10px; background:var(--primary-soft); color:var(--primary); font-weight:700; font-size:.84rem; cursor:pointer; }
 .ps-review { border-top:1px solid var(--border); padding-top:20px; }
-.ps-review h2 { font-size:1rem; margin-bottom:12px; }
 .ps-review-actions,.ps-pagination,.ps-summary-actions { display:flex; flex-wrap:wrap; gap:10px; }
+/* Кнопки самооценки — главный выбор карточки: крупные, залитые, активная подсвечена. */
+.ps-mark { min-width:min(230px,100%); flex:1 1 auto; font-weight:700; }
+.ps-mark.is-active { box-shadow:0 0 0 3px color-mix(in srgb, var(--btn-fg) 38%, transparent); }
 .ps-status { margin:10px 0 0; color:var(--muted); font-size:.82rem; }
 .ps-notes { margin:22px 0; color:var(--text-2); }
 .ps-notes summary { cursor:pointer; font-weight:700; font-size:.85rem; }

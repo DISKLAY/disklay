@@ -130,7 +130,9 @@ test('стоматологические базы загружены отдел�
       assert.equal(AT.keyApi.forQuestion(q), null);
     }
     assert.match(AT.views.dashboard().html, /Стоматологический факультет/);
-    assert.match(AT.views.trainSetup().html, /без ключа/);
+    assert.match(AT.views.trainSetup().html, /самооценк/);
+    // База с ключом не показывает подсказку о самооценке.
+    assert.doesNotMatch(app({}, '1').views.trainSetup().html, /самооценка/);
     assert.match(AT.views.key().html, /Ключ ответов пока не предоставлен/);
     assert.match(AT.views.settings().html, /предоставлена без ключа/);
     assert.doesNotMatch(AT.views.key().html, /Ключ уже заполнен по базе теста/);
