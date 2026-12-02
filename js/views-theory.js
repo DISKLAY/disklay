@@ -85,9 +85,7 @@
       '<a href="#/theory?section=' + id + '"' + (id === tab ? ' class="is-active" aria-current="page"' : '') + '>' + label + '</a>'
     ).join('') + '</nav>';
     const html = '<div class="view theory-view">' +
-      '<header class="theory-head"><span class="theory-eyebrow">АНАТОМИЯ</span><h1>Теория</h1>' +
-      '<p>Материалы по коллоквиумам в одном месте: конспекты, практические навыки, карточки и билеты. ' +
-      'Тренировка отвечает за тесты, экзамен и работу над ошибками.</p></header>' +
+      '<header class="theory-head"><span class="theory-eyebrow">АНАТОМИЯ</span><h1>Теория</h1></header>' +
       tabs +
       '<div class="theory-grid">' + GROUPS[tab].map(card).join('') + '</div>' +
       '</div>';

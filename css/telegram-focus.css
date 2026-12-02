@@ -102,3 +102,8 @@ html.tg-focus .view.is-entering { animation: tg-focus-in .18s var(--ease) both; 
   .ps-prompt--kbd,
   .histo-help--kbd { display: none !important; }
 }
+/* Declutter: foldable hints also hidden on coarse */
+.question__kb--kbd{ opacity:.82; }
+@media (max-width: 768px), (pointer: coarse) {
+  .question__kb--kbd{ display:none !important; }
+}

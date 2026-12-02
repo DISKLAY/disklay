@@ -303,3 +303,13 @@
 .histo-marker.histo-marker--extent.is-correct { background:#13794d; }
 .histo-marker.histo-marker--extent.is-correct::after { background:#13794d; }
 .histo-marker.histo-marker--extent.histo-marker--label-left { transform:translate(calc(-100% - 7px),-50%); }
+
+/* Declutter: inline help-fold for histo settings */
+.histo-setting .help-fold{ display:inline-flex; align-items:center; margin-left:6px; vertical-align:middle; }
+.histo-setting strong{ display:inline-flex; align-items:center; }
+.histo-footnote-fold{ margin:16px 4px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); }
+.histo-footnote-fold summary{ padding:10px 14px; font-size:.78rem; font-weight:700; color:var(--muted); cursor:pointer; list-style:none; }
+.histo-footnote-fold summary::-webkit-details-marker{ display:none; }
+.histo-footnote-fold[open] summary{ color:var(--primary); }
+.histo-footnote-fold .histo-footnote{ margin:0; padding:12px 14px; border-top:1px solid var(--border); }
+.histo-view .help-fold span{ max-width:50ch; }

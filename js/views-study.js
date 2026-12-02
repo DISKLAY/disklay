@@ -16,6 +16,10 @@
     train: { topics: ['all'], scope: 'smart', limit: 20 },
   });
 
+  function isExamModeLabel(){
+    const plan = AT.examPlan;
+    return plan.total + ' за ' + plan.minutes + ' мин · проверка после завершения';
+  }
   function examFormatText() {
     const plan = AT.examPlan;
     return plan.total + ' ' + utils.plural(plan.total, 'вопрос', 'вопроса', 'вопросов') +
@@ -140,30 +144,27 @@
       html +=
         '<a class="banner banner--warn" href="#/settings?section=key">' +
         '<span class="banner__icon">' + icon('key') + '</span>' +
-        '<span class="banner__body"><strong>Ключ ответов заполнен на ' + p + '%</strong>' +
-        '<span>' + (keyed ? 'Пока проверяются ' + keyed + ' вопросов из ' + total + '. ' : 'Пока приложение работает в режиме самопроверки. ') +
-        'Вставите ключ — проверка станет автоматической.</span></span>' +
-        '<span class="banner__cta">Импортировать' + icon('chevronRight') + '</span>' +
+        '<span class="banner__body"><strong>Ключ ' + p + '%</strong><span class="quiet-sub">Самопроверка</span></span>' +
+        '<span class="banner__cta">' + icon('chevronRight') + '</span>' +
         '</a>';
     }
 
     html +=
-      '<div class="stat-grid">' +
+      '<div class="stat-grid stat-grid--quiet">' +
       statCard('Изучено', overall.started, 'из ' + total, 'book') +
-      statCard('Точность', overall.accuracy + '%', overall.attempts ? 'по ' + overall.attempts + ' ответам' : 'нет ответов', 'target') +
-      statCard('Ошибки в работе', mistakes, mistakes === 1 ? 'вопрос' : 'вопросов', 'mistakes') +
-      statCard('Тренировок', AT.getState().sessions.length, AT.getState().sessions.length ? 'в истории' : 'пока нет', 'stats') +
+      statCard('Точность', overall.accuracy + '%', overall.attempts ? overall.attempts + '' : '—', 'target') +
+      statCard('Ошибки', mistakes, mistakes ? 'в работе' : 'нет', 'mistakes') +
       '</div>';
 
     html +=
       '<section class="section">' +
       '<div class="section__head"><h2>Режимы</h2></div>' +
       '<div class="mode-grid">' +
-      modeCard('Тренировка', 'Тесты, экзамен, навыки, билеты и ошибки', 'train', '#/tests', 'primary') +
-      modeCard('Теория', 'Конспекты обоих коллоквиумов', 'book', '#/theory', 'violet') +
-      modeCard('Практические навыки', 'Первый и второй коллоквиумы', 'anatomy', '#/theory?section=skills', 'violet') +
-      modeCard('Статистика', 'Прогресс по темам', 'stats', '#/stats', 'teal') +
-      modeCard('Портфель избранного', 'Отмеченные вопросы из всех баз', 'star', '#/portfolio', 'primary') +
+      modeCard('Тренировка', 'Тесты и экзамен', 'train', '#/tests', 'primary') +
+      modeCard('Теория', 'Конспекты · 72 темы', 'book', '#/theory', 'violet') +
+      modeCard('Навыки', '1 и 2 коллоквиумы', 'anatomy', '#/theory?section=skills', 'violet') +
+      modeCard('Статистика', 'По темам', 'stats', '#/stats', 'teal') +
+      modeCard('Портфель', 'Избранное', 'star', '#/portfolio', 'primary') +
       '</div></section>';
 
     if (lastSessions.length) {
@@ -340,18 +341,17 @@
     const total = availableCount(s.topics, 'all');
 
     let html = '<div class="view">';
-    html += pageHead('Тренировка тестов', keyApi.count() === dataset.total ? '' : 'Для вопросов без ключа доступна самооценка.', '#/tests');
+    html += pageHead('Тренировка тестов', '', '#/tests');
     html += '<div class="panel">' +
       '<div class="panel__block"><div class="panel__label">Темы</div>' +
       topicChips(s.topics, 'toggle-topic-train') +
-      '<p class="muted small">Выбрано: ' + esc(sessionLabel(s.topics)) + ' · ' + total + ' ' +
-      utils.plural(total, 'вопрос', 'вопроса', 'вопросов') + '</p></div>' +
+      '<p class="muted small muted--count">' + esc(sessionLabel(s.topics)) + ' · ' + total + '</p></div>' +
 
       '<div class="panel__block"><div class="panel__label">Что тренировать</div>' + scopeCards(s.scope) + '</div>' +
 
       '<div class="panel__block"><div class="panel__label">Сколько вопросов</div>' +
       limitPicker(s.limit, [10, 20, 30, 50, 0]) +
-      '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.scope === 'favorites' ? 'Нет избранных вопросов в выбранных темах. Отметьте вопрос звёздочкой во время тренировки или в разборе.' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p></div>' +
+      '<p class="muted small">' + (available ? 'Доступно: ' + available : s.scope === 'favorites' ? 'Нет избранного — отметьте ★ в разборе.' : 'Нет вопросов — смените фильтр') + '</p></div>' +
 
       '<div class="panel__footer">' +
       '<button class="btn btn--primary btn--lg" data-action="start-train"' + (available ? '' : ' disabled') + '>' +
@@ -378,26 +378,22 @@
     const poolSize = new Set(plan.sections.flatMap((sec) => sec.questions.map((q) => q.id))).size;
 
     let html = '<div class="view">';
-    html += pageHead('Экзамен', examFormatText() + '. Число верных ответов не подсказывается, проверка — после завершения.');
+    html += pageHead('Экзамен', isExamModeLabel());
 
     html += '<div class="panel">' +
       '<div class="panel__block"><div class="panel__label">План экзамена</div>' +
-      '<p class="muted small">В банке экзамена: ' + poolSize + ' ' + utils.plural(poolSize, 'вопрос', 'вопроса', 'вопросов') + '.</p>' +
       '<ol class="exam-plan">' +
       plan.sections.map((sec, i) => {
         return '<li class="exam-plan__row">' +
           '<span class="exam-plan__num">' + utils.pad(i + 1) + '</span>' +
           '<span class="exam-plan__title">' + esc(sec.title) + '</span>' +
           '<span class="badge' + (sec.count ? ' badge--soft' : ' badge--muted') + '">' +
-          sec.count + ' ' + utils.plural(sec.count, 'вопрос', 'вопроса', 'вопросов') + '</span>' +
-          '<span class="exam-plan__pool muted small">в банке ' + sec.questions.length + '</span>' +
+          sec.count + '</span>' +
           '</li>';
       }).join('') +
       '</ol>' +
-      '<p class="muted small">Итого ' + plan.total + ' ' + utils.plural(plan.total, 'вопрос', 'вопроса', 'вопросов') +
-      ' — из каждого раздела случайно выбирается своё количество заданий, ' +
-      'порядок вопросов совпадает с планом. На ответ — около ' + per + ' сек., таймер на ' + plan.minutes + ' мин.</p>' +
-      '<p class="muted small">Вопросы о черепе в целом и размерах таза распределены по ближайшим разделам.</p>' +
+      '<p class="muted small">Итого ' + plan.total + ' · ~' + per + ' сек/вопрос · таймер ' + plan.minutes + ' мин.</p>' +
+      '<details class="help-fold"><summary>?</summary><p class="muted small">Из каждого раздела — случайная выборка, порядок по плану. Вопросы о черепе/тазе разнесены по ближайшим разделам. Число верных ответов не подсказывается.</p></details>' +
       (AT.game ? '<div class="exam-game-note"><strong>Игровые ставки</strong><p>Верный ответ приносит валюту и рейтинг. За каждую ошибку или пропуск: −5 валюты и −3 рейтинга. Баланс и рейтинг не опускаются ниже нуля.</p></div>' : '') +
       '</div>' +
 
@@ -588,9 +584,8 @@
 
   function commentField(q) {
     const id = 'question-comment-' + q.id;
-    return '<div class="question-comment"><label for="' + esc(id) + '">Личный комментарий</label>' +
-      '<textarea class="textarea question-comment__input" id="' + esc(id) + '" data-comment-qid="' + esc(q.id) + '" maxlength="5000" rows="2" placeholder="Заметка к вопросу…">' + esc(AT.annotations.comment(q.id)) + '</textarea>' +
-      '<span class="question-comment__status" aria-live="polite">Сохраняется только на этом устройстве</span></div>';
+    return '<details class="question-comment-fold"><summary>Заметка</summary><div class="question-comment"><label for="' + esc(id) + '" class="sr-only">Заметка</label>' +
+      '<textarea class="textarea question-comment__input" id="' + esc(id) + '" data-comment-qid="' + esc(q.id) + '" maxlength="5000" rows="2" placeholder="Заметка к вопросу…">' + esc(AT.annotations.comment(q.id)) + '</textarea></div></details>';
   }
 
   // Не перерисовываем вопрос при вводе: курсор и текст остаются на месте.
@@ -631,7 +626,7 @@
       (hint ? '<span class="badge badge--accent">верных: ' + answer.answers.length + '</span>' : '') +
       keyWarningBadge(q) + favoriteButton(q) + '</div>' +
       '<h2 class="question__text">' + esc(q.text) + '</h2>' +
-      '<p class="question__hint">' + (isExam ? 'Можно вернуться к вопросу позже' : 'Выберите все правильные варианты') + '</p>' +
+      (session.index===0 ? '<p class="question__hint">' + (isExam ? 'Можно вернуться позже' : 'Отметьте верные варианты') + '</p>' : '') +
       '<div class="options">';
 
     AT.optionOrder(session, q).forEach((originalIndex, i) => {
@@ -647,11 +642,11 @@
           icon('check') + (answer ? 'Проверить' : 'К самооценке') + '</button>';
         html += '<button class="btn btn--ghost" data-action="skip">Пропустить</button>';
         html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + 'Назад</button>';
-        html += '<span class="question__kb"><kbd>1</kbd>–<kbd>' + q.options.length + '</kbd> выбор, <kbd>Enter</kbd> проверить</span>';
+        if(session.index===0) html += '<span class="question__kb question__kb--kbd"><kbd>1</kbd>–<kbd>' + q.options.length + '</kbd>, <kbd>Enter</kbd></span>';
       } else {
         html += '<button class="btn btn--primary" data-action="next">' + icon('arrowRight') + 'Далее</button>';
         html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + 'Назад</button>';
-        html += '<span class="question__kb"><kbd>Enter</kbd> далее</span>';
+        if(session.index===0) html += '<span class="question__kb question__kb--kbd"><kbd>Enter</kbd> далее</span>';
       }
       html += '</div>';
     }
