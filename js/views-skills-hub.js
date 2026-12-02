@@ -1,8 +1,7 @@
-/* Общая страница практических навыков для всех коллоквиумов.
-   Раньше навыки первого и второго коллоквиума жили в разных разделах и занимали
-   в тренировке два пункта. Теперь это один пункт «Навыки»: внутри страницы
-   переключается коллоквиум, а движок, разметка и горячие клавиши общие.
-   Состояния по-прежнему раздельные: у каждого коллоквиума свой ключ хранения. */
+/* Общая страница практических навыков. Шапки и вкладок нет: навыки берутся
+   выбранной базы из раздела «Базы» (1 коллоквиум → навыки 1, 2 → навыки,
+   зачёт osteo+myo → навыки 1). Прямые ссылки с ?colloquium= сохраняются.
+   Движок, разметка и горячие клавиши общие, состояния раздельные. */
 (function () {
   'use strict';
   const AT = window.AT, esc = AT.utils.esc;
@@ -21,28 +20,20 @@
       load: () => (window.AT.loadMyology ? window.AT.loadMyology() : Promise.reject(new Error('нет загрузчика миологии')))
     }
   };
-
-  const ids = () => Object.keys(banks).filter(id => banks[id]);
-  const pick = value => (Object.prototype.hasOwnProperty.call(banks, value) ? value : ids()[0]);
+  const BANK_BY_MODULE = { '1': '1', '2': '2', 'credit-1': '1' };
 
   AT.views.anatomySkillsAll = function (params) {
-    const id = pick(params.colloquium);
+    if (window.MedzoFocusMode) window.MedzoFocusMode.setExercise(false);
+    const fromParam = params && banks[params.colloquium] ? params.colloquium : null;
+    const id = fromParam || BANK_BY_MODULE[AT.colloquium.id] || null;
+    if (!id) {
+      const html = '<div class="view skills-hub-view">' + AT.ui.emptyState('skills', 'Навыков для этой базы нет',
+        'Практические навыки есть у баз 1 и 2 коллоквиума. Выберите одну из них в разделе «Базы».',
+        '<a class="btn btn--primary" href="#/tests">К выбору базы</a>') + '</div>';
+      return { title: 'Практические навыки', html };
+    }
     const bank = banks[id];
-    const heads = {
-      '1': ['Кости и их соединения', 'Переведите термин и найдите структуру в атласе или на препарате.'],
-      '2': ['Мышцы, фасции, топография', 'Термин, подсказка, избранное и самооценка.']
-    };
-    const [title, lead] = heads[id] || ['Практические навыки', ''];
-    const tabs = ids().length > 1
-      ? '<nav class="theory-tabs theory-tabs--inner" aria-label="Коллоквиум">' + ids().map(value =>
-          '<a href="#/anatomy-skills?colloquium=' + value + '"' + (value === id ? ' class="is-active" aria-current="page"' : '') + '>' + esc(banks[value].label) + '</a>'
-        ).join('') + '</nav>'
-      : '';
-    const html = '<div class="view skills-hub-view">' +
-      '<header class="skills-hub-head"><span class="theory-eyebrow">АНАТОМИЯ · НАВЫКИ</span><h1>' + esc(title) + '</h1><p>' + esc(lead) + '</p></header>' +
-      tabs +
-      '<div data-skills-host></div>' +
-      '</div>';
+    const html = '<div class="view skills-hub-view"><div data-skills-host></div></div>';
     return {
       title: 'Практические навыки',
       html,

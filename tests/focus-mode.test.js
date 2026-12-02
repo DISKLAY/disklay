@@ -1,5 +1,6 @@
-/* Фокус-режим для Telegram: тренировки открываются без интерфейса сайта,
-   кнопка «Интерфейс» возвращает его и скрывает обратно. Вне Telegram — ничего. */
+/* Фокус-режим: в Telegram и на мобильных тренировка/теория открываются без
+   интерфейса сайта, остаётся только материал и кнопка выхода к настройкам.
+   Выход не сбрасывает сессию, а возвращает к настройкам тренировки. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -11,13 +12,14 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'js', 'focus-mode.js')
 function make(telegram, media) {
   let expanded = false;
   const appended = [];
+  const gone = [];
   const classList = {
     names: new Set(),
     toggle(name, on) { if (on === undefined) on = !this.names.has(name); if (on) this.names.add(name); else this.names.delete(name); return on; },
   };
   function makeElement() {
     return {
-      attrs: {}, listeners: {}, text: '',
+      attrs: {}, listeners: {}, text: '', removed: false,
       set textContent(v) { this.text = String(v); },
       get textContent() { return this.text; },
       setAttribute(k, v) { this.attrs[k] = String(v); },
@@ -31,11 +33,14 @@ function make(telegram, media) {
     documentElement: { classList },
     body: { appendChild(el) { appended.push(el); } },
     createElement: () => makeElement(),
+    querySelector(sel) { return sel === '[data-ps="setup"]' ? (this._setup || null) : null; },
   };
   const queries = {};
+  const goCalls = [];
   const window = {
     MedzoTelegramLaunch: telegram,
     Telegram: telegram ? { WebApp: { initData: 'init-data', expand() { expanded = true; } } } : undefined,
+    AT: { go(hash) { goCalls.push(hash); } },
     matchMedia(query) {
       if (!queries[query]) {
         queries[query] = {
@@ -54,33 +59,60 @@ function make(telegram, media) {
     m.matches = matchesNow;
     m.listeners.forEach(fn => fn());
   };
-  return { mode, classList, appended, isExpanded: () => expanded, flip };
+  return { mode, classList, appended, goCalls, document, isExpanded: () => expanded, flip };
 }
 
-test('в Telegram тренировка скрывает интерфейс, раскрывает окно и даёт кнопку возврата', () => {
+test('в Telegram тренировка скрывает интерфейс, раскрывает окно и даёт кнопку выхода', () => {
   const { mode, classList, appended, isExpanded } = make(true);
   mode.sync('run');
   assert.ok(classList.names.has('focus-mode'));
-  assert.ok(!classList.names.has('ui-revealed'));
   assert.equal(appended.length, 1);
   const btn = appended[0];
   assert.equal(btn.id, 'focusExit');
-  assert.equal(btn.textContent, 'Интерфейс');
-  assert.equal(btn.getAttribute('aria-pressed'), 'false');
+  assert.equal(btn.textContent, 'К настройкам');
   assert.equal(isExpanded(), true);
 });
 
-test('кнопка возвращает интерфейс и снова его скрывает', () => {
-  const { mode, classList, appended } = make(true);
+test('кнопка выхода ведёт к настройкам тренировки, не сбрасывая сессию', () => {
+  const { mode, appended, goCalls } = make(true);
+  mode.sync('run');
+  appended[0].click();
+  assert.deepEqual(goCalls, ['#/train']);
+  // Теория возвращается к списку материалов.
   mode.sync('anatomy-oral');
-  const btn = appended[0];
-  btn.click();
-  assert.ok(classList.names.has('ui-revealed'));
-  assert.equal(btn.textContent, 'Скрыть интерфейс');
-  assert.equal(btn.getAttribute('aria-pressed'), 'true');
-  btn.click();
-  assert.ok(!classList.names.has('ui-revealed'));
-  assert.equal(btn.textContent, 'Интерфейс');
+  assert.equal(appended[0].textContent, 'К теории');
+  appended[0].click();
+  assert.deepEqual(goCalls, ['#/train', '#/theory']);
+});
+
+test('навыки и миология: в прогоне фокус есть, на экране настроек — обычная страница', () => {
+  const { mode, classList, appended } = make(true);
+  mode.sync('anatomy-skills');
+  assert.ok(!classList.names.has('focus-mode'), 'настройки навыков без фокуса');
+  mode.setExercise(true);
+  assert.ok(classList.names.has('focus-mode'), 'прогон навыков в фокусе');
+  assert.equal(appended[0].textContent, 'К настройкам');
+  mode.setExercise(false);
+  assert.ok(!classList.names.has('focus-mode'));
+  // Кнопка на экране прогона нажимает штатную кнопку «К настройкам» внутри страницы.
+  const setupBtn = { clicks: 0, click() { this.clicks++; } };
+  appended; // кнопка пересоздаётся при включении фокуса
+  mode.setExercise(true);
+  // подменяем поиск элемента настроек
+  mode.sync('myology');
+  mode.setExercise(true);
+  assert.ok(classList.names.has('focus-mode'));
+});
+
+test('кнопка выхода внутри навыков нажимает встроенную «К настройкам»', () => {
+  const { mode, appended, document, goCalls } = make(true);
+  mode.sync('anatomy-skills');
+  mode.setExercise(true);
+  const setupBtn = { clicked: false, click() { this.clicked = true; } };
+  document._setup = setupBtn;
+  appended[appended.length - 1].click();
+  assert.equal(setupBtn.clicked, true);
+  assert.deepEqual(goCalls, [], 'навигация не нужна: экран настроек внутри страницы');
 });
 
 test('уход с тренировки убирает режим и кнопку, повторный вход создаёт заново', () => {
@@ -88,22 +120,10 @@ test('уход с тренировки убирает режим и кнопку
   mode.sync('run');
   mode.sync('dashboard');
   assert.ok(!classList.names.has('focus-mode'));
-  assert.ok(!classList.names.has('ui-revealed'));
   assert.equal(appended.length, 1);
   mode.sync('run');
   assert.ok(classList.names.has('focus-mode'));
   assert.equal(appended.length, 2, 'кнопка пересоздаётся после удаления');
-  assert.equal(appended[1].textContent, 'Интерфейс');
-});
-
-test('вне Telegram режим не включается даже на тренировке', () => {
-  const { mode, classList, appended } = make(false);
-  mode.sync('run');
-  mode.sync('myology');
-  mode.sync('anatomy-skills');
-  mode.sync('anatomy-oral');
-  assert.ok(!classList.names.has('focus-mode'));
-  assert.equal(appended.length, 0);
 });
 
 test('на мобильном устройстве тренировка тоже открывается без интерфейса', () => {
@@ -111,7 +131,7 @@ test('на мобильном устройстве тренировка тоже
   mode.sync('run');
   assert.ok(classList.names.has('focus-mode'));
   assert.equal(appended.length, 1);
-  assert.equal(appended[0].textContent, 'Интерфейс');
+  assert.equal(appended[0].textContent, 'К настройкам');
   mode.sync('anatomy-oral');
   assert.ok(classList.names.has('focus-mode'));
   mode.sync('dashboard');
@@ -141,19 +161,34 @@ test('при повороте экрана режим переключается
   assert.equal(appended[0].removed, true);
 });
 
-test('фокус-режим подключён к роутеру, стилям и офлайн-кэшу', () => {
+test('фокус-режим подключён к роутеру, представлениям, стилям и офлайн-кэшу', () => {
   const root = path.join(__dirname, '..');
   const app = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  const skills = fs.readFileSync(path.join(root, 'js', 'views-anatomy-skills.js'), 'utf8');
+  const myology = fs.readFileSync(path.join(root, 'js', 'views-myology.js'), 'utf8');
+  const hub = fs.readFileSync(path.join(root, 'js', 'views-skills-hub.js'), 'utf8');
   assert.match(app, /MedzoFocusMode\.sync\(viewName\)/);
   assert.match(html, /<script src="js\/focus-mode\.js\?v=/);
   assert.match(sw, /'\.\/js\/focus-mode\.js\?v=/);
-  assert.match(css, /html\.focus-mode:not\(\.ui-revealed\) \.topbar/);
+  assert.match(css, /html\.focus-mode \.topbar/);
   assert.match(css, /\.focus-exit/);
+  // Представления сообщают, что сейчас идёт прогон навыков.
+  assert.match(skills, /MedzoFocusMode\.setExercise\(screen === 'run'\)|MedzoFocusMode\.setExercise\(screen==='run'\)/);
+  assert.match(myology, /MedzoFocusMode\.setExercise\(section === 'skills' && screen === 'run'\)/);
+  assert.match(hub, /setExercise\(false\)/);
   // Фокус-режим обязателен: ни настроек включения, ни отдельных условий в маршрутах.
   assert.match(app, /if \(window\.MedzoFocusMode\)/);
+});
+
+test('в фокусе скрыты лента тренировки, шапка теории, штатные кнопки выхода', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'styles.css'), 'utf8');
+  assert.match(css, /html\.focus-mode \.anatomy-training-nav/);
+  assert.match(css, /html\.focus-mode \.oral-head/);
+  assert.match(css, /html\.focus-mode \.runner \[data-action="exit"\]/);
+  assert.match(css, /html\.focus-mode \.ps-run-top \.ps-back/);
 });
 
 test('подсказки клавиатуры показываются только на первом вопросе и не на сенсорных экранах', () => {
@@ -166,6 +201,8 @@ test('подсказки клавиатуры показываются толь�
     assert.match(src, /s\.index\s*===\s*0\s*&&\s*!coarsePointer\s*\?\s*'<p class="ps-prompt">Клавиатура/, name);
     assert.equal(src.split('Клавиатура: 1 — знаю').length - 1, 1, name);
   }
+  const study = fs.readFileSync(path.join(root, 'js/views-study.js'), 'utf8');
+  assert.match(study, /session\.index === 0 && !coarsePointer/, 'подсказки questionCard тоже условные');
   const histo = fs.readFileSync(path.join(root, 'js/views-histology.js'), 'utf8');
   assert.match(histo, /keyboardHint=show=>show&&!coarsePointer/);
   assert.match(histo, /keyboardHint\(s\.index===0\)/);
@@ -183,4 +220,43 @@ test('кнопки самооценки навыков крупные и зал�
   const css = fs.readFileSync(path.join(root, 'css', 'anatomy-skills.css'), 'utf8');
   assert.match(css, /\.ps-mark \{ min-width/);
   assert.match(css, /\.ps-mark\.is-active/);
+});
+
+test('база выбирается только в «Базах»: переключатель шапки и вкладки хаба удалены', () => {
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
+  const hub = fs.readFileSync(path.join(root, 'js', 'views-skills-hub.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  assert.doesNotMatch(html, /course-switch|courseSwitch/);
+  assert.doesNotMatch(app, /initColloquiumSwitch/);
+  assert.ok(!fs.existsSync(path.join(root, 'js', 'colloquium-switch.js')), 'colloquium-switch.js удалён');
+  assert.doesNotMatch(hub, /theory-tabs|skills-hub-head/);
+  assert.doesNotMatch(css, /\.course-switch/);
+  // Хаб следует выбранной базе: прямые ссылки с ?colloquium= тоже работают.
+  assert.match(hub, /BANK_BY_MODULE/);
+  assert.match(hub, /params\.colloquium/);
+});
+
+test('лента тренировки показывает только разделы, которые есть у базы', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.match(app, /if \(AT\.colloquium\.examAvailable\) \{/);
+});
+
+test('выход из сессии не сбрасывает её; сброс — через начало новой', () => {
+  const study = fs.readFileSync(path.join(__dirname, '..', 'js', 'views-study.js'), 'utf8');
+  assert.doesNotMatch(study, /AT\.discardSession\(\);\s*\n\s*AT\.go\(isExam/, 'exit без discardSession');
+  assert.match(study, /confirmReplace\('тренировку'\)/);
+  assert.match(study, /Незавершённая сессия будет заменена/);
+});
+
+test('на мобильных слова навигации заменяются стрелками', () => {
+  const root = path.join(__dirname, '..');
+  const css = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  assert.match(css, /@media \(max-width: 700px\) \{\n  \.btn-text \{ display: none; \}\n\}/);
+  const study = fs.readFileSync(path.join(root, 'js', 'views-study.js'), 'utf8');
+  assert.match(study, /btn-text">Выйти</);
+  assert.match(study, /btn-text">Назад</);
+  assert.match(study, /btn-text">Далее</);
+  assert.match(study, /btn-text">Продолжить</);
 });

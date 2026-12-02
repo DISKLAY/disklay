@@ -86,8 +86,7 @@
     ).join('') + '</nav>';
     const html = '<div class="view theory-view">' +
       '<header class="theory-head"><span class="theory-eyebrow">АНАТОМИЯ</span><h1>Теория</h1>' +
-      '<p>Материалы по коллоквиумам в одном месте: конспекты, практические навыки, карточки и билеты. ' +
-      'Тренировка отвечает за тесты, экзамен и работу над ошибками.</p></header>' +
+      '<p>Конспекты, практические навыки, карточки и билеты по коллоквиумам.</p></header>' +
       tabs +
       '<div class="theory-grid">' + GROUPS[tab].map(card).join('') + '</div>' +
       '</div>';

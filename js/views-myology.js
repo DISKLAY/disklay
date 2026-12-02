@@ -70,13 +70,13 @@
       referencesView(item) +
       '<div class="ps-review"><div class="ps-review-actions"><button type="button" class="btn btn--lg ps-mark ps-mark--known' + (status === 'known' ? ' is-active' : '') + '" data-ps="mark" data-value="known" aria-pressed="' + (status === 'known') + '">Знаю и покажу</button><button type="button" class="btn btn--lg ps-mark ps-mark--again' + (status === 'again' ? ' is-active' : '') + '" data-ps="mark" data-value="again" aria-pressed="' + (status === 'again') + '">Повторить</button></div>' + (status ? '<p class="ps-status" role="status">' + statusLabel(status) + '</p>' : '') + '</div>' +
       '<details class="ps-notes"><summary>Моя заметка</summary><label for="ps-note">Запись после сверки</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">' + esc(game.state.notes[item.id] || '') + '</textarea><small>Заметка сохраняется на устройстве.</small></details>' +
-      '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev"' + (s.index === 0 ? ' disabled' : '') + '>← Назад</button><button type="button" class="btn btn--primary" data-ps="' + (s.index === s.order.length - 1 ? 'finish' : 'next') + '">' + (s.index === s.order.length - 1 ? 'К итогам' : 'Далее →') + '</button></div></article>';
+      '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev"' + (s.index === 0 ? ' disabled' : '') + '>←<span class="btn-text"> Назад</span></button><button type="button" class="btn btn--primary" data-ps="' + (s.index === s.order.length - 1 ? 'finish' : 'next') + '">' + (s.index === s.order.length - 1 ? 'К итогам' : '<span class="btn-text">Далее </span>→') + '</button></div></article>';
   }
   function summaryView() {
     const s = game.state.session;
     if (!s) { screen = 'setup'; return setupView(); }
     const known = s.order.filter(id => s.answers[id] === 'known').length, again = s.order.filter(id => s.answers[id] === 'again').length, unanswered = s.order.length - known - again;
-    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1><p>Результат вашей самооценки</p></header><div class="ps-stats"><div><strong>' + known + '</strong><span>знаю и покажу</span></div><div><strong>' + again + '</strong><span>повторить</span></div><div><strong>' + unanswered + '</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">' + s.order.map((id, index) => '<div class="ps-summary-item"><span><small>№ ' + id + ' · ' + statusLabel(s.answers[id]) + '</small><strong lang="la">' + esc(skills.byId[id].latin) + '</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="' + index + '">Открыть</button></div>').join('') + '</div><div class="ps-summary-actions"><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button></div></section>';
+    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1></header><div class="ps-stats"><div><strong>' + known + '</strong><span>знаю и покажу</span></div><div><strong>' + again + '</strong><span>повторить</span></div><div><strong>' + unanswered + '</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">' + s.order.map((id, index) => '<div class="ps-summary-item"><span><small>№ ' + id + ' · ' + statusLabel(s.answers[id]) + '</small><strong lang="la">' + esc(skills.byId[id].latin) + '</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="' + index + '">Открыть</button></div>').join('') + '</div><div class="ps-summary-actions"><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button></div></section>';
   }
   function jumpTop() { requestAnimationFrame(() => { const term = document.querySelector('.ps-term'); if (term) { term.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'auto' }); } }); }
   function syncSearch(view) {
@@ -172,6 +172,8 @@
   }
   AT.views.myology = function (params) {
     const section = ['skills', 'questions'].includes(params.section) ? params.section : 'skills';
+    // Экран настройки — обычная страница; сам прогон навыков — фокус-режим.
+    if (window.MedzoFocusMode) window.MedzoFocusMode.setExercise(section === 'skills' && screen === 'run');
     const body = section === 'skills' ? (screen === 'run' ? runView() : screen === 'summary' ? summaryView() : setupView()) : questionsView();
     // Внутри объединённой страницы навыков шапку и отступы даёт общий каркас,
     // поэтому собственный заголовок показываем только на странице теории.

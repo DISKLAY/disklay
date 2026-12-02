@@ -115,7 +115,9 @@ test('все 211 вопросов первого коллоквиума вход
     const section = AT.examPlan.sections.find((item) => item.id === sectionId);
     for (const num of numbers) assert.ok(section.questions.some((q) => q.num === num), `${sectionId}: № ${num}`);
   }
-  assert.match(AT.views.examSetup().html, /В банке экзамена: 211 вопросов/);
+  // Счётчики банка убраны как шум: в настройках остаются только разделы плана.
+  assert.doesNotMatch(AT.views.examSetup().html, /В банке экзамена/);
+  assert.doesNotMatch(AT.views.examSetup().html, /в банке/);
 });
 
 for (const mode of ['train', 'exam']) {

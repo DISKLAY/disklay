@@ -82,9 +82,11 @@ test('в спланхнологии шестой вариант отобража
   const q = AT.dataset.byNum.get('49');
   assert.equal(q.options.length, 6);
   assert.ok(AT.keyApi.forQuestion(q).answers.includes(6));
-  const html = AT.views.questionCard({ mode: 'train' }, q, { selected: [], revealed: false });
+  const html = AT.views.questionCard({ mode: 'train', index: 0 }, q, { selected: [], revealed: false });
   assert.match(html, /data-index="6"/);
+  // Подсказка клавиатуры рендерится только на первом вопросе (см. focus-mode).
   assert.match(html, /<kbd>6<\/kbd>/);
+  assert.doesNotMatch(AT.views.questionCard({ mode: 'train', index: 1 }, q, { selected: [], revealed: false }), /<kbd>6<\/kbd>/);
 });
 
 test('проверенная попытка в тренировке записывается только один раз', () => {
