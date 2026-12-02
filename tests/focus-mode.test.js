@@ -8,7 +8,7 @@ const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'js', 'focus-mode.js'), 'utf8');
 
-function make(telegram) {
+function make(telegram, media) {
   let expanded = false;
   const appended = [];
   const classList = {
@@ -32,13 +32,29 @@ function make(telegram) {
     body: { appendChild(el) { appended.push(el); } },
     createElement: () => makeElement(),
   };
+  const queries = {};
   const window = {
     MedzoTelegramLaunch: telegram,
     Telegram: telegram ? { WebApp: { initData: 'init-data', expand() { expanded = true; } } } : undefined,
+    matchMedia(query) {
+      if (!queries[query]) {
+        queries[query] = {
+          matches: !!(media && media[query]),
+          listeners: [],
+          addEventListener(type, fn) { if (type === 'change') this.listeners.push(fn); },
+        };
+      }
+      return queries[query];
+    },
   };
   vm.runInNewContext(source, { window, document });
   const mode = window.MedzoFocusMode;
-  return { mode, classList, appended, isExpanded: () => expanded };
+  const flip = (query, matchesNow) => {
+    const m = window.matchMedia(query);
+    m.matches = matchesNow;
+    m.listeners.forEach(fn => fn());
+  };
+  return { mode, classList, appended, isExpanded: () => expanded, flip };
 }
 
 test('в Telegram тренировка скрывает интерфейс, раскрывает окно и даёт кнопку возврата', () => {
@@ -88,6 +104,41 @@ test('вне Telegram режим не включается даже на тре�
   mode.sync('anatomy-oral');
   assert.ok(!classList.names.has('focus-mode'));
   assert.equal(appended.length, 0);
+});
+
+test('на мобильном устройстве тренировка тоже открывается без интерфейса', () => {
+  const { mode, classList, appended } = make(false, { '(max-width: 700px)': true, '(pointer: coarse)': true });
+  mode.sync('run');
+  assert.ok(classList.names.has('focus-mode'));
+  assert.equal(appended.length, 1);
+  assert.equal(appended[0].textContent, 'Интерфейс');
+  mode.sync('anatomy-oral');
+  assert.ok(classList.names.has('focus-mode'));
+  mode.sync('dashboard');
+  assert.ok(!classList.names.has('focus-mode'));
+  assert.equal(appended.length, 1);
+});
+
+test('узкое окно на десктопе с мышью интерфейс не скрывает', () => {
+  const { mode, classList, appended } = make(false, { '(max-width: 700px)': true, '(pointer: coarse)': false });
+  mode.sync('run');
+  assert.ok(!classList.names.has('focus-mode'));
+  assert.equal(appended.length, 0);
+});
+
+test('при повороте экрана режим переключается на лету через слушатели media', () => {
+  const { mode, classList, appended, flip } = make(false, { '(max-width: 700px)': false, '(pointer: coarse)': true });
+  mode.sync('run');
+  assert.ok(!classList.names.has('focus-mode'));
+  // Поворот в портрет: раскладка стала мобильной — режим включился сам.
+  flip('(max-width: 700px)', true);
+  assert.ok(classList.names.has('focus-mode'));
+  assert.equal(appended.length, 1);
+  // Поворот обратно в ландшафт: режим выключился, кнопка удалена.
+  flip('(max-width: 700px)', false);
+  assert.ok(!classList.names.has('focus-mode'));
+  assert.equal(appended.length, 1);
+  assert.equal(appended[0].removed, true);
 });
 
 test('фокус-режим подключён к роутеру, стилям и офлайн-кэшу', () => {
