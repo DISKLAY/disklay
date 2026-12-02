@@ -55,10 +55,10 @@
     neck: ['embedded-p1-0.jpeg','embedded-p3-0.jpeg','embedded-p5-0.jpeg','embedded-p10-0.jpeg'],
     back: ['embedded-p11-0.jpeg','embedded-p13-0.jpeg','embedded-p15-0.jpeg'],
     chest: ['embedded-p16-0.jpeg','embedded-p18-0.jpeg'],
-    diaphragm: [],
-    abdomen: ['embedded-p16-0.jpeg'],
+    diaphragm: ['embedded-p16-0.jpeg','embedded-p18-0.jpeg'],
+    abdomen: ['embedded-p16-0.jpeg','embedded-p18-0.jpeg'],
     upper: ['embedded-p20-0.jpeg','embedded-p21-0.jpeg','embedded-p22-0.jpeg','embedded-p24-0.jpeg'],
-    lower: ['embedded-p28-0.jpeg','embedded-p29-0.jpeg','embedded-p30-0.jpeg','embedded-p26-0.jpeg','embedded-p26-1.jpeg'],
+    lower: ['embedded-p28-0.jpeg','embedded-p29-0.jpeg','embedded-p30-0.jpeg','embedded-p26-0.jpeg','embedded-p26-1.jpeg','embedded-p34-0.jpeg'],
     topography: ['embedded-p36-0.jpeg','embedded-p38-0.jpeg']
   };
   function referencesView(item) {
