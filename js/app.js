@@ -360,6 +360,10 @@
 
     const viewEl = root.querySelector('.view');
     if (viewEl) viewEl.classList.add('is-entering');
+    // Telegram фокус: прячем лишний интерфейс в тренировке/теории, оставляем кнопку возврата
+    if (window.MedzoTelegramFocus && typeof window.MedzoTelegramFocus.update === 'function') {
+      try { window.MedzoTelegramFocus.update(); } catch (_) {}
+    }
   }
 
   function updateNav(name) {
