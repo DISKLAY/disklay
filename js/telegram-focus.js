@@ -10,6 +10,11 @@
   function isTelegram() {
     return !!(window.MedzoTelegramLaunch || document.documentElement.classList.contains('telegram-mini-app') || window.TelegramWebviewProxy || (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData));
   }
+  function isMobileSite() {
+    try {
+      return window.matchMedia('(max-width: 900px)').matches || window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches;
+    } catch (_) { return false; }
+  }
   function isFocusEligibleRoute() {
     try {
       const hash = location.hash.replace(/^#/, '') || '/';
@@ -95,6 +100,7 @@
   window.MedzoTelegramFocus = {
     isTelegram: isTelegram,
     isFocus: isFocus,
+    isMobileSite: isMobileSite,
     enable: enable,
     disable: disable,
     toggle: toggle,
