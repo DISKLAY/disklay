@@ -25,6 +25,10 @@
     cleanups = [];
   }
 
+  function safeDecode(value) {
+    try { return decodeURIComponent(value); } catch (e) { return value; }
+  }
+
   function parseHash() {
     const hash = /^#tgWebApp/.test(location.hash) || /^#tgAuthResult/.test(location.hash) || location.hash.includes('tgAuthResult=') ? '/' : (location.hash.replace(/^#/, '') || '/');
     const [path, query] = hash.split('?');
@@ -32,7 +36,8 @@
     const params = {};
     (query || '').split('&').filter(Boolean).forEach((pair) => {
       const [k, v] = pair.split('=');
-      params[decodeURIComponent(k)] = decodeURIComponent(v || '');
+      // Кривая percent-последовательность не должна ломать роутер: показываем значение как есть.
+      params[safeDecode(k)] = safeDecode(v || '');
     });
     let name = segments[0] || 'dashboard';
     // «Навыки» — один пункт для всех коллоквиумов: старые ссылки на отдельные
@@ -80,46 +85,47 @@
   let histologyLoad = null, histologyCss = null, histologyReady = false;
   function loadHistology() {
     if (histologyLoad) return histologyLoad;
-    if (!histologyCss) histologyCss = resource('link', 'css/histology.css?v=20261116-pwa14').catch(err => { histologyCss = null; throw err; });
-    const script = (window.HistologyPracticePhotos ? Promise.resolve() : resource('script', 'js/histology-practice-data.js?v=20261116-pwa14'))
-      .then(() => window.HistologyFirstData ? undefined : resource('script', 'js/histology-first-data.js?v=20261116-pwa14'))
-      .then(() => window.HistologyTissueData ? undefined : resource('script', 'js/histology-tissues-data.js?v=20261116-pwa14'))
-      .then(() => window.HistologyElectronPages ? undefined : resource('script', 'js/histology-electron-data.js?v=20261116-pwa14'))
-      .then(() => window.HistologyElectronIndividual ? undefined : resource('script', 'js/histology-electron-individual-data.js?v=20261116-pwa14'))
-      .then(() => window.HistologyAdditionalPhotos ? undefined : resource('script', 'js/histology-additional-data.js?v=20261116-pwa14'))
-      .then(() => window.HistologyBloodFields ? undefined : resource('script', 'js/histology-blood-data.js?v=20261116-pwa14'))
-      .then(() => window.HistologyRecoveryTheory ? undefined : resource('script', 'js/histology-theory-recovery.js?v=20261116-pwa14'))
-      .then(() => window.HistologyExpandedTheory ? undefined : resource('script', 'js/histology-theory-expanded.js?v=20261116-pwa14'))
-      .then(() => window.HistologyStructureExtra ? undefined : resource('script', 'js/histology-structure-extra.js?v=20261116-pwa14'))
-      .then(() => window.HistologyTheoryHard ? undefined : resource('script', 'js/histology-theory-hard.js?v=20261116-pwa14'))
-      .then(() => window.HistologyFifthAnswer ? undefined : resource('script', 'js/histology-fifth-answer.js?v=20261116-pwa14'))
-      .then(() => window.HistologyPrototype ? undefined : resource('script', 'js/histology.js?v=20261116-pwa14'))
-      .then(() => window.HistologyAtlasPhotos ? undefined : resource('script', 'js/histology-atlas-data.js?v=20261116-pwa14'))
-      .then(() => AT.views.histology ? undefined : resource('script', 'js/views-histology.js?v=20261116-pwa14'));
+    if (!histologyCss) histologyCss = resource('link', 'css/histology.css?v=20261202-ui6').catch(err => { histologyCss = null; throw err; });
+    const script = (window.HistologyOverrides ? Promise.resolve() : resource('script', 'js/histology-overrides.js?v=20261202-ui6'))
+      .then(() => window.HistologyPracticePhotos ? undefined : resource('script', 'js/histology-practice-data.js?v=20261202-ui6'))
+      .then(() => window.HistologyFirstData ? undefined : resource('script', 'js/histology-first-data.js?v=20261202-ui6'))
+      .then(() => window.HistologyTissueData ? undefined : resource('script', 'js/histology-tissues-data.js?v=20261202-ui6'))
+      .then(() => window.HistologyElectronPages ? undefined : resource('script', 'js/histology-electron-data.js?v=20261202-ui6'))
+      .then(() => window.HistologyElectronIndividual ? undefined : resource('script', 'js/histology-electron-individual-data.js?v=20261202-ui6'))
+      .then(() => window.HistologyAdditionalPhotos ? undefined : resource('script', 'js/histology-additional-data.js?v=20261202-ui6'))
+      .then(() => window.HistologyBloodFields ? undefined : resource('script', 'js/histology-blood-data.js?v=20261202-ui6'))
+      .then(() => window.HistologyRecoveryTheory ? undefined : resource('script', 'js/histology-theory-recovery.js?v=20261202-ui6'))
+      .then(() => window.HistologyExpandedTheory ? undefined : resource('script', 'js/histology-theory-expanded.js?v=20261202-ui6'))
+      .then(() => window.HistologyStructureExtra ? undefined : resource('script', 'js/histology-structure-extra.js?v=20261202-ui6'))
+      .then(() => window.HistologyTheoryHard ? undefined : resource('script', 'js/histology-theory-hard.js?v=20261202-ui6'))
+      .then(() => window.HistologyFifthAnswer ? undefined : resource('script', 'js/histology-fifth-answer.js?v=20261202-ui6'))
+      .then(() => window.HistologyPrototype ? undefined : resource('script', 'js/histology.js?v=20261202-ui6'))
+      .then(() => window.HistologyAtlasPhotos ? undefined : resource('script', 'js/histology-atlas-data.js?v=20261202-ui6'))
+      .then(() => AT.views.histology ? undefined : resource('script', 'js/views-histology.js?v=20261202-ui6'));
     histologyLoad = Promise.all([histologyCss, script]).then(() => { histologyReady = true; }).catch(err => { histologyLoad = null; throw err; });
     return histologyLoad;
   }
-  let anatomySkillsLoad = null, anatomySkillsCss = null, anatomySkillsReady = false;
+  let anatomySkillsLoad = null, anatomySkillsCss = null;
   function loadAnatomySkills() {
     if (anatomySkillsLoad) return anatomySkillsLoad;
-    if (!anatomySkillsCss) anatomySkillsCss = resource('link', 'css/anatomy-skills.css?v=20261116-pwa14').catch(err => { anatomySkillsCss = null; throw err; });
-    const script = (window.AnatomySkillsData ? Promise.resolve() : resource('script', 'js/anatomy-skills-data.js?v=20261116-pwa14'))
-      .then(() => window.AnatomySkills ? undefined : resource('script', 'js/anatomy-skills.js?v=20261116-pwa14'))
-      .then(() => AT.views.anatomySkills ? undefined : resource('script', 'js/views-anatomy-skills.js?v=20261116-pwa14'));
-    anatomySkillsLoad = Promise.all([anatomySkillsCss, script]).then(() => { anatomySkillsReady = true; }).catch(err => { anatomySkillsLoad = null; throw err; });
+    if (!anatomySkillsCss) anatomySkillsCss = resource('link', 'css/anatomy-skills.css?v=20261202-ui6').catch(err => { anatomySkillsCss = null; throw err; });
+    const script = (window.AnatomySkillsData ? Promise.resolve() : resource('script', 'js/anatomy-skills-data.js?v=20261202-ui6'))
+      .then(() => window.AnatomySkills ? undefined : resource('script', 'js/anatomy-skills.js?v=20261202-ui6'))
+      .then(() => AT.views.anatomySkills ? undefined : resource('script', 'js/views-anatomy-skills.js?v=20261202-ui6'));
+    anatomySkillsLoad = Promise.all([anatomySkillsCss, script]).catch(err => { anatomySkillsLoad = null; throw err; });
     return anatomySkillsLoad;
   }
   AT.loadAnatomySkills = loadAnatomySkills;
   let anatomyOralLoad = null, anatomyOralCss = null, anatomyOralReady = false;
   function loadAnatomyOral() {
     if (anatomyOralLoad) return anatomyOralLoad;
-    if (!anatomyOralCss) anatomyOralCss=resource('link','css/anatomy-oral.css?v=20261116-pwa14').catch(err=>{anatomyOralCss=null;throw err;});
-    const script=(window.AnatomyOralData?Promise.resolve():resource('script','js/anatomy-oral-data.js?v=20261116-pwa14'))
-      .then(()=>window.AnatomyOralSource?undefined:resource('script','js/anatomy-oral-source.js?v=20261116-pwa14'))
-      .then(()=>window.AnatomySkillsData?undefined:resource('script','js/anatomy-skills-data.js?v=20261116-pwa14'))
-      .then(()=>window.AnatomyTicketSkills?undefined:resource('script','js/anatomy-ticket-skills.js?v=20261116-pwa14'))
-      .then(()=>window.AnatomyOral?undefined:resource('script','js/anatomy-oral.js?v=20261116-pwa14'))
-      .then(()=>AT.views.anatomyOral?undefined:resource('script','js/views-anatomy-oral.js?v=20261116-pwa14'));
+    if (!anatomyOralCss) anatomyOralCss=resource('link','css/anatomy-oral.css?v=20261202-ui6').catch(err=>{anatomyOralCss=null;throw err;});
+    const script=(window.AnatomyOralData?Promise.resolve():resource('script','js/anatomy-oral-data.js?v=20261202-ui6'))
+      .then(()=>window.AnatomyOralSource?undefined:resource('script','js/anatomy-oral-source.js?v=20261202-ui6'))
+      .then(()=>window.AnatomySkillsData?undefined:resource('script','js/anatomy-skills-data.js?v=20261202-ui6'))
+      .then(()=>window.AnatomyTicketSkills?undefined:resource('script','js/anatomy-ticket-skills.js?v=20261202-ui6'))
+      .then(()=>window.AnatomyOral?undefined:resource('script','js/anatomy-oral.js?v=20261202-ui6'))
+      .then(()=>AT.views.anatomyOral?undefined:resource('script','js/views-anatomy-oral.js?v=20261202-ui6'));
     anatomyOralLoad=Promise.all([anatomyOralCss,script]).then(()=>{anatomyOralReady=true;}).catch(err=>{anatomyOralLoad=null;throw err;});
     return anatomyOralLoad;
   }
@@ -127,12 +133,13 @@
   let myologyLoad = null, myologyCss = null, myologyReady = false;
   function loadMyology() {
     if (myologyLoad) return myologyLoad;
-    if (!myologyCss) myologyCss = resource('link', 'css/myology.css?v=20261116-pwa14').then(() => resource('link', 'css/anatomy-skills.css?v=20261116-pwa14')).catch(err => { myologyCss = null; throw err; });
+    if (!myologyCss) myologyCss = resource('link', 'css/myology.css?v=20261202-ui6').then(() => resource('link', 'css/anatomy-skills.css?v=20261202-ui6')).catch(err => { myologyCss = null; throw err; });
     const css = myologyCss;
-    const script = (window.MedzoMyologyData ? Promise.resolve() : resource('script', 'js/myology-data.js?v=20261116-pwa14'))
-      .then(() => window.MedzoMyologySource ? undefined : resource('script', 'js/myology-source.js?v=20261116-pwa14'))
-      .then(() => window.MedzoMyologySkills ? undefined : resource('script', 'js/myology-skills.js?v=20261116-pwa14'))
-      .then(() => AT.views.myology ? undefined : resource('script', 'js/views-myology.js?v=20261116-pwa14'));
+    const script = (window.MedzoMyologyData ? Promise.resolve() : resource('script', 'js/myology-data.js?v=20261202-ui6'))
+      .then(() => window.MedzoMyologySource ? undefined : resource('script', 'js/myology-source.js?v=20261202-ui6'))
+      .then(() => window.MedzoMyologyPlates ? undefined : resource('script', 'js/myology-plates.js?v=20261202-ui6'))
+      .then(() => window.MedzoMyologySkills ? undefined : resource('script', 'js/myology-skills.js?v=20261202-ui6'))
+      .then(() => AT.views.myology ? undefined : resource('script', 'js/views-myology.js?v=20261202-ui6'));
     myologyLoad = Promise.all([css, script]).then(() => { myologyReady = true; }).catch(err => { myologyLoad = null; throw err; });
     return myologyLoad;
   }
@@ -142,16 +149,26 @@
   let theoryLoad = null;
   function loadTheory() {
     if (theoryLoad) return theoryLoad;
-    theoryLoad = (AT.views.theory ? Promise.resolve() : resource('script', 'js/views-theory.js?v=20261116-pwa14'))
+    theoryLoad = (AT.views.theory ? Promise.resolve() : resource('script', 'js/views-theory.js?v=20261202-ui6'))
       .catch(err => { theoryLoad = null; throw err; });
     return theoryLoad;
   }
   let skillsHubLoad = null;
   function loadSkillsHub() {
     if (skillsHubLoad) return skillsHubLoad;
-    skillsHubLoad = (AT.views.anatomySkillsAll ? Promise.resolve() : resource('script', 'js/views-skills-hub.js?v=20261116-pwa14'))
+    skillsHubLoad = (AT.views.anatomySkillsAll ? Promise.resolve() : resource('script', 'js/views-skills-hub.js?v=20261202-ui6'))
       .catch(err => { skillsHubLoad = null; throw err; });
     return skillsHubLoad;
+  }
+  // Отзывы о преподавателях: лёгкая страница, но тяжёлая база данных (около 1,9 МБ),
+  // поэтому и данные, и представление грузятся только при открытии раздела.
+  let teacherReviewsLoad = null;
+  function loadTeacherReviews() {
+    if (teacherReviewsLoad) return teacherReviewsLoad;
+    teacherReviewsLoad = resource('script', 'js/teacher-reviews-data.js?v=20261202-ui6')
+      .then(() => AT.views.teacherReviews ? undefined : resource('script', 'js/views-teacher-reviews.js?v=20261202-ui6'))
+      .catch(err => { teacherReviewsLoad = null; throw err; });
+    return teacherReviewsLoad;
   }
 
   function syncSubject(histology, section) {
@@ -173,17 +190,44 @@
     });
   }
 
+  // Пункты нижней мобильной панели. Элементы в index.html статичны (четыре ссылки),
+  // а их содержимое и семантический ключ data-mobile-nav подставляются здесь,
+  // поэтому разметка до запуска скриптов и после смены предмета остаётся честной.
+  const MOBILE_NAV_ITEMS = {
+    anatomy: [
+      { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
+      { key: 'tests', label: 'Тренировка', icon: 'train', href: '#/tests' },
+      { key: 'theory', label: 'Теория', icon: 'book', href: '#/theory' },
+      { key: 'mistakes', label: 'Ошибки', icon: 'mistakes', href: '#/mistakes' },
+    ],
+    histology: [
+      { key: 'setup', label: 'Препараты', icon: 'slide', href: '#/histology?section=setup' },
+      { key: 'atlas', label: 'Атлас', icon: 'atlas', href: '#/histology?section=atlas' },
+      { key: 'errors', label: 'Ошибки', icon: 'mistakes', href: '#/histology?section=errors' },
+      { key: 'stats', label: 'Статистика', icon: 'stats', href: '#/histology?section=stats' },
+    ],
+  };
+
   function updateMobileNav(route, histology) {
-    const items = histology
-      ? [['Препараты','slide','#/histology?section=setup','setup'],['Атлас','atlas','#/histology?section=atlas','atlas'],['Ошибки','mistakes','#/histology?section=errors','errors'],['Статистика','stats','#/histology?section=stats','stats']]
-      : [['Главная','home','#/','dashboard'],['Тренировка','train','#/tests','tests'],['Теория','book','#/theory','theory'],['Ошибки','mistakes','#/mistakes','mistakes']];
+    const items = histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy;
     // «Теория» — самостоятельный раздел: в нём живут оба конспекта, карточки
     // и билеты, поэтому он не подсвечивает «Тренировку».
-    const theoryRoute=route.name==='anatomy-oral'||route.name==='myology';
-    const active=histology?(route.params.section||'setup'):(theoryRoute?'theory':trainingRoute(route)?'tests':route.name);
-    document.querySelectorAll('[data-mobile-nav]').forEach((link,i)=>{
-      const [label,iconName,href,key]=items[i];link.href=href;link.innerHTML=ui.icon(iconName)+'<span>'+label+'</span>';link.setAttribute('aria-label',label);
-      link.classList.toggle('is-active',active===key);if(active===key)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+    const theoryRoute = route.name === 'anatomy-oral' || route.name === 'myology';
+    const active = histology
+      ? (items.some(item => item.key === route.params.section) ? route.params.section : 'setup')
+      : (theoryRoute ? 'theory' : trainingRoute(route) ? 'tests' : route.name);
+    const links = document.querySelectorAll('[data-mobile-nav]');
+    items.forEach((item, i) => {
+      const link = links[i];
+      if (!link) return;
+      link.dataset.mobileNav = item.key;
+      link.href = item.href;
+      link.innerHTML = ui.icon(item.icon) + '<span>' + item.label + '</span>';
+      link.setAttribute('aria-label', item.label);
+      link.title = item.label;
+      const isActive = active === item.key;
+      link.classList.toggle('is-active', isActive);
+      if (isActive) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
     });
   }
 
@@ -201,27 +245,37 @@
     page.textContent = histology ? (histologyLabels[route.params.section] || 'Препараты') : (route.name === 'anatomy-oral' && oralLabels[route.params.section] || labels[route.name] || 'Страница');
   }
 
+  // Банк практических материалов выбранной базы: 1 коллоквиум → навыки 1 и
+  // билеты, 2 → навыки 2, зачёт «ОстеоАртроМио» → навыки 1 и билеты. У баз
+  // без материалов соответствующих пунктов в ленте и «Теории» нет вообще.
+  function materialsBank() {
+    return { '1': '1', '2': '2', 'credit-1': '1' }[AT.colloquium.id] || null;
+  }
+
   // Лента тренировки — короткая и постоянная: тесты, экзамен, навыки, билеты
   // (если они есть у базы), ошибки. Теория сюда не дублируется — для неё есть
-  // отдельный раздел «Теория», а «Навыки» — один пункт на оба коллоквиума.
+  // отдельный раздел «Теория». Экзамен показывается только у баз, у которых он есть.
   function trainingSections() {
     const sections = [
       { key: 'tests', label: 'Базы', href: '#/tests' },
-      { key: 'train', label: 'Тесты', href: '#/train' },
-      { key: 'exam', label: AT.colloquium.kind === 'credit' ? 'Пробный зачёт' : 'Экзамен', href: '#/exam' }
+      { key: 'train', label: 'Тесты', href: '#/train' }
     ];
-    // Материалы (навыки, билеты, карточки) есть только у первого семестра —
-    // у остальных баз пункты не показываем, чтобы лента не пухла пустыми ссылками.
-    if (Number(AT.colloquium.semester) === 1) {
-      sections.push({ key: 'skills', label: 'Навыки', href: '#/anatomy-skills', match: r => r.name === 'anatomy-skills' });
-      sections.push({ key: 'tickets', label: 'Билеты', href: '#/anatomy-oral?section=tickets', match: r => r.name === 'anatomy-oral' && r.params.section === 'tickets' });
+    if (AT.colloquium.examAvailable) {
+      sections.push({ key: 'exam', label: AT.colloquium.kind === 'credit' ? 'Пробный зачёт' : 'Экзамен', href: '#/exam' });
+    }
+    const bank = materialsBank();
+    if (bank) {
+      sections.push({ key: 'skills', label: 'Навыки', href: '#/anatomy-skills?colloquium=' + bank, match: r => r.name === 'anatomy-skills' });
+      if (bank === '1') {
+        sections.push({ key: 'tickets', label: 'Билеты', href: '#/anatomy-oral?section=tickets', match: r => r.name === 'anatomy-oral' && r.params.section === 'tickets' });
+      }
     }
     sections.push({ key: 'mistakes', label: 'Ошибки', href: '#/mistakes' });
     return sections;
   }
   // Экраны, которые относятся к тренировке: у них общая лента разделов.
   function trainingRoute(route) {
-    return ['tests', 'train', 'exam', 'mistakes', 'anatomy-skills', 'anatomy-skills-all', 'run', 'summary'].includes(route.name) ||
+    return ['tests', 'train', 'exam', 'mistakes', 'anatomy-skills', 'run', 'summary'].includes(route.name) ||
       trainingSections().some(section => section.match && section.match(route));
   }
   function trainingNav(route) {
@@ -235,21 +289,49 @@
     return nav;
   }
 
+  /* Компактные кнопки: если подпись («Проверить», «Далее», «Пропустить»…)
+     переносится на вторую строку — на маленьком экране или в узком футере —
+     остаётся только иконка или символ (галочка, skip, стрелка). */
+  function compactButtons(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('.btn').forEach(function (btn) {
+      if (!btn.querySelector('.btn-text')) return;
+      btn.classList.remove('btn--compact');
+      const cs = window.getComputedStyle(btn);
+      const lh = cs.lineHeight === 'normal' ? parseFloat(cs.fontSize) * 1.25 : parseFloat(cs.lineHeight);
+      const single = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) +
+        (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0) + lh;
+      if (btn.offsetHeight > single + 2) btn.classList.add('btn--compact');
+    });
+  }
+  let compactTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(compactTimer);
+    compactTimer = setTimeout(function () { compactButtons(root); }, 120);
+  });
+
   function render() {
     runCleanups();
+    // Свежая навигация (смена хэша) — сигнал применить параметры из URL.
+    // Перерисовки по кликам (AT.rerender) состояние настройки не затирают.
+    const freshNavigation = location.hash !== lastRenderedHash;
     lastRenderedHash = location.hash;
     const route = parseHash();
     currentRoute = route;
     const viewName = ROUTES[route.name] || 'notFound';
+    // Фокус-режим Telegram применяется сразу, включая экраны ленивой загрузки.
+    // У гистологии режим зависит от раздела: только тренировочные (см. focus-mode.js).
+    if (window.MedzoFocusMode) window.MedzoFocusMode.sync(viewName, viewName === 'histology' ? (route.params.section || 'setup') : null);
     if (viewName !== 'histology' && AT.views.histology && AT.views.histology.onLeave) AT.views.histology.onLeave();
     syncSubject(viewName === 'histology', route.params.section);
     updateMobileNav(route, viewName === 'histology');
     updateContext(route, viewName === 'histology');
 
-    if (viewName === 'trainSetup' && (route.params.topic || route.params.scope === 'favorites')) {
+    // Параметры тренировки остаются в адресе: ссылками с темой и избранным
+    // можно делиться, и они переживают перезагрузку страницы.
+    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || route.params.scope === 'favorites')) {
       if (route.params.topic) AT.setup.train.topics = route.params.topic === 'all' ? ['all'] : [route.params.topic];
       if (route.params.scope === 'favorites') AT.setup.train.scope = 'favorites';
-      history.replaceState(null, '', '#/train');
     }
 
     if (viewName === 'histology' && !histologyReady) {
@@ -264,14 +346,14 @@
       return;
     }
 
-    if (viewName === 'anatomySkills' && !anatomySkillsReady) {
-      root.innerHTML = '<div class="view"><div class="card card--pad"><h1>Практические навыки</h1><p>Загружаем список…</p></div></div>';
+    if (viewName === 'teacherReviews' && !AT.views.teacherReviews) {
+      root.innerHTML = '<div class="view"><div class="card card--pad"><h1>Отзывы о преподавателях</h1><p>Загружаем материалы…</p></div></div>';
       updateNav(route.name);
-      loadAnatomySkills().then(() => { if (parseHash().name === 'anatomy-skills') render(); }).catch(err => {
+      loadTeacherReviews().then(() => { if (parseHash().name === 'teachers') render(); }).catch(err => {
         console.error(err);
-        if (parseHash().name !== 'anatomy-skills') return;
-        root.innerHTML = '<div class="view"><div class="card card--pad"><h1>Не удалось загрузить навыки</h1><p>Проверьте подключение и попробуйте ещё раз.</p><button class="btn btn--primary" id="skillsRetry">Повторить</button></div></div>';
-        root.querySelector('#skillsRetry').addEventListener('click', render);
+        if (parseHash().name !== 'teachers') return;
+        root.innerHTML = '<div class="view"><div class="card card--pad"><h1>Не удалось загрузить отзывы</h1><p>Проверьте подключение и попробуйте ещё раз.</p><button class="btn btn--primary" id="teacherReviewsRetry">Повторить</button></div></div>';
+        root.querySelector('#teacherReviewsRetry').addEventListener('click', render);
       });
       return;
     }
@@ -347,6 +429,7 @@
       }
     }
     document.title = viewName === 'histology' ? 'Гистология · Medzo' : (result.title || 'Тренажёр') + ' · Анатомия — ' + (AT.colloquium.kind === 'credit' ? 'зачёт' : 'коллоквиум') + ' · Medzo';
+    compactButtons(root);
     updateNav(route.name);
     const routeKey = route.name + ':' + JSON.stringify(route.params);
     if (routeKey !== lastRouteKey) {
@@ -427,6 +510,10 @@
   window.addEventListener('hashchange', () => {
     if (location.hash === lastRenderedHash) return;
     render();
+    // При смене страницы переносим фокус в контент: скринридер объявляет новое
+    // место, клавиатура продолжает с начала раздела. Программные переходы AT.go
+    // (например, старт тренировки) фокус не трогают — событие уже погашено.
+    if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
   });
 
   const moduleSelect = document.getElementById('colloquiumSelect');
@@ -446,7 +533,6 @@
         ui.toast('Не удалось переключить раздел: проверьте доступ к хранилищу браузера', 'warn');
       }
     });
-    window.initColloquiumSwitch(moduleSelect, document.getElementById('courseSwitchTrigger'), document.getElementById('courseSwitchPanel'));
     const sidebar = document.getElementById('courseSidebar');
     sidebar.querySelectorAll('[data-nav-icon]').forEach(link => {
       const label = link.textContent.trim();

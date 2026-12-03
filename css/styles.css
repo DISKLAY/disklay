@@ -257,46 +257,18 @@ img, svg { display: block; }
 [data-theme="dark"] .icon--sun { display: none; }
 [data-theme="dark"] .icon--moon { display: block; }
 
-/* Единое выдвижное меню для навигации и выбора базы. */
-.course-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); font-size: .82rem; font-weight: 650; box-shadow: var(--shadow-xs); }
-.course-toggle:hover { color: var(--primary); border-color: var(--primary-border); }
-.course-toggle svg { width: 19px; height: 19px; }
-.course-toggle__text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 136px; line-height: 1.2; }
-.course-toggle__current { max-width: 100%; overflow: hidden; color: var(--muted); font-size: .67rem; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
-.course-toggle[hidden], .course-sidebar[hidden], .course-backdrop[hidden] { display: none; }
+/* Компактная боковая панель разделов: базовые стили ссылок и шапки.
+   Расположение, размеры и раскрытие задаются ниже, в блоке боковой навигации. */
 .course-backdrop { position: fixed; z-index: 100; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: rgba(8, 11, 20, .5); backdrop-filter: blur(2px); }
-.course-sidebar:not([hidden]) { overflow-wrap: anywhere; display: block; position: fixed; z-index: 101; top: 0; bottom: 0; left: 0; width: min(340px, 90%); height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 20px 16px 28px; animation: course-drawer-in .2s var(--ease) both; background: var(--surface); border-right: 1px solid var(--border); box-shadow: var(--shadow-lg); scrollbar-width: thin; }
+.course-backdrop[hidden] { display: none; }
 .course-sidebar__heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px 16px; border-bottom: 1px solid var(--border); }
 .course-sidebar__heading div { display: flex; flex-direction: column; gap: 2px; }
 .course-sidebar__heading span { color: var(--muted); font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .course-sidebar__heading strong { font-size: 1.05rem; letter-spacing: -.01em; }
-.course-sidebar__current { margin-top: 4px; color: var(--muted); font-size: .72rem; line-height: 1.4; }
-.course-sidebar__close { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font-size: 1.5rem; line-height: 1; }
-.course-sidebar__close:hover { color: var(--primary); border-color: var(--primary-border); }
 .course-sidebar__pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr)); gap: 4px; padding: 8px 0 14px; border-bottom: 1px solid var(--border); }
 .course-sidebar__pages a { min-width: 0; overflow-wrap: anywhere; min-height: 44px; display: flex; align-items: center; padding: 8px 10px; border-radius: var(--r-sm); color: var(--text-2); font-size: .82rem; font-weight: 600; }
 .course-sidebar__pages a:hover { background: var(--surface-3); }
 .course-sidebar__pages a.is-active { color: var(--primary); background: var(--primary-soft); }
-.course-sidebar__section-title { padding: 17px 9px 1px; color: var(--text); font-weight: 700; font-size: .83rem; }
-.course-sidebar__note { padding: 6px 9px 0; color: var(--muted); font-size: .72rem; line-height: 1.4; }
-.course-sidebar__group { padding-top: 6px; }
-.course-sidebar__group + .course-sidebar__group { margin-top: 3px; border-top: 1px solid var(--border); }
-.course-sidebar__group-title { cursor: pointer; list-style: none; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px; color: var(--muted); font-size: .67rem; font-weight: 700; letter-spacing: .035em; text-transform: uppercase; line-height: 1.35; }
-.course-sidebar__group-title::-webkit-details-marker { display: none; }
-.course-sidebar__group-title::after { content: '⌄'; flex: none; font-size: 1.1rem; line-height: 1; transition: transform .18s var(--ease); }
-.course-sidebar__group[open] > .course-sidebar__group-title::after { transform: rotate(180deg); }
-.course-sidebar__item { display: flex; align-items: center; width: 100%; min-height: 48px; gap: 9px; padding: 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); text-align: left; }
-.course-sidebar__item:hover { background: var(--surface-3); color: var(--text); }
-.course-sidebar__item[aria-current="true"] { background: var(--primary-soft); color: var(--primary); }
-.course-sidebar__badge { display: grid; place-items: center; width: 29px; height: 29px; flex: none; border-radius: 9px; background: var(--surface-3); color: var(--muted); font-size: .76rem; font-weight: 700; }
-.course-sidebar__badge svg { width: 18px; height: 18px; }
-.course-sidebar__item[aria-current="true"] .course-sidebar__badge { background: var(--surface); color: var(--primary); }
-.course-sidebar__selected { display: none; flex: none; margin-left: auto; color: var(--primary); font-size: .68rem; font-weight: 700; }
-.course-sidebar__item[aria-current="true"] .course-sidebar__selected { display: block; }
-.course-sidebar__item-text { overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.25; }
-.course-sidebar__item-text strong { font-size: .79rem; font-weight: 700; }
-.course-sidebar__item-text span { color: var(--muted); font-size: .7rem; }
-.course-sidebar__item[aria-current="true"] .course-sidebar__item-text span { color: var(--primary); opacity: .85; }
 
 .main {
   max-width: 1120px;
@@ -1398,7 +1370,6 @@ kbd {
 .exam-plan__pool { font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 560px) {
   .exam-plan__row { grid-template-columns: auto 1fr auto; }
-  .exam-plan__pool { display: none; }
 }
 
 .segmented {
@@ -1650,26 +1621,16 @@ kbd {
 @media (max-width: 760px) { .rewards-hero { grid-template-columns: 1fr; padding: 26px 22px; gap: 20px; } .rewards-hero__metrics div { flex: 1; min-width: 0; } }
 @media (max-width: 520px) { .achievement-grid, .rules-grid { grid-template-columns: 1fr; } }
 
-.exam-game-note { margin-top: 18px; padding: 13px 15px; border: 1px solid var(--primary-border); border-radius: var(--r-md); background: var(--primary-soft); }
-.exam-game-note strong { font-size: .86rem; }
-.exam-game-note p { margin-top: 4px; color: var(--text-2); font-size: .82rem; }
-.exam-game-note a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
-
 .achievement.achievement--absolute { border-color: var(--absolute-gold-border); background: linear-gradient(135deg, var(--surface), var(--surface-2)); }
 .achievement.achievement--absolute .achievement__icon { color: var(--absolute-gold-icon); background: var(--absolute-gold-icon-bg); }
 .achievement.achievement--absolute .achievement__status { color: var(--absolute-gold-status); }
 @media (max-width: 760px) {
   .nav { display: none; }
-  .course-toggle { margin-left: auto; min-width: 0; max-width: 180px; }
   .icon-btn { margin-left: 0; }
 }
 @media (max-width: 520px) {
   .brand__mark { width: 40px; height: 40px; }
-  .course-toggle { min-height: 40px; padding: 7px 9px; }
-  .course-toggle__current { display: none; }
 }
-
-@keyframes course-drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
 
 .achievement-absolute-heading { margin-top: 26px; }
 
@@ -1920,7 +1881,6 @@ kbd {
   .topbar__inner { min-width: 0; }
   .brand { min-width: 0; flex: 1 0 auto; }
   .brand__text { min-width: 0; }
-  .course-toggle { flex: 0 0 auto; }
   .main, .view, .runner, .card, .panel, .question, .key-item { min-width: 0; }
   .view { overflow-wrap: anywhere; }
   .btn, .badge, .answer-pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
@@ -1958,8 +1918,6 @@ kbd {
   .brand { gap: 6px; }
   .brand__text strong { font-size: .88rem; gap: 4px; }
   .brand__flag { width: 17px; height: 10px; }
-  .course-toggle { width: 40px; padding: 7px; }
-  .course-toggle__text { display: none; }
   .stat-grid { grid-template-columns: minmax(0, 1fr); }
   .key-status { flex-wrap: wrap; }
   .hero { padding: 22px 16px; }
@@ -2002,8 +1960,6 @@ body:not([data-subject="histology"]) #histologySidebar { display: none; }
  .brand__mark { display:none; }
  .brand__text strong { font-size:.75rem; gap:3px; }
  .brand__text span { font-size:.6rem; }
- .course-toggle { width:40px; padding:7px; }
- .course-toggle__text { display:none; }
 }
 
 /* Промокоды и резервные копии в настройках. */
@@ -2019,6 +1975,58 @@ body:not([data-subject="histology"]) #histologySidebar { display: none; }
 .topbar__inner { max-width: 1760px; padding-inline: clamp(20px, 3vw, 48px); }
 .content-shell { width: min(100%, 1760px); margin-inline: auto; min-width: 0; }
 .main { max-width: none; padding: 12px clamp(20px, 3vw, 48px) 80px; }
+/* Роутер переносит фокус в контент при смене страницы; видимой рамки при этом нет. */
+#app:focus { outline: none; }
+
+/* Фокус-режим в Telegram и на мобильных: интерфейс сайта скрыт, остаётся
+   только тренировка/теория и кнопка «Интерфейс». Нажатие кнопки показывает
+   меню и навигацию поверх (html.ui-revealed), повторное — возвращает фокус. */
+html.focus-mode:not(.ui-revealed) .topbar,
+html.focus-mode:not(.ui-revealed) .context-nav,
+html.focus-mode:not(.ui-revealed) .mobile-nav,
+html.focus-mode:not(.ui-revealed) .footer,
+html.focus-mode:not(.ui-revealed) .sync-alert,
+html.focus-mode:not(.ui-revealed) .anatomy-training-nav,
+html.focus-mode:not(.ui-revealed) .oral-head,
+html.focus-mode:not(.ui-revealed) .histo-nav,
+html.focus-mode:not(.ui-revealed) .runner [data-action="exit"],
+html.focus-mode:not(.ui-revealed) .ps-run-top .ps-back { display: none !important; }
+html.focus-mode .course-sidebar,
+html.focus-mode .course-backdrop { display: none !important; }
+html.focus-mode .main { padding-bottom: 104px; }
+
+/* Слова «Проверить», «Пропустить», «Назад», «Далее», «Продолжить» на узких
+   экранах заменяются галочкой, skip и стрелками: остаётся иконка/символ. */
+@media (max-width: 700px) {
+  .btn-text { display: none; }
+}
+/* Компактные подписи, скрываемые на узких экранах в пользу иконок. */
+.btn-text-mobile { display: none; }
+@media (max-width: 700px) {
+  .btn-text-mobile { display: inline; }
+}
+/* Подпись переносится на вторую строку — остаётся только иконка/символ
+   (класс выставляется из app.js по факту переноса). */
+.btn--compact .btn-text { display: none !important; }
+.btn--compact .btn-text-mobile { display: inline !important; }
+
+/* Любой рисунок в контенте кликабелен: курсор-лупа, кроме служебных зон
+   и гистологии (там свой просмотрщик с метками). */
+.view img { cursor: zoom-in; }
+.histo-view img, .histo-image-dialog img, dialog img { cursor: auto; }
+
+/* Простой лайтбокс: рисунок вписан в экран, подпись снизу, закрытие кликом или Esc. */
+.img-lightbox { max-width: none; max-height: none; width: 100vw; height: 100vh; padding: 20px; border: 0; background: transparent; overflow: visible; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.img-lightbox:not([open]) { display: none; }
+.img-lightbox::backdrop { background: rgba(6, 8, 14, .86); backdrop-filter: blur(3px); }
+.img-lightbox img { max-width: 94vw; max-height: 86vh; width: auto; height: auto; border-radius: 10px; background: transparent; box-shadow: 0 24px 80px rgba(0, 0, 0, .5); cursor: zoom-in; }
+.img-lightbox.is-zoomed img { cursor: grab; }
+.img-lightbox.is-zoomed img:active { cursor: grabbing; }
+.img-lightbox__caption { margin: 0; max-width: 92vw; color: rgba(255, 255, 255, .82); font-size: .8rem; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .img-lightbox, .img-lightbox::backdrop { transition: none; } }
+.focus-exit { position: fixed; z-index: 60; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 40px; padding: 9px 18px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface); color: var(--text-2); font: inherit; font-size: .84rem; font-weight: 650; box-shadow: var(--shadow-lg); opacity: .68; transition: opacity .18s, color .18s; }
+.focus-exit:hover, .focus-exit:focus-visible { opacity: 1; color: var(--primary); }
+@media (prefers-reduced-motion: reduce) { .focus-exit { transition: none; } }
 .footer { max-width: 1760px; width: 100%; padding-inline: clamp(20px, 3vw, 48px); }
 .context-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 21px clamp(20px, 3vw, 48px) 0; color: var(--muted); font-size: .78rem; line-height: 1.45; }
 .context-nav a, .context-nav button { color: var(--text-2); font: inherit; font-weight: 650; }
@@ -2026,22 +2034,9 @@ body:not([data-subject="histology"]) #histologySidebar { display: none; }
 .context-nav button { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
 .context-nav__current { color: var(--text); font-weight: 700; }
 .context-nav [hidden], .course-sidebar__pages a[hidden] { display: none; }
-.course-sidebar__section-title { padding: 14px 9px 4px; color: var(--muted); font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; }
+.course-sidebar__section-title { padding: 14px 9px 4px; color: var(--muted); font-weight: 700; font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; }
 .course-sidebar__pages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 3px 0 12px; }
 .course-sidebar__pages a { min-height: 40px; }
-.course-picker { margin: 14px 0 3px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
-.course-picker > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px; }
-.course-picker > summary::-webkit-details-marker, .course-more > summary::-webkit-details-marker { display: none; }
-.course-picker > summary > span:first-child { display: grid; gap: 4px; min-width: 0; }
-.course-picker small { color: var(--muted); font-size: .68rem; }
-.course-picker strong { color: var(--text); font-size: .8rem; line-height: 1.35; }
-.course-picker__change { flex: none; color: var(--primary); font-size: .73rem; font-weight: 700; }
-.course-picker #courseSidebarNav { padding: 0 6px 8px; }
-.course-picker .course-sidebar__note { padding-inline: 12px; }
-.course-more { margin-top: 5px; border-top: 1px solid var(--border); }
-.course-more > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 10px; cursor: pointer; color: var(--text-2); font-size: .82rem; font-weight: 700; }
-.course-more > summary::after { content: '⌄'; font-size: 1.1rem; }
-.course-more[open] > summary::after { transform: rotate(180deg); }
 .runner { max-width: 1040px; }
 @media (max-width: 760px) {
   .topbar__inner { padding-inline: 14px; }
@@ -2146,8 +2141,6 @@ body:not([data-subject="histology"]) #histologySidebar { display: none; }
 }
 @media (max-width: 520px) {
   .brand__mark { display: none; }
-  .course-toggle { width: 40px; padding: 7px; }
-  .course-toggle__text { display: none; }
 }
 .password-entry { display: grid; gap: 8px; margin: 14px 0; }
 .password-entry details { border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px; }
@@ -2167,37 +2160,16 @@ body:not([data-subject="histology"]) #histologySidebar { display: none; }
 .course-sidebar__pages a { gap: 12px; }
 .course-sidebar__pages a > .icon { width: 20px; height: 20px; flex: none; color: var(--primary); }
 .course-nav-label { min-width: 0; }
-.course-rail { display: none; }
-@media (min-width: 900px) {
-  .app-layout { display: flex; align-items: flex-start; }
-  .content-shell { flex: 1 1 0; }
-  .course-rail { position: sticky; top: 76px; flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; max-height: calc(100vh - 76px); overflow-y: auto; padding: 12px 7px; background: var(--surface); border-right: 1px solid var(--border); scrollbar-width: thin; }
-  .course-rail__group { display: flex; flex-direction: column; gap: 4px; }
-  body[data-subject="histology"] .course-rail__group[data-rail-subject="anatomy"],
-  body:not([data-subject="histology"]) .course-rail__group[data-rail-subject="histology"] { display: none; }
-  .course-rail a { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: var(--r-sm); color: var(--text-2); }
-  .course-rail a[hidden] { display: none; }
-  .course-rail a:hover, .course-rail a:focus-visible { color: var(--primary); background: var(--surface-3); }
-  .course-rail a.is-active { color: var(--primary); background: var(--primary-soft); }
-  .course-rail a .icon { width: 21px; height: 21px; }
-  .course-rail .course-nav-label { display: none; }
-}
 .tests-view .banner--resume { margin-bottom: 18px; }
 
 .key-status [data-action="clear-key"][hidden] { display: none; }
 .subject-switch a { display: flex; align-items: center; gap: 7px; }
 .subject-switch a > .icon { width: 18px; height: 18px; flex: none; }
-@media (min-width: 900px) {
-  .course-rail__subjects { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
-  .course-rail__subjects a[aria-current="page"] { color: var(--primary); background: var(--primary-soft); }
-}
 /* At extreme widths (including browser zoom), keep tap targets and branding legible. */
 @container (max-width: 250px) {
   .topbar__inner { flex-wrap: wrap; gap: 5px; padding: 6px; }
   .brand { flex: 1 0 100%; }
-  .course-switch { flex: 1 1 100%; }
-  .course-switch__badge { width: 26px; height: 26px; font-size: .74rem; }
-  .topbar .icon-btn, .topbar .course-toggle { width: 40px; height: 40px; min-height: 40px; padding: 7px; }
+  .topbar .icon-btn { width: 40px; height: 40px; min-height: 40px; padding: 7px; }
   .topbar-profile { width: 40px; height: 40px; }
   .brand__text strong { font-size: .8rem; }
   .brand__flag { width: 16px; height: 10px; }
@@ -2207,6 +2179,7 @@ body:not([data-subject="histology"]) #histologySidebar { display: none; }
 .app-layout { display: flex; align-items: flex-start; }
 .content-shell { flex: 1 1 0; }
 .course-sidebar:not([hidden]) {
+  display: block; overflow-wrap: anywhere; overscroll-behavior: contain;
   position: sticky; z-index: 20; top: calc(var(--sidebar-top, 72px) + 12px); bottom: auto;
   flex: 0 0 68px; width: 68px; height: auto; max-height: calc(100vh - var(--sidebar-top, 72px) - 24px);
   margin: 12px 0 12px 12px; padding: 8px; overflow: auto; animation: none;
@@ -2421,60 +2394,23 @@ body { container: viewport-shell / inline-size; }
    Раньше номер коллоквиума менялся через два разных выпадающих списка (в шапке и в
    «хлебных крошках») — это было самым неудобным местом. Теперь одна кнопка в шапке
    открывает панель со всеми базами по семестрам, а хлебные крошки показывают только путь. */
-.course-switch { position: relative; flex: 0 1 auto; min-width: 0; }
-.course-switch__trigger { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: min(360px, 42vw); min-height: 44px; padding: 6px 12px 6px 8px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .18s, background .18s, box-shadow .18s; }
-.course-switch__trigger:hover { border-color: var(--primary-border); background: var(--surface-2); }
-.course-switch__trigger:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
-.course-switch__trigger[aria-expanded="true"] { border-color: var(--primary); background: var(--primary-soft); box-shadow: var(--shadow-xs); }
-.course-switch__badge { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--primary-soft); color: var(--primary); font-size: .82rem; font-weight: 800; }
-.course-switch__text { display: grid; gap: 1px; min-width: 0; }
-.course-switch__eyebrow { color: var(--muted); font-size: .64rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
-.course-switch__text strong { min-width: 0; overflow: hidden; color: var(--text); font-size: .84rem; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.course-switch__chevron { flex: none; width: 8px; height: 8px; margin-left: 2px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform .18s; }
-.course-switch__trigger[aria-expanded="true"] .course-switch__chevron { transform: translateY(1px) rotate(-135deg); }
-.course-switch__panel { position: absolute; top: calc(100% + 14px); right: 0; z-index: 60; width: min(420px, calc(100vw - 28px)); max-height: min(70vh, 560px); overflow-y: auto; padding: 12px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: 0 24px 60px -24px rgba(15, 23, 42, .45); }
-.course-switch__panel[hidden] { display: none; }
-.course-switch__group + .course-switch__group { margin-top: 12px; }
-.course-switch__group-title { margin: 0 0 6px; padding: 0 6px; color: var(--muted); font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-.course-switch__items { display: grid; gap: 3px; }
-.course-switch__item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.course-switch__item:hover { background: var(--surface-2); }
-.course-switch__item:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.course-switch__item.is-current { border-color: var(--primary-border); background: var(--primary-soft); }
-.course-switch__item-badge { flex: none; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 8px; background: var(--surface-3); color: var(--text-2); font-size: .76rem; font-weight: 800; }
-.course-switch__item.is-current .course-switch__item-badge { background: var(--primary); color: var(--on-primary); }
-.course-switch__item-text { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; }
-.course-switch__item-text strong { font-size: .86rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
-.course-switch__item-text small { color: var(--muted); font-size: .7rem; }
-.course-switch__item-check { flex: none; color: var(--primary); font-size: .9rem; font-weight: 800; }
 @media (max-width: 560px) {
-  .course-switch__trigger { min-height: 40px; padding: 4px 8px; }
-  .course-switch__badge { width: 26px; height: 26px; }
-  .course-switch__text strong { font-size: .78rem; }
 }
 /* На телефоне тот же список показывается панелью на всю ширину под шапкой. */
 @media (max-width: 900px) {
-  .course-switch__panel { position: fixed; inset-inline: 8px; width: auto; top: calc(var(--sidebar-top, 64px) + 8px); max-height: min(72vh, 620px); }
 }
 /* Пока название базы ещё помещается в одну строку, кнопка живёт в общем ряду
    шапки; на планшете и телефоне она получает собственную строку во всю ширину,
    иначе от «Остеология и артросиндесмология» остаётся обрезок в две буквы. */
 @media (max-width: 900px) {
   .topbar__inner { flex-wrap: wrap; }
-  .course-switch { order: 4; flex: 1 1 100%; }
-  .course-switch__trigger { max-width: none; width: 100%; }
 }
 /* На узком телефоне подпись семестра отнимает место у названия базы. */
 @media (max-width: 480px) {
-  .course-switch__eyebrow { display: none; }
 }
 /* На самых узких экранах длинное название переносится на вторую строку,
    а не превращается в обрезок с многоточием. */
 @media (max-width: 360px) {
-  .course-switch__text strong {
-    white-space: normal; overflow: visible; display: -webkit-box;
-    -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2;
-  }
 }
 
 /* --------------------------------------------------------------- теория */
@@ -2502,9 +2438,6 @@ body { container: viewport-shell / inline-size; }
 .theory-card__arrow { flex: none; align-self: center; color: var(--primary); font-weight: 800; }
 /* Вложенная страница навыков внутри общей: свой заголовок ей не нужен. */
 .skills-hub-view { display: grid; gap: 14px; min-width: 0; }
-.skills-hub-head { display: grid; gap: 5px; }
-.skills-hub-head h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.15; }
-.skills-hub-head p { margin: 0; max-width: 70ch; color: var(--text-2); font-size: .9rem; line-height: 1.5; }
 .skills-hub-view .view.ps-view--embedded, .skills-hub-view .view.myo-view--embedded { padding: 0; }
 @media (max-width: 560px) {
   .theory-grid { grid-template-columns: minmax(0, 1fr); }

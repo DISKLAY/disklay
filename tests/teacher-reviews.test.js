@@ -133,11 +133,17 @@ test('страница подключена к маршруту, меню, пр�
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(app, /teachers: 'teacherReviews'/);
+  // Тяжёлые материалы раздела (данные ~1,9 МБ) подключаются лениво из app.js,
+  // а не на каждом старте приложения.
+  assert.match(app, /function loadTeacherReviews\(/);
+  assert.match(app, /js\/views-teacher-reviews\.js\?v=/);
+  assert.doesNotMatch(html, /<script src="js\/teacher-reviews-data\.js/);
+  assert.doesNotMatch(html, /<script src="js\/views-teacher-reviews\.js/);
   assert.match(html, /data-sidebar-route="teachers"/);
-  assert.match(html, /js\/views-teacher-reviews\.js\?v=/);
   assert.match(html, /css\/teacher-reviews\.css\?v=/);
   assert.match(sw, /'\.\/js\/teacher-reviews\.js\?v=/);
-  assert.match(sw, /'\.\/js\/views-teacher-reviews\.js\?v=/);
+  assert.doesNotMatch(sw, /teacher-reviews-data/);
+  assert.doesNotMatch(sw, /views-teacher-reviews/);
   assert.match(sw, /'\.\/css\/teacher-reviews\.css\?v=/);
 });
 
@@ -165,9 +171,13 @@ test('импорт из таблицы: разбор CSV и дословный �
 test('данные отзывов подключены к странице, предзагрузке и содержат источник', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const data = fs.readFileSync(path.join(root, 'js/teacher-reviews-data.js'), 'utf8');
-  assert.match(html, /js\/teacher-reviews-data\.js\?v=/);
-  assert.match(sw, /'\.\/js\/teacher-reviews-data\.js\?v=/);
+  // Данные больше не предзагружаются ни страницей, ни service worker:
+  // их подгружает app.js при открытии раздела.
+  assert.doesNotMatch(html, /js\/teacher-reviews-data\.js\?v=/);
+  assert.doesNotMatch(sw, /'\.\/js\/teacher-reviews-data\.js/);
+  assert.match(app, /js\/teacher-reviews-data\.js\?v=/);
   assert.match(data, /1kMh1xSj6hw-dad0QiuNvJPbXd0WsayzRw5UaY1yVtGY/);
   assert.match(data, /vk\.com\/club61162587/);
   const window = { window: null }; window.window = window; const context = vm.createContext(window);

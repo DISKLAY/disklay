@@ -7,7 +7,7 @@
   <meta name="description" content="Medzo — тренажёры по анатомии и гистологии: подготовка к коллоквиумам, практика и работа над ошибками.">
   <meta name="theme-color" content="#f4f6fb">
   <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="assets/medzo-mark-transparent.png?v=20261116-pwa14" type="image/png">
+  <link rel="icon" href="assets/medzo-mark-transparent.png?v=20261202-ui6" type="image/png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
@@ -29,8 +29,8 @@
   <meta name="twitter:title" content="Medzo — тренажёры для учёбы">
   <meta name="twitter:description" content="Medzo — тренажёры по анатомии и гистологии: подготовка к коллоквиумам, практика и работа над ошибками.">
   <meta name="twitter:image" content="https://disklay.github.io/disklay/assets/og-cover.jpg">
-  <link rel="stylesheet" href="css/styles.css?v=20261116-pwa14">
-  <link rel="stylesheet" href="css/teacher-reviews.css?v=20261116-pwa14">
+  <link rel="stylesheet" href="css/styles.css?v=20261202-ui6">
+  <link rel="stylesheet" href="css/teacher-reviews.css?v=20261202-ui6">
 </head>
 <body>
   <a class="skip-link" href="#app">Перейти к содержимому</a>
@@ -39,7 +39,7 @@
     <div class="topbar__inner">
       <a class="brand" id="subjectBrand" href="#/" aria-label="Medzo — на главную">
         <span class="brand__mark" aria-hidden="true">
-          <img src="assets/medzo-mark-transparent.png?v=20261116-pwa14" width="256" height="256" alt="" decoding="async">
+          <img src="assets/medzo-mark-transparent.png?v=20261202-ui6" width="256" height="256" alt="" decoding="async">
         </span>
         <span class="brand__text">
           <strong><span class="brand__wordmark">MEDZO</span><svg class="brand__flag" viewBox="0 0 30 18" aria-hidden="true" focusable="false"><path fill="#d90012" d="M0 0h30v6H0z"/><path fill="#0033a0" d="M0 6h30v6H0z"/><path fill="#f2a800" d="M0 12h30v6H0z"/></svg></strong>
@@ -47,7 +47,7 @@
         </span>
       </a>
 
-      <select id="colloquiumSelect" hidden aria-label="Выберите раздел курса" title="Прогресс сохраняется отдельно; таймер экзамена при переключении продолжает идти">
+      <select id="colloquiumSelect" hidden aria-label="Выберите раздел курса">
           <optgroup label="1 семестр">
             <option value="1">1 · Остеология</option>
             <option value="2">2 · Миология</option>
@@ -84,14 +84,6 @@
           <path d="M20.5 14.3A8.6 8.6 0 0 1 9.7 3.5a8.6 8.6 0 1 0 10.8 10.8Z"/>
         </svg>
       </button>
-      <div class="course-switch" id="courseSwitch">
-        <button type="button" class="course-switch__trigger" id="courseSwitchTrigger" aria-haspopup="true" aria-expanded="false" aria-controls="courseSwitchPanel" aria-label="Выбрать коллоквиум">
-          <span class="course-switch__badge" aria-hidden="true" data-switch-badge>1</span>
-          <span class="course-switch__text"><span class="course-switch__eyebrow" data-switch-semester>1 семестр</span><strong data-switch-name>Остеология и артросиндесмология</strong></span>
-          <span class="course-switch__chevron" aria-hidden="true"></span>
-        </button>
-        <div class="course-switch__panel" id="courseSwitchPanel" role="dialog" aria-label="Коллоквиумы и зачёты" hidden></div>
-      </div>
 
       <a class="topbar-profile" id="topbarProfile" href="#/profile" aria-label="Открыть профиль" title="Профиль">
         <svg class="topbar-profile__placeholder" id="topbarProfilePlaceholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.6-4 3.1-6 7.5-6s6.9 2 7.5 6"/></svg>
@@ -100,7 +92,7 @@
     </div>
   </header>
   <a href="#/profile" id="syncAlert" class="sync-alert" aria-live="polite" hidden></a>
-  <div id="offlineBanner" class="offline-banner" role="status" hidden><strong>Офлайн-режим.</strong> Прогресс, награды и оценки не сохраняются: всё начинается с нуля и живёт до перезагрузки страницы. Как только сеть появится, прогресс загрузится заново; офлайн-заметки будут стёрты.</div>
+  <div id="offlineBanner" class="offline-banner" role="status" hidden><strong>Офлайн-режим.</strong> Прогресс не сохраняется и обнулится после перезагрузки.</div>
 
   <div class="app-layout">
     <button type="button" class="course-backdrop" id="courseBackdrop" aria-label="Закрыть навигацию" tabindex="-1" hidden></button>
@@ -147,7 +139,7 @@
   </div>
 
   <nav class="mobile-nav" aria-label="Быстрая навигация">
-    <a href="#/" data-mobile-nav="home"></a><a href="#/tests" data-mobile-nav="tests"></a><a href="#/mistakes" data-mobile-nav="mistakes"></a><a href="#/stats" data-mobile-nav="stats"></a>
+    <a href="#/" data-mobile-nav="home" aria-label="Главная"><span>Главная</span></a><a href="#/tests" data-mobile-nav="tests" aria-label="Тренировка"><span>Тренировка</span></a><a href="#/theory" data-mobile-nav="theory" aria-label="Теория"><span>Теория</span></a><a href="#/mistakes" data-mobile-nav="mistakes" aria-label="Ошибки"><span>Ошибки</span></a>
   </nav>
 
   <footer class="footer">
@@ -161,35 +153,33 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/telegram-boot.js?v=20261116-pwa14"></script>
-  <script src="js/bank-loader.js?v=20261116-pwa14"></script>
-  <script src="js/offline-mode.js?v=20261116-pwa14"></script>
-  <script src="js/modules.js?v=20261116-pwa14"></script>
-  <script src="js/core.js?v=20261116-pwa14"></script>
-  <script src="js/game.js?v=20261116-pwa14"></script>
-  <script src="js/ui.js?v=20261116-pwa14"></script>
-  <script src="js/germ-squad.js?v=20261116-pwa14"></script>
-  <script src="js/views-study.js?v=20261116-pwa14"></script>
-  <script src="js/study-snapshot.js?v=20261116-pwa14"></script>
-  <script src="js/study-sync-engine.js?v=20261116-pwa14"></script>
-  <script src="js/oral-snapshot.js?v=20261116-pwa14"></script>
-  <script src="js/myology-snapshot.js?v=20261116-pwa14"></script>
-  <script src="js/dev-config.js?v=20261116-pwa14"></script>
-  <script src="js/profile-photo.js?v=20261116-pwa14"></script>
-  <script src="js/study-sync.js?v=20261116-pwa14"></script>
-  <script src="js/promo-codes.js?v=20261116-pwa14"></script>
-  <script src="js/views-pages.js?v=20261116-pwa14"></script>
-  <script src="js/views-rewards.js?v=20261116-pwa14"></script>
-  <script src="js/course-drawer.js?v=20261116-pwa14"></script>
-  <script src="js/colloquium-switch.js?v=20261116-pwa14"></script>
-  <script src="js/teacher-reviews.js?v=20261116-pwa14"></script>
-  <script src="js/teacher-reviews-data.js?v=20261116-pwa14"></script>
-  <script src="js/views-teacher-reviews.js?v=20261116-pwa14"></script>
-  <script src="js/histology-overrides.js?v=20261116-pwa14"></script>
-  <script src="js/histology-editor.js?v=20261116-pwa14"></script>
-  <script src="js/views-dev.js?v=20261116-pwa14"></script>
-  <script src="js/app.js?v=20261116-pwa14"></script>
-  <script src="js/onboarding.js?v=20261116-pwa14"></script>
+  <script src="js/telegram-boot.js?v=20261202-ui6"></script>
+  <script src="js/bank-loader.js?v=20261202-ui6"></script>
+  <script src="js/offline-mode.js?v=20261202-ui6"></script>
+  <script src="js/modules.js?v=20261202-ui6"></script>
+  <script src="js/core.js?v=20261202-ui6"></script>
+  <script src="js/game.js?v=20261202-ui6"></script>
+  <script src="js/ui.js?v=20261202-ui6"></script>
+  <script src="js/germ-squad.js?v=20261202-ui6"></script>
+  <script src="js/views-study.js?v=20261202-ui6"></script>
+  <script src="js/study-snapshot.js?v=20261202-ui6"></script>
+  <script src="js/study-sync-engine.js?v=20261202-ui6"></script>
+  <script src="js/oral-snapshot.js?v=20261202-ui6"></script>
+  <script src="js/myology-snapshot.js?v=20261202-ui6"></script>
+  <script src="js/dev-config.js?v=20261202-ui6"></script>
+  <script src="js/profile-photo.js?v=20261202-ui6"></script>
+  <script src="js/study-sync.js?v=20261202-ui6"></script>
+  <script src="js/promo-codes.js?v=20261202-ui6"></script>
+  <script src="js/views-pages.js?v=20261202-ui6"></script>
+  <script src="js/views-rewards.js?v=20261202-ui6"></script>
+  <script src="js/course-drawer.js?v=20261202-ui6"></script>
+  <script src="js/teacher-reviews.js?v=20261202-ui6"></script>
+  <script src="js/histology-editor.js?v=20261202-ui6"></script>
+  <script src="js/views-dev.js?v=20261202-ui6"></script>
+  <script src="js/focus-mode.js?v=20261202-ui6"></script>
+  <script src="js/image-zoom.js?v=20261202-ui6"></script>
+  <script src="js/app.js?v=20261202-ui6"></script>
+  <script src="js/onboarding.js?v=20261202-ui6"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

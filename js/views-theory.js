@@ -1,7 +1,10 @@
 /* Раздел «Теория» — единственная точка входа в материалы по коллоквиумам.
    Здесь нет дублей из тренировки: конспекты, навыки, карточки и билеты
    сгруппированы по коллоквиумам, а сами материалы открываются на своих
-   страницах (они же используются в тренировке для навыков и билетов). */
+   страницах (они же используются в тренировке для навыков и билетов).
+   После выбора базы показываются только материалы этой базы: у базы без
+   карточек и билетов вкладка не появляется, у баз без материалов — пустое
+   состояние. Прямые ссылки продолжают работать. */
 (function () {
   'use strict';
   const AT = window.AT, esc = AT.utils.esc;
@@ -37,14 +40,14 @@
         title: 'Практические навыки',
         subtitle: '1 коллоквиум',
         text: 'Названия структур на латыни с подсказками, избранным и самооценкой.',
-        href: '#/anatomy-skills'
+        href: '#/anatomy-skills?colloquium=1'
       },
       {
         id: '2',
         title: 'Практические навыки',
         subtitle: '2 коллоквиум',
         text: 'Мышцы и фасции: тот же тренажёр, что у первого коллоквиума.',
-        href: '#/myology?section=skills'
+        href: '#/anatomy-skills?colloquium=2'
       }
     ],
     cards: [
@@ -65,6 +68,17 @@
     ]
   };
 
+  // База практических материалов: 1 коллоквиум → «1», 2 → «2», зачёт
+  // «ОстеоАртроМио» охватывает оба коллоквиума → материалы обоих. Остальные
+  // базы материалов теории не имеют вовсе.
+  function bankFilter() {
+    const id = AT.colloquium.id;
+    if (id === '1') return ['1'];
+    if (id === '2') return ['2'];
+    if (id === 'credit-1') return ['1', '2'];
+    return [];
+  }
+
   const currentTab = value => (TABS.some(([id]) => id === value) ? value : 'notes');
 
   function card(item) {
@@ -80,16 +94,31 @@
   }
 
   AT.views.theory = function (params) {
-    const tab = currentTab(params.section);
-    const tabs = '<nav class="theory-tabs" aria-label="Материалы теории">' + TABS.map(([id, label]) =>
-      '<a href="#/theory?section=' + id + '"' + (id === tab ? ' class="is-active" aria-current="page"' : '') + '>' + label + '</a>'
-    ).join('') + '</nav>';
+    const bank = bankFilter();
+    if (!bank.length) {
+      const emptyName = (AT.colloquium && AT.colloquium.name) || 'эта база';
+      const html = '<div class="view theory-view">' +
+        '<header class="theory-head"><span class="theory-eyebrow">АНАТОМИЯ</span><h1>Теория</h1></header>' +
+        AT.ui.emptyState('book', 'Материалов теории у этой базы нет',
+          'Конспекты, навыки, карточки и билеты есть у баз 1 и 2 коллоквиумов и зачёта «ОстеоАртроМио». ' + esc(emptyName) + ' не входит в этот список.',
+          '<a class="btn btn--primary" href="#/tests">К выбору базы</a>') +
+        '</div>';
+      return { title: 'Теория', html };
+    }
+    const available = TABS.filter(([id]) => GROUPS[id].some(item => bank.includes(item.id)));
+    const requested = currentTab(params.section);
+    const tab = available.some(([id]) => id === requested) ? requested : available[0][0];
+    const tabs = available.length > 1
+      ? '<nav class="theory-tabs" aria-label="Материалы теории">' + available.map(([id, label]) =>
+          '<a href="#/theory?section=' + id + '"' + (id === tab ? ' class="is-active" aria-current="page"' : '') + '>' + label + '</a>'
+        ).join('') + '</nav>'
+      : '';
+    const items = GROUPS[tab].filter(item => bank.includes(item.id));
     const html = '<div class="view theory-view">' +
       '<header class="theory-head"><span class="theory-eyebrow">АНАТОМИЯ</span><h1>Теория</h1>' +
-      '<p>Материалы по коллоквиумам в одном месте: конспекты, практические навыки, карточки и билеты. ' +
-      'Тренировка отвечает за тесты, экзамен и работу над ошибками.</p></header>' +
+      '<p>Конспекты, практические навыки, карточки и билеты выбранной базы.</p></header>' +
       tabs +
-      '<div class="theory-grid">' + GROUPS[tab].map(card).join('') + '</div>' +
+      '<div class="theory-grid">' + items.map(card).join('') + '</div>' +
       '</div>';
     return { title: 'Теория', html };
   };

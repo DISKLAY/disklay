@@ -24,7 +24,7 @@ const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
    const response=await p.request.get(new URL(await el.getAttribute('href'),base).href);assert.equal(response.status(),200);assert.match(response.headers()['content-type'],/pdf/);
   }
   await p.goto(base+'#/tests');await p.waitForSelector('.test-groups');await p.locator('#contextBase').selectOption('2');await p.waitForFunction(()=>localStorage.getItem('anatomy-colloquium-selected')==='2');await p.waitForSelector('.hero');assert.equal(await p.locator('#contextBase').inputValue(),'2');
-  if(width<=700){await p.locator('#courseToggle').click();await p.locator('[data-subject-link="histology"]').click();await p.waitForSelector('.histo-setup');assert.equal(await p.locator('[data-mobile-nav="tests"] span').innerText(),'Атлас');await p.locator('[data-mobile-nav="tests"]').click();await p.waitForSelector('#atlasSearch');await p.locator('[data-mobile-nav="mistakes"]').click();await p.waitForSelector('[data-histo="section"][data-value="errors"]');}
+  if(width<=700){await p.locator('#courseToggle').click();await p.locator('[data-subject-link="histology"]').click();await p.waitForSelector('.histo-setup');assert.equal(await p.locator('[data-mobile-nav="atlas"] span').innerText(),'Атлас');await p.locator('[data-mobile-nav="atlas"]').click();await p.waitForSelector('#atlasSearch');await p.locator('[data-mobile-nav="errors"]').click();await p.waitForSelector('[data-histo="section"][data-value="errors"]');}
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),`${width}/${theme} overflow`);
   assert.deepEqual(errors,[]);await p.close();console.log(`${width}/${theme}: OK`);
  }}finally{await browser.close();}

@@ -26,10 +26,6 @@
 .myo-figure__btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .myo-figure__btn img { transition: opacity .15s; }
 .myo-figure__btn:hover img { opacity: .92; }
-.myo-viewer { max-width: min(96vw, 1100px); width: fit-content; margin: auto; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-lg, 0 20px 60px rgba(0,0,0,.35)); }
-.myo-viewer::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(2px); }
-.myo-viewer__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-weight: 700; }
-.myo-viewer img { display: block; max-width: min(92vw, 1024px); max-height: 78vh; width: auto; height: auto; border-radius: 10px; background: #fff; }
 .myo-rate { display: flex; flex-wrap: wrap; gap: 8px; }
 .myo-rate button { min-height: 40px; padding: 9px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text-2); font: inherit; font-weight: 700; cursor: pointer; }
 .myo-rate button[aria-pressed="true"] { color: var(--primary); background: var(--primary-soft); border-color: var(--primary-border); }

@@ -4,6 +4,8 @@
 (function () {
   'use strict';
   const AT = window.AT, esc = AT.utils.esc;
+  // Подсказки клавиатуры не нужны на сенсорных экранах.
+  const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   const data = window.MedzoMyologyData;
   const source = window.MedzoMyologySource || [];
   const skills = window.MedzoMyologySkills;
@@ -46,10 +48,35 @@
     if (session) html += '<div class="ps-resume"><div><strong>' + (session.finished ? 'Последняя подборка' : 'Продолжить тренировку') + '</strong><p>Оценено ' + Object.keys(session.answers).length + ' из ' + session.order.length + '</p></div><button class="btn btn--primary" type="button" data-ps="resume">' + (session.finished ? 'Посмотреть итог' : 'Продолжить →') + '</button></div>';
     html += '<section class="ps-panel ps-builder"><div class="ps-builder__head"><div><span class="ps-eyebrow">НАСТРОЙКА</span><h2>Новая тренировка</h2></div><span class="ps-builder__icon" aria-hidden="true">✦</span></div><div class="ps-filters">' + picker('group', 'Темы', s.group) + picker('scope', 'Подборка', s.scope) + picker('limit', 'Количество', s.limit) + picker('sequence', 'Порядок', s.sequence) + '</div>' +
       '<div class="ps-start"><p data-ps-available>Доступно: <strong>' + game.pool().length + '</strong>' + (s.sequence === 'ordered' && s.limit && game.pool().length > s.limit ? ' · первые ' + s.limit : '') + '</p><button type="button" class="btn btn--primary" data-ps="start"' + (!game.pool().length ? ' disabled' : '') + '>Начать тренировку <span aria-hidden="true">→</span></button></div></section>' + catalog() +
-      '<details class="ps-data"><summary>О данных</summary><p>Навыки, оценки и заметки сохраняются в этом браузере. Оценки синхронизируются при входе в аккаунт; при конфликте выберите версию в профиле. Самооценка не начисляет очков. Подсказки — ориентир, сверяйтесь с атласом.</p><button type="button" data-ps="reset">Сбросить оценки</button></details>';
+      '<details class="ps-data"><summary>О данных</summary><p>Навыки, оценки и заметки сохраняются в этом браузере и синхронизируются при входе в аккаунт.</p><button type="button" data-ps="reset">Сбросить оценки</button></details>';
     return html;
   }
+  /* Планшет вместо фото-сверки: фотография макета с пронумерованными метками.
+     Навык → (планшет, метки) берётся из js/myology-plates.js; координаты меток
+     отмечены точками. Если у навыка нет планшета — остаётся прежний рисунок-скан. */
+  function plateView(item) {
+    const P = window.MedzoMyologyPlates;
+    const mapping = P && P.skills && P.skills[item.id];
+    if (!mapping) return null;
+    const plate = P.plates[mapping.plate];
+    if (!plate) return null;
+    const coords = (P.pins && P.pins[mapping.plate]) || {};
+    const dots = mapping.pins.map(num => {
+      const c = coords[num];
+      if (!c) return '';
+      return '<span class="plate-dot" style="left:' + c[0] + '%;top:' + c[1] + '%"><span class="plate-dot__num" aria-hidden="true">' + num + '</span></span>';
+    }).join('');
+    const legend = mapping.pins.map(num => '№ ' + num + ' — ' + (plate.labels[num] || 'метка без подписи')).join('; ');
+    const missing = mapping.pins.filter(num => !coords[num]).length;
+    return '<details class="ps-reference ps-reference--plate" open>' +
+      '<summary>Свериться с планшетом «' + esc(plate.title) + '»</summary>' +
+      '<div class="plate" data-plate="' + mapping.plate + '"><img src="assets/anatomy/myology/plates/' + plate.file + '" alt="Планшет «' + esc(plate.title) + '»: навык № ' + item.id + ' — метка ' + mapping.pins.join(', ') + '" loading="lazy" data-zoom-skip>' + dots + '</div>' +
+      '<p class="plate-legend">На планшете: ' + esc(legend) + '.' + (missing ? ' <span class="plate-legend__note">Позиция метки уточняется — ориентируйтесь по цифрам на фото.</span>' : '') + '</p>' +
+      '</details>';
+  }
   function referencesView(item) {
+    const plate = plateView(item);
+    if (plate) return plate;
     if (!item.references.length) return '';
     return '<details class="ps-reference"><summary>Свериться с рисунком (' + item.references.length + ' ' + (item.references.length === 1 ? 'вариант' : 'варианта') + ')</summary>' +
       item.references.map(r => '<div class="ps-reference-row"><strong>Вариант ' + r.variant + ' · стр. ' + r.page + '</strong><img src="' + folder + 'variant-' + r.variant + '-pages/' + pad(r.page) + '.webp" alt="Навык № ' + item.id + ' · вариант ' + r.variant + ', страница ' + r.page + ': рисунок с подписью" loading="lazy"></div>').join('') +
@@ -63,18 +90,18 @@
       '<div class="ps-progress" role="progressbar" aria-label="Позиция в подборке" aria-valuemin="1" aria-valuemax="' + s.order.length + '" aria-valuenow="' + (s.index + 1) + '"><span style="width:' + ((s.index + 1) / s.order.length * 100) + '%"></span></div>' +
       '<article class="ps-card"><div class="ps-card-head"><span class="ps-eyebrow">НАВЫК № ' + item.id + '</span><button class="ps-favorite' + (fav ? ' is-active' : '') + '" data-ps="favorite" data-id="' + item.id + '" aria-label="' + (fav ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + fav + '" type="button">' + (fav ? '★' : '☆') + '</button></div>' +
       '<h1 tabindex="-1" class="ps-term" lang="la">' + esc(item.latin) + '</h1>' + (s.index === 0 ? '<p class="ps-prompt">Переведите и покажите структуру, затем сверьте себя с атласом.</p>' : '') +
-      '<p class="ps-prompt">Клавиатура: 1 — знаю, 2 — повторить, H — подсказка, ← / → — назад / далее, Enter — далее.</p>' +
+      (s.index === 0 && !coarsePointer ? '<p class="ps-prompt">Клавиатура: 1 — знаю, 2 — повторить, H — подсказка, ← / → — назад / далее, Enter — далее.</p>' : '') +
       '<div class="ps-hint">' + (showHint ? '<strong tabindex="-1" data-ps-hint-result>Ориентир:</strong> ' + esc(item.hint) : '<button type="button" class="ps-hint__button" data-ps="hint"><span aria-hidden="true">✧</span> Подсказка</button>') + '</div>' +
       referencesView(item) +
-      '<div class="ps-review"><h2>Как получилось?</h2><div class="ps-review-actions"><button type="button" class="btn ' + (status === 'known' ? 'btn--success' : 'btn--ghost') + '" data-ps="mark" data-value="known" aria-pressed="' + (status === 'known') + '">Знаю и покажу</button><button type="button" class="btn ' + (status === 'again' ? 'btn--danger' : 'btn--ghost') + '" data-ps="mark" data-value="again" aria-pressed="' + (status === 'again') + '">Повторить</button></div>' + (status ? '<p class="ps-status" role="status">' + statusLabel(status) + '</p>' : '') + '</div>' +
+      '<div class="ps-review"><div class="ps-review-actions"><button type="button" class="btn btn--lg ps-mark ps-mark--known' + (status === 'known' ? ' is-active' : '') + '" data-ps="mark" data-value="known" aria-pressed="' + (status === 'known') + '">Знаю и покажу</button><button type="button" class="btn btn--lg ps-mark ps-mark--again' + (status === 'again' ? ' is-active' : '') + '" data-ps="mark" data-value="again" aria-pressed="' + (status === 'again') + '">Повторить</button></div>' + (status ? '<p class="ps-status" role="status">' + statusLabel(status) + '</p>' : '') + '</div>' +
       '<details class="ps-notes"><summary>Моя заметка</summary><label for="ps-note">Запись после сверки</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">' + esc(game.state.notes[item.id] || '') + '</textarea><small>Заметка сохраняется на устройстве.</small></details>' +
-      '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev"' + (s.index === 0 ? ' disabled' : '') + '>← Назад</button><button type="button" class="btn btn--primary" data-ps="' + (s.index === s.order.length - 1 ? 'finish' : 'next') + '">' + (s.index === s.order.length - 1 ? 'К итогам' : 'Далее →') + '</button></div></article>';
+      '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev"' + (s.index === 0 ? ' disabled' : '') + '>←<span class="btn-text"> Назад</span></button><button type="button" class="btn btn--primary" data-ps="' + (s.index === s.order.length - 1 ? 'finish' : 'next') + '">' + (s.index === s.order.length - 1 ? 'К итогам' : '<span class="btn-text">Далее </span>→') + '</button></div></article>';
   }
   function summaryView() {
     const s = game.state.session;
     if (!s) { screen = 'setup'; return setupView(); }
     const known = s.order.filter(id => s.answers[id] === 'known').length, again = s.order.filter(id => s.answers[id] === 'again').length, unanswered = s.order.length - known - again;
-    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1><p>Результат вашей самооценки</p></header><div class="ps-stats"><div><strong>' + known + '</strong><span>знаю и покажу</span></div><div><strong>' + again + '</strong><span>повторить</span></div><div><strong>' + unanswered + '</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">' + s.order.map((id, index) => '<div class="ps-summary-item"><span><small>№ ' + id + ' · ' + statusLabel(s.answers[id]) + '</small><strong lang="la">' + esc(skills.byId[id].latin) + '</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="' + index + '">Открыть</button></div>').join('') + '</div><div class="ps-summary-actions"><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button></div></section>';
+    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1></header><div class="ps-stats"><div><strong>' + known + '</strong><span>знаю и покажу</span></div><div><strong>' + again + '</strong><span>повторить</span></div><div><strong>' + unanswered + '</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">' + s.order.map((id, index) => '<div class="ps-summary-item'+(s.answers[id]==='known'?' ps-summary-item--known':s.answers[id]==='again'?' ps-summary-item--again':'')+'"><span><small>№ ' + id + ' · ' + statusLabel(s.answers[id]) + '</small><strong lang="la">' + esc(skills.byId[id].latin) + '</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="' + index + '">Открыть</button></div>').join('') + '</div><div class="ps-summary-actions"><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button></div></section>';
   }
   function jumpTop() { requestAnimationFrame(() => { const term = document.querySelector('.ps-term'); if (term) { term.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'auto' }); } }); }
   function syncSearch(view) {
@@ -170,6 +197,7 @@
   }
   AT.views.myology = function (params) {
     const section = ['skills', 'questions'].includes(params.section) ? params.section : 'skills';
+    // Экран настройки — обычная страница; сам прогон навыков — фокус-режим.
     const body = section === 'skills' ? (screen === 'run' ? runView() : screen === 'summary' ? summaryView() : setupView()) : questionsView();
     // Внутри объединённой страницы навыков шапку и отступы даёт общий каркас,
     // поэтому собственный заголовок показываем только на странице теории.
@@ -221,21 +249,8 @@
         if (s && !s.finished) { const ok = await AT.ui.confirmDialog({ title: 'Начать новую подборку?', text: 'Текущая подборка будет заменена. Уже выставленные оценки и избранное сохранятся.', confirm: 'Начать' }); if (!ok) return; }
         if (sectionId ? game.startSection(sectionId) : game.start()) { screen = 'run'; AT.rerender(); jumpTop(); warn(); }
       }
-      function openMyoViewer(src, alt) {
-        let dlg = document.getElementById('myoImageViewer');
-        if (dlg) dlg.remove();
-        dlg = document.createElement('dialog');
-        dlg.id = 'myoImageViewer';
-        dlg.className = 'myo-viewer';
-        dlg.innerHTML = '<div class="myo-viewer__head"><span>' + esc(alt || 'Изображение') + '</span><button type="button" class="btn btn--ghost btn--sm" data-myo-viewer-close>Закрыть</button></div><img src="' + esc(src) + '" alt="' + esc(alt || '') + '"><p class="muted small" style="margin:10px 0 0">Нажмите вне картинки или Esc, чтобы закрыть</p>';
-        dlg.addEventListener('click', e => {
-          if (e.target === dlg || e.target.closest('[data-myo-viewer-close]')) dlg.close();
-        });
-        dlg.addEventListener('close', () => dlg.remove());
-        document.body.appendChild(dlg);
-        if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
-        dlg.querySelector('[data-myo-viewer-close]')?.focus();
-      }
+      // Увеличение — общий лайтбокс сайта.
+      function openMyoViewer(src, alt) { window.MedzoImageZoom ? window.MedzoImageZoom.open(src, alt) : console.warn('нет лайтбокса'); }
       view.addEventListener('click', async event => {
         const zoom = event.target.closest('[data-myo-zoom]');
         if (zoom) {

@@ -11,9 +11,11 @@ test('адаптивная шапка сохраняет доступ к мен�
   assert.match(html, /class="brand__flag"/);
   assert.match(html, /id="courseToggle"/);
   assert.match(html, /data-action="toggle-theme"/);
-  assert.match(css, /\.course-sidebar:not\(\[hidden\]\).*width: min\(340px, 90%\); height: 100%/);
-  assert.match(css, /\.course-sidebar__pages \{[^}]*repeat\(auto-fit, minmax\(min\(115px, 100%\), 1fr\)\)/);
-  assert.match(css, /\.course-sidebar:not\(\[hidden\]\) \{ overflow-wrap: anywhere/);
+  // Боковая панель: единый блок стилей — липкая компактная рейка с переносом текста.
+  assert.match(css, /\.course-sidebar:not\(\[hidden\]\) \{[^}]*overflow-wrap: anywhere[^}]*position: sticky/);
+  assert.match(css, /\.course-sidebar:not\(\[hidden\]\) \{[^}]*width: 68px/);
+  assert.match(css, /\.course-sidebar__pages \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /\.course-sidebar__pages a \{[^}]*overflow-wrap: anywhere/);
 });
 
 test('мобильные сетки и длинный текст могут сжиматься без горизонтального переполнения', () => {

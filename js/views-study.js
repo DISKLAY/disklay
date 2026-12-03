@@ -8,6 +8,8 @@
   const { utils, dataset, keyApi, analytics } = AT;
   const { icon, progressBar, ring, emptyState, toast, confirmDialog, keyWarningBadge } = AT.ui;
   const esc = utils.esc;
+  // Подсказки клавиатуры не нужны на сенсорных экранах.
+  const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   const views = (AT.views = AT.views || {});
 
   /* -------------------------------------------------------- setup-состояние */
@@ -160,8 +162,8 @@
       '<div class="section__head"><h2>Режимы</h2></div>' +
       '<div class="mode-grid">' +
       modeCard('Тренировка', 'Тесты, экзамен, навыки, билеты и ошибки', 'train', '#/tests', 'primary') +
-      modeCard('Теория', 'Конспекты обоих коллоквиумов', 'book', '#/theory', 'violet') +
-      modeCard('Практические навыки', 'Первый и второй коллоквиумы', 'anatomy', '#/theory?section=skills', 'violet') +
+      modeCard('Теория', 'Конспекты, карточки и билеты выбранной базы', 'book', '#/theory', 'violet') +
+      modeCard('Практические навыки', 'Навыки выбранной базы', 'anatomy', '#/theory?section=skills', 'violet') +
       modeCard('Статистика', 'Прогресс по темам', 'stats', '#/stats', 'teal') +
       modeCard('Портфель избранного', 'Отмеченные вопросы из всех баз', 'star', '#/portfolio', 'primary') +
       '</div></section>';
@@ -296,7 +298,7 @@
       '<span class="topic__go">' + icon('chevronRight') + '</span></a>';
   }
 
-  function resumeBanner() {
+  function resumeBanner(cta) {
     const active = AT.currentSession();
     if (active) {
       const aq = AT.sessionQuestions(active);
@@ -308,7 +310,7 @@
         '<span class="banner__icon">' + icon(active.mode === 'exam' ? 'exam' : 'play') + '</span>' +
         '<span class="banner__body"><strong>' + (active.mode === 'exam' ? 'Незаконченный экзамен' : 'Незаконченная тренировка') + '</strong>' +
         '<span>Отвечено ' + answered + ' из ' + aq.length + ' · ' + esc(active.label || sessionLabel(active.topicIds)) + '</span></span>' +
-        '<span class="banner__cta">Продолжить' + icon('chevronRight') + '</span></a>';
+        '<span class="banner__cta"><span class="btn-text">' + esc(cta || 'Продолжить') + '</span>' + icon('chevronRight') + '</span></a>';
     }
     return '';
   }
@@ -317,7 +319,7 @@
   views.tests = function () {
     const select = document.getElementById('colloquiumSelect');
     const groups = Array.from(select.querySelectorAll('optgroup'));
-    const html = '<div class="view tests-view"><header class="tests-head"><div><span class="tests-head__eyebrow">АНАТОМИЯ</span><h1>Тренировка</h1><p>Выберите базу, затем режим подготовки</p></div><div class="tests-head__mark" aria-hidden="true">'+icon('book')+'</div></header>' + resumeBanner() + '<div class="test-groups">' + groups.map((group, index) =>
+    const html = '<div class="view tests-view"><header class="tests-head"><div><span class="tests-head__eyebrow">АНАТОМИЯ</span><h1>Тренировка</h1></div><div class="tests-head__mark" aria-hidden="true">'+icon('book')+'</div></header>' + resumeBanner() + '<div class="test-groups">' + groups.map((group, index) =>
       '<details class="test-group"'+(group.contains(select.selectedOptions[0])?' open':'')+'><summary><span class="test-group__number" aria-hidden="true">'+utils.pad(index+1)+'</span><span class="test-group__heading"><strong>'+esc(group.label)+'</strong><small>'+group.children.length+' '+utils.plural(group.children.length,'раздел','раздела','разделов')+'</small></span><span class="test-group__chevron" aria-hidden="true">⌄</span></summary><div class="test-group__items">'+Array.from(group.children).map(option => {
         const module=window.COLLOQUIUM_MODULES && window.COLLOQUIUM_MODULES[option.value];
         const credit=option.value.startsWith('credit-'),parts=option.textContent.replace(/^Стом\s*·\s*/,'').split(' · ');
@@ -340,7 +342,8 @@
     const total = availableCount(s.topics, 'all');
 
     let html = '<div class="view">';
-    html += pageHead('Тренировка тестов', keyApi.count() === dataset.total ? '' : 'Для вопросов без ключа доступна самооценка.', '#/tests');
+    html += pageHead('Тренировка тестов', AT.keyApi.count() === 0 ? 'Ключа у этой базы нет — работайте с самооценкой.' : '', '#/tests');
+    html += resumeBanner('Продолжить тест');
     html += '<div class="panel">' +
       '<div class="panel__block"><div class="panel__label">Темы</div>' +
       topicChips(s.topics, 'toggle-topic-train') +
@@ -375,14 +378,12 @@
     }
     const plan = AT.examPlan;
     const per = Math.round((plan.minutes * 60) / Math.max(1, plan.total));
-    const poolSize = new Set(plan.sections.flatMap((sec) => sec.questions.map((q) => q.id))).size;
 
     let html = '<div class="view">';
     html += pageHead('Экзамен', examFormatText() + '. Число верных ответов не подсказывается, проверка — после завершения.');
 
     html += '<div class="panel">' +
       '<div class="panel__block"><div class="panel__label">План экзамена</div>' +
-      '<p class="muted small">В банке экзамена: ' + poolSize + ' ' + utils.plural(poolSize, 'вопрос', 'вопроса', 'вопросов') + '.</p>' +
       '<ol class="exam-plan">' +
       plan.sections.map((sec, i) => {
         return '<li class="exam-plan__row">' +
@@ -390,15 +391,12 @@
           '<span class="exam-plan__title">' + esc(sec.title) + '</span>' +
           '<span class="badge' + (sec.count ? ' badge--soft' : ' badge--muted') + '">' +
           sec.count + ' ' + utils.plural(sec.count, 'вопрос', 'вопроса', 'вопросов') + '</span>' +
-          '<span class="exam-plan__pool muted small">в банке ' + sec.questions.length + '</span>' +
           '</li>';
       }).join('') +
       '</ol>' +
       '<p class="muted small">Итого ' + plan.total + ' ' + utils.plural(plan.total, 'вопрос', 'вопроса', 'вопросов') +
       ' — из каждого раздела случайно выбирается своё количество заданий, ' +
       'порядок вопросов совпадает с планом. На ответ — около ' + per + ' сек., таймер на ' + plan.minutes + ' мин.</p>' +
-      '<p class="muted small">Вопросы о черепе в целом и размерах таза распределены по ближайшим разделам.</p>' +
-      (AT.game ? '<div class="exam-game-note"><strong>Игровые ставки</strong><p>Верный ответ приносит валюту и рейтинг. За каждую ошибку или пропуск: −5 валюты и −3 рейтинга. Баланс и рейтинг не опускаются ниже нуля.</p></div>' : '') +
       '</div>' +
 
       '<div class="panel__footer">' +
@@ -448,7 +446,14 @@
     });
   }
 
-  function startTraining(scopeOverride) {
+  // Начало новой тренировки при активной сессии = осознанный сброс текущей.
+  async function confirmReplace(kind) {
+    if (!AT.currentSession()) return true;
+    return confirmDialog({ title: 'Начать новую ' + kind + '?', text: 'Незавершённая сессия будет заменена.', confirm: 'Начать' });
+  }
+
+  async function startTraining(scopeOverride) {
+    if (!(await confirmReplace('тренировку'))) return;
     const s = setup.train;
     const scope = scopeOverride || s.scope;
     const ids = AT.pickQuestions({
@@ -471,8 +476,9 @@
     AT.go('#/run');
   }
 
-  function startExam() {
+  async function startExam() {
     if (!AT.colloquium.examAvailable) return;
+    if (!(await confirmReplace('тренировку'))) return;
     const built = AT.buildExam();
     if (!built) {
       toast('Не удалось собрать экзамен по плану: недостаточно вопросов', 'warn');
@@ -631,7 +637,6 @@
       (hint ? '<span class="badge badge--accent">верных: ' + answer.answers.length + '</span>' : '') +
       keyWarningBadge(q) + favoriteButton(q) + '</div>' +
       '<h2 class="question__text">' + esc(q.text) + '</h2>' +
-      '<p class="question__hint">' + (isExam ? 'Можно вернуться к вопросу позже' : 'Выберите все правильные варианты') + '</p>' +
       '<div class="options">';
 
     AT.optionOrder(session, q).forEach((originalIndex, i) => {
@@ -644,14 +649,14 @@
       html += '<div class="question__actions">';
       if (!revealed) {
         html += '<button class="btn btn--primary" data-action="check"' + (entry.selected.length ? '' : ' disabled') + '>' +
-          icon('check') + (answer ? 'Проверить' : 'К самооценке') + '</button>';
-        html += '<button class="btn btn--ghost" data-action="skip">Пропустить</button>';
-        html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + 'Назад</button>';
-        html += '<span class="question__kb"><kbd>1</kbd>–<kbd>' + q.options.length + '</kbd> выбор, <kbd>Enter</kbd> проверить</span>';
+          icon('check') + '<span class="btn-text">' + (answer ? 'Проверить' : 'К самооценке') + '</span></button>';
+        html += '<button class="btn btn--ghost" data-action="skip"><span class="btn-text">Пропустить</span><span class="btn-text-mobile">skip</span></button>';
+        html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>';
+        html += (session.index === 0 && !coarsePointer ? '<span class="question__kb"><kbd>1</kbd>–<kbd>' + q.options.length + '</kbd> выбор, <kbd>Enter</kbd> проверить</span>' : '');
       } else {
-        html += '<button class="btn btn--primary" data-action="next">' + icon('arrowRight') + 'Далее</button>';
-        html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + 'Назад</button>';
-        html += '<span class="question__kb"><kbd>Enter</kbd> далее</span>';
+        html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>';
+        html += '<button class="btn btn--primary" data-action="next">' + icon('arrowRight') + '<span class="btn-text">Далее</span></button>';
+        html += (session.index === 0 && !coarsePointer ? '<span class="question__kb"><kbd>Enter</kbd> далее</span>' : '');
       }
       html += '</div>';
     }
@@ -698,7 +703,7 @@
 
       return '<div class="runner">' +
         '<div class="runner__top">' +
-        '<button class="btn btn--ghost btn--sm" data-action="exit">' + icon('arrowLeft') + 'Выйти</button>' +
+        '<button class="btn btn--ghost btn--sm" data-action="exit">' + icon('arrowLeft') + '<span class="btn-text">Выйти</span></button>' +
         '<span class="runner__label">' + (isExam ? 'Экзамен' : 'Тренировка') + ' · ' + esc(session.label || sessionLabel(session.topicIds)) + '</span>' +
         (isExam && session.limitSeconds ? '<span class="runner__timer" id="examTimer">' + utils.formatDuration(session.limitSeconds - elapsed()) + '</span>' : '') +
         '<span class="runner__counter">' + (session.index + 1) + ' из ' + qs.length + '</span>' +
@@ -708,11 +713,11 @@
         questionCard(session, q, entry) +
         (isExam
           ? '<div class="question__actions question__actions--exam">' +
-            '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + 'Назад</button>' +
+            '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>' +
             '<span class="question__kb">Отвечено: ' + answeredCount + ' из ' + qs.length + '</span>' +
             (session.index === qs.length - 1
               ? '<button class="btn btn--primary" data-action="finish">' + icon('flag') + 'Завершить</button>'
-              : '<button class="btn btn--primary" data-action="next">' + icon('arrowRight') + 'Далее</button>') +
+              : '<button class="btn btn--primary" data-action="next">' + icon('arrowRight') + '<span class="btn-text">Далее</span></button>') +
             '</div>'
           : '') +
         '</div>';
@@ -949,16 +954,9 @@
             if (ok) finishUp();
           });
         } else if (action === 'exit') {
-          confirmDialog({
-            title: 'Выйти из сессии?',
-            text: 'Прогресс по уже отвеченным вопросам сохранится, но сама сессия будет прервана.',
-            confirm: 'Выйти',
-            danger: true,
-          }).then((ok) => {
-            if (checkDeadline() || !ok) return;
-            AT.discardSession();
-            AT.go(isExam ? '#/exam' : '#/train');
-          });
+          // Выход к настройкам без сброса: сессия остаётся активной, к ней можно
+          // вернуться баннером «Продолжить». Сброс — через начало новой тренировки.
+          AT.go(isExam ? '#/exam' : '#/train');
         }
       });
     };
