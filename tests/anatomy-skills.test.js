@@ -26,12 +26,9 @@ test('навыки первого коллоквиума доступны чер
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),app=fs.readFileSync(path.join(root,'js/app.js'),'utf8');
  assert.doesNotMatch(html,/data-sidebar-route="anatomy-skills"/);
  assert.match(app,/function loadAnatomySkills/);
- // В тренировке один пункт «Навыки», он ведёт на навыки выбранной базы
- // (лента строится от materialsBank: 1 и 2 коллоквиум, зачёт → 1).
- assert.match(app,/function materialsBank/);
- assert.match(app,/label: 'Навыки', href: '#\/anatomy-skills\?colloquium=' \+ bank/);
- // Билеты — только у баз первого коллоквиума: у навыков 2 коллока их нет.
- assert.match(app,/if \(bank === '1'\) \{\n        sections\.push\(\{ key: 'tickets'/);
+ // Один пункт «Навыки» без номера коллоквиума в адресе: какие навыки открыть,
+ // решает выбранная база (поведение — в tests/materials-bank.test.js).
+ assert.match(app,/label: 'Навыки', href: '#\/anatomy-skills'/);
  assert.doesNotMatch(app,/label: 'Навыки · [12]'/);
 });
 

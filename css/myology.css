@@ -28,7 +28,9 @@
 .myo-figure__btn:hover img { opacity: .92; }
 .myo-rate { display: flex; flex-wrap: wrap; gap: 8px; }
 .myo-rate button { min-height: 40px; padding: 9px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text-2); font: inherit; font-weight: 700; cursor: pointer; }
-.myo-rate button[aria-pressed="true"] { color: var(--primary); background: var(--primary-soft); border-color: var(--primary-border); }
+.myo-rate button[data-value="again"] { color: var(--rose); border-color: color-mix(in srgb, var(--rose) 40%, transparent); background: color-mix(in srgb, var(--rose) 10%, transparent); }
+.myo-rate button[data-value="known"] { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.myo-rate button[aria-pressed="true"] { background: color-mix(in srgb, currentColor 24%, transparent); border-color: currentColor; }
 /* Теория: конспект внутри вопроса (myo-question-source) + legacy myo-source для совместимости */
 .myo-theory > p { max-width: 80ch; }
 .myo-source { line-height: 1.65; color: var(--text-2); margin-top: 18px; }
@@ -45,9 +47,4 @@
 .myo-table__row dt { color: var(--text); font-size: .76rem; font-weight: 700; }
 .myo-table__row dd { margin: 4px 0 0; color: var(--text-2); }
 /* Сверка с рисунками вариантов в тренажёре */
-.ps-reference { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 18px 0; background: var(--surface-2); }
-.ps-reference summary { cursor: pointer; font-weight: 700; }
-.ps-reference-row { margin-top: 12px; }
-.ps-reference-row strong { display: block; font-size: .84rem; margin-bottom: 6px; }
-.ps-reference-row img { display: block; max-width: min(100%, 420px); height: auto; border: 1px solid var(--border); border-radius: 10px; }
 @media (max-width: 700px) { .myo-head { padding-top: 10px; } .myo-figure { margin: 12px 0; } }

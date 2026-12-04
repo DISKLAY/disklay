@@ -1,44 +1,72 @@
-/* Общая страница практических навыков. Шапки и вкладок нет: навыки берутся
-   выбранной базы из раздела «Базы» (1 коллоквиум → навыки 1, 2 → навыки,
-   зачёт osteo+myo → навыки 1). Прямые ссылки с ?colloquium= сохраняются.
-   Движок, разметка и горячие клавиши общие, состояния раздельные. */
+/* Общая страница практических навыков. Какие навыки открыть, решает только
+   база, выбранная в разделе «Базы» (AT.baseMaterials): 1 коллоквиум → навыки
+   остеологии, 2 → миологии, зачёт «Остеология и миология» → обе части с
+   переключателем частей внутри страницы. Старые ссылки с ?colloquium=
+   учитываются, только если эта часть входит в базу, — навыки чужой базы
+   не открываются никогда. Движок, разметка и горячие клавиши общие,
+   состояния раздельные. */
 (function () {
   'use strict';
   const AT = window.AT, esc = AT.utils.esc;
+  const PART_KEY = 'medzo-skills-part-v1';
 
-  // Источники подключаются лениво: первый коллоквиум уже загружен приложением,
-  // второй подтягивается только при переключении.
   const banks = {
     '1': {
-      label: '1 коллоквиум',
+      label: 'Остеология',
       ready: () => !!(window.AnatomySkills && window.AnatomySkillsData && window.AT.views.anatomySkills),
       load: () => (window.AT.loadAnatomySkills ? window.AT.loadAnatomySkills() : Promise.reject(new Error('нет загрузчика навыков')))
     },
     '2': {
-      label: '2 коллоквиум',
+      label: 'Миология',
       ready: () => !!(window.MedzoMyologySkills && window.MedzoMyologyData && window.AT.views.myology),
       load: () => (window.AT.loadMyology ? window.AT.loadMyology() : Promise.reject(new Error('нет загрузчика миологии')))
     }
   };
-  const BANK_BY_MODULE = { '1': '1', '2': '2', 'credit-1': '1' };
+
+  function remembered() {
+    try { return localStorage.getItem(PART_KEY); } catch (e) { return null; }
+  }
+  function remember(id) {
+    try { localStorage.setItem(PART_KEY, id); } catch (e) { /* выбор части живёт до перезагрузки */ }
+  }
+
+  /** Часть навыков для показа: только из выбранной базы. */
+  function pickBank(available, params) {
+    const asked = params && params.colloquium;
+    if (asked && available.indexOf(asked) !== -1) return asked;
+    const saved = remembered();
+    if (saved && available.indexOf(saved) !== -1) return saved;
+    return available[0] || null;
+  }
 
   AT.views.anatomySkillsAll = function (params) {
-    const fromParam = params && banks[params.colloquium] ? params.colloquium : null;
-    const id = fromParam || BANK_BY_MODULE[AT.colloquium.id] || null;
+    const available = (AT.baseMaterials ? AT.baseMaterials().skills : []).filter(id => banks[id]);
+    const id = pickBank(available, params);
     if (!id) {
-      const html = '<div class="view skills-hub-view">' + AT.ui.emptyState('skills', 'Навыков для этой базы нет',
-        'Практические навыки есть у баз 1 и 2 коллоквиума. Выберите одну из них в разделе «Базы».',
-        '<a class="btn btn--primary" href="#/tests">К выбору базы</a>') + '</div>';
+      const html = '<div class="view skills-hub-view">' + AT.ui.emptyState('skills', 'Навыков в этой базе нет',
+        'Практические навыки есть у баз 1 и 2 коллоквиума и у зачёта «Остеология и миология». Сменить базу можно в разделе «Базы».',
+        '<a class="btn btn--primary" href="#/tests">Открыть «Базы»</a>') + '</div>';
       return { title: 'Практические навыки', html };
     }
     const bank = banks[id];
-    const html = '<div class="view skills-hub-view"><div data-skills-host></div></div>';
+    // Переключатель частей — только если база охватывает обе (зачёт).
+    const parts = available.length > 1
+      ? '<div class="skills-parts" role="group" aria-label="Часть навыков">' + available.map(part =>
+          '<button type="button" class="skills-parts__item' + (part === id ? ' is-active' : '') + '" data-skills-part="' + esc(part) + '" aria-pressed="' + (part === id) + '">' + esc(banks[part].label) + '</button>'
+        ).join('') + '</div>'
+      : '';
+    const html = '<div class="view skills-hub-view">' + parts + '<div data-skills-host></div></div>';
     return {
       title: 'Практические навыки',
       html,
       mount(root) {
         const host = root.querySelector('[data-skills-host]');
         if (!host) return;
+        root.querySelectorAll('[data-skills-part]').forEach(button => button.addEventListener('click', () => {
+          remember(button.dataset.skillsPart);
+          if (location.hash.indexOf('colloquium=') !== -1) AT.go('#/anatomy-skills');
+          else AT.rerender();
+        }));
         const draw = () => {
           if (!host.isConnected) return;
           const options = { colloquium: id, embedded: '1' };
@@ -49,13 +77,18 @@
         };
         if (bank.ready()) { draw(); return; }
         host.innerHTML = '<div class="card card--pad"><p>Загружаем навыки…</p></div>';
-        bank.load().then(() => { if (host.isConnected) draw(); }).catch(err => {
+        const load = () => bank.load().then(() => { if (host.isConnected) draw(); });
+        load().catch(err => {
           console.error(err);
-          if (host.isConnected) host.innerHTML = '<div class="card card--pad"><p>Не удалось загрузить навыки.</p><button class="btn btn--primary" type="button" data-skills-retry>Повторить</button></div>';
-          const retry = host.querySelector('[data-skills-retry]');
-          if (retry) retry.addEventListener('click', () => { host.innerHTML = '<div class="card card--pad"><p>Загружаем навыки…</p></div>'; bank.load().then(draw).catch(() => {}); });
+          if (!host.isConnected) return;
+          host.innerHTML = '<div class="card card--pad"><p>Не удалось загрузить навыки.</p><button class="btn btn--primary" type="button" data-skills-retry>Повторить</button></div>';
+          host.querySelector('[data-skills-retry]').addEventListener('click', () => {
+            host.innerHTML = '<div class="card card--pad"><p>Загружаем навыки…</p></div>';
+            load().catch(() => { if (host.isConnected) host.innerHTML = '<div class="card card--pad"><p>Не удалось загрузить навыки. Проверьте подключение.</p></div>'; });
+          });
         });
       }
     };
   };
+  AT.views.anatomySkillsAll.pickBank = pickBank;
 })();

@@ -33,13 +33,17 @@
   function setupView(embedded){
     const s=game.state,session=s.session,stats=Object.values(s.stats);
     const learned=stats.filter(x=>x.last==='known').length,again=stats.filter(x=>x.last==='again').length;
-    let html=(embedded?'':'<header class="ps-head"><span class="ps-eyebrow">АНАТОМИЯ <span aria-hidden="true">/</span> 1 КОЛЛОКВИУМ</span><h1>Практические навыки</h1><p>Переведите термин и найдите структуру в атласе или на препарате.</p></header>')+
+    let html=(embedded?'':'<header class="ps-head"><h1>Практические навыки</h1></header>')+
       '<div class="ps-stats" aria-label="Ваш прогресс"><div><strong>'+learned+'</strong><span>знаю</span></div><div><strong>'+again+'</strong><span>повторить</span></div><div><strong>'+stats.length+'<em> / '+H.data.items.length+'</em></strong><span>оценено</span></div></div>';
-    if(session)html+='<div class="ps-resume"><div><strong>'+(session.finished?'Последняя подборка':'Продолжить тренировку')+'</strong><p>Оценено '+Object.keys(session.answers).length+' из '+session.order.length+'</p></div><button class="btn btn--primary" type="button" data-ps="resume">'+(session.finished?'Посмотреть итог':'Продолжить →')+'</button></div>';
+    if(session)html+='<div class="ps-resume"><div><strong>'+(session.finished?'Последняя подборка':'Незаконченная подборка')+'</strong><p>Оценено '+Object.keys(session.answers).length+' из '+session.order.length+'</p></div><button class="btn btn--primary" type="button" data-ps="resume">'+(session.finished?'Посмотреть итог':'Продолжить')+'</button></div>';
     html+='<section class="ps-panel ps-builder"><div class="ps-builder__head"><div><span class="ps-eyebrow">НАСТРОЙКА</span><h2>Новая тренировка</h2></div><span class="ps-builder__icon" aria-hidden="true">✦</span></div><div class="ps-filters">'+picker('group','Темы',s.group)+picker('scope','Подборка',s.scope)+picker('limit','Количество',s.limit)+picker('sequence','Порядок',s.sequence)+'</div>'+
-      '<div class="ps-start"><p data-ps-available>Доступно: <strong>'+game.pool().length+'</strong>'+(s.sequence==='ordered'&&s.limit&&game.pool().length>s.limit?' · первые '+s.limit:'')+'</p><button type="button" class="btn btn--primary" data-ps="start"'+(!game.pool().length?' disabled':'')+'>Начать тренировку <span aria-hidden="true">→</span></button></div></section>'+catalog()+
-      '<details class="ps-data"><summary>О данных</summary><p>Навыки и оценки сохраняются в этом браузере.</p><button type="button" data-ps="reset">Сбросить оценки</button></details>';
+      '<div class="ps-start"><p data-ps-available>Доступно: <strong>'+game.pool().length+'</strong>'+(s.sequence==='ordered'&&s.limit&&game.pool().length>s.limit?' · первые '+s.limit:'')+'</p><button type="button" class="btn btn--primary" data-ps="start"'+(!game.pool().length?' disabled':'')+'>'+(session&&!session.finished?'Начать новую подборку':'Начать')+'</button></div></section>'+catalog()+
+      '<details class="ps-data"><summary>Сброс оценок</summary><button type="button" data-ps="reset">Сбросить оценки навыков</button></details>';
     return html;
+  }
+  // «Повторить» слева (красная), «Знаю и покажу» справа (зелёная) — как «назад/вперёд».
+  function markButtons(status){
+    return '<div class="ps-review-actions">'+[['again','Повторить'],['known','Знаю и покажу']].map(([value,label])=>'<button type="button" class="btn btn--lg ps-mark ps-mark--'+value+(status===value?' is-active':'')+'" data-ps="mark" data-value="'+value+'" aria-pressed="'+(status===value)+'">'+(status===value?'<span aria-hidden="true">✓ </span>':'')+label+'</button>').join('')+'</div>';
   }
   function runView(){
     const s=game.state.session,item=game.current();if(!s||!item){screen='setup';return setupView();}
@@ -47,17 +51,17 @@
     return '<div class="ps-run-top"><button type="button" class="ps-back" data-ps="setup">← К настройкам</button><span>НАВЫК '+(s.index+1)+' / '+s.order.length+'</span></div>'+
       '<div class="ps-progress" role="progressbar" aria-label="Позиция в подборке" aria-valuemin="1" aria-valuemax="'+s.order.length+'" aria-valuenow="'+(s.index+1)+'"><span style="width:'+((s.index+1)/s.order.length*100)+'%"></span></div>'+
       '<article class="ps-card"><div class="ps-card-head"><span class="ps-eyebrow">НАВЫК № '+item.id+'</span><button class="ps-favorite'+(fav?' is-active':'')+'" data-ps="favorite" data-id="'+item.id+'" aria-label="'+(fav?'Убрать из избранного':'Добавить в избранное')+'" aria-pressed="'+fav+'" type="button">'+(fav?'★':'☆')+'</button></div>'+
-      '<h1 tabindex="-1" class="ps-term" lang="la">'+esc(item.latin)+'</h1>'+(s.index===0?'<p class="ps-prompt">Переведите и покажите структуру, затем сверьте себя с атласом.</p>':'')+
-      (s.index===0&&!coarsePointer?'<p class="ps-prompt">Клавиатура: 1 — знаю, 2 — повторить, H — подсказка, ← / → — назад / далее, Enter — далее.</p>':'')+
+      '<h1 tabindex="-1" class="ps-term" lang="la">'+esc(item.latin)+'</h1>'+
+      (s.index===0&&!coarsePointer?'<p class="ps-prompt kbd-hint"><kbd>1</kbd> знаю · <kbd>2</kbd> повторить · <kbd>H</kbd> подсказка · <kbd>←</kbd> <kbd>→</kbd> листать</p>':'')+
       '<div class="ps-hint">'+(showHint?'<strong tabindex="-1" data-ps-hint-result>Ориентир:</strong> '+esc(item.hint):'<button type="button" class="ps-hint__button" data-ps="hint"><span aria-hidden="true">✧</span> Подсказка</button>')+'</div>'+
-      '<div class="ps-review"><div class="ps-review-actions"><button type="button" class="btn btn--lg ps-mark ps-mark--known'+(status==='known'?' is-active':'')+'" data-ps="mark" data-value="known" aria-pressed="'+(status==='known')+'">Знаю и покажу</button><button type="button" class="btn btn--lg ps-mark ps-mark--again'+(status==='again'?' is-active':'')+'" data-ps="mark" data-value="again" aria-pressed="'+(status==='again')+'">Повторить</button></div>'+(status?'<p class="ps-status" role="status">'+statusLabel(status)+'</p>':'')+'</div>'+
-      '<details class="ps-notes"><summary>Моя заметка</summary><label for="ps-note">Запись после сверки</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">'+esc(game.state.notes[item.id]||'')+'</textarea><small>Заметка сохраняется на устройстве.</small></details>'+
+      '<div class="ps-review">'+markButtons(status)+'</div>'+
+      '<details class="ps-notes"><summary>Заметка</summary><label class="visually-hidden" for="ps-note">Заметка к навыку</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">'+esc(game.state.notes[item.id]||'')+'</textarea></details>'+
       '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev"'+(s.index===0?' disabled':'')+'>←<span class="btn-text"> Назад</span></button><button type="button" class="btn btn--primary" data-ps="'+(s.index===s.order.length-1?'finish':'next')+'">'+(s.index===s.order.length-1?'К итогам':'<span class="btn-text">Далее </span>→')+'</button></div></article>';
   }
   function summaryView(){
     const s=game.state.session;if(!s){screen='setup';return setupView();}
     const known=s.order.filter(id=>s.answers[id]==='known').length,again=s.order.filter(id=>s.answers[id]==='again').length,unanswered=s.order.length-known-again;
-    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1></header><div class="ps-stats"><div><strong>'+known+'</strong><span>знаю и покажу</span></div><div><strong>'+again+'</strong><span>повторить</span></div><div><strong>'+unanswered+'</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">'+s.order.map((id,index)=>'<div class="ps-summary-item'+(s.answers[id]==='known'?' ps-summary-item--known':s.answers[id]==='again'?' ps-summary-item--again':'')+'"><span><small>№ '+id+' · '+statusLabel(s.answers[id])+'</small><strong lang="la">'+esc(H.byId[id].latin)+'</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="'+index+'">Открыть</button></div>').join('')+'</div><div class="ps-summary-actions"><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button></div></section>';
+    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1></header><div class="ps-stats"><div><strong>'+known+'</strong><span>знаю и покажу</span></div><div><strong>'+again+'</strong><span>повторить</span></div><div><strong>'+unanswered+'</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">'+s.order.map((id,index)=>'<div class="ps-summary-item'+(s.answers[id]==='known'?' ps-summary-item--known':s.answers[id]==='again'?' ps-summary-item--again':'')+'"><span><small>№ '+id+' · '+statusLabel(s.answers[id])+'</small><strong lang="la">'+esc(H.byId[id].latin)+'</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="'+index+'">Открыть</button></div>').join('')+'</div><div class="ps-summary-actions"><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button></div></section>';
   }
   function jumpTop(){requestAnimationFrame(()=>{const term=document.querySelector('.ps-term');if(term){term.focus({preventScroll:true});window.scrollTo({top:0,behavior:'auto'});}});}
   function syncSearch(view){
@@ -80,6 +84,8 @@
     const html='<div class="view ps-view'+(embedded?' ps-view--embedded':'')+'">'+(screen==='run'?runView():screen==='summary'?summaryView():setupView(embedded))+'</div>';
     return {title:'Практические навыки',html,mount(root){
       const view=root.querySelector('.ps-view');
+      // Сам прогон — фокус-режим; выход возвращает к настройкам, подборка сохраняется.
+      if(screen==='run'&&window.MedzoFocusMode)window.MedzoFocusMode.enter({label:'К настройкам',exit:()=>{screen='setup';AT.rerender();}});
       const warn=()=>{if(game.storageFailed())AT.ui.toast('Не удалось сохранить навыки на устройстве','warn');};
       const closePicker=picker=>{if(picker.dataset.picker==='group')groupMenuOpen=false;picker.querySelector('[data-picker-trigger]').setAttribute('aria-expanded','false');picker.querySelector('.ps-picker__menu').hidden=true;};
       const closeMenus=()=>view.querySelectorAll('[data-picker]').forEach(closePicker);

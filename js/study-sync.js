@@ -110,7 +110,7 @@
   if(window.MedzoTelegramLaunch) loadScript('https://telegram.org/js/telegram-web-app.js').then(()=>{
     miniLoaded=true;
     const app=window.Telegram && window.Telegram.WebApp;
-    if(app && app.initData) { app.ready(); app.expand(); document.documentElement.classList.add('telegram-mini-app'); }
+    if(app && app.initData) { app.ready(); app.expand(); document.documentElement.classList.add('telegram-mini-app'); if(window.MedzoFullscreen)window.MedzoFullscreen.telegramReady(app); }
     notify();
   }).catch(()=>{miniFailed=true;notify();});
   async function call(body, authenticated=true, expected=auth) {

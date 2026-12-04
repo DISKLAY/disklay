@@ -31,7 +31,8 @@
         const title = (module.faculty ? module.faculty + ' · ' : '') + (module.kind === 'credit' ? 'Зачёт' : 'Коллоквиум ' + (module.number || module.id)) + ' · ' + module.name;
         html += '<section class="portfolio-group"><div class="section__head"><h2>' + esc(title) + '</h2><span class="badge badge--soft">' + questions.length + '</span></div>';
         if (module.id === AT.colloquium.id) html += '<p class="muted small">Текущая база · <a class="link" href="#/train?scope=favorites">Тренировать избранное по темам</a></p>';
-        else html += '<button class="btn btn--sm btn--ghost" data-action="open-favorite-base" data-module="' + esc(module.id) + '">Выбрать эту базу</button>';
+        // База меняется только в разделе «Базы» — здесь лишь подсказка, где это сделать.
+        else html += '<p class="muted small">Другая база · тренировать можно после выбора в <a class="link" href="#/tests">«Базах»</a></p>';
         html += '<div class="portfolio-list">';
         questions.forEach(({question:q, comment}) => {
           const topic = (module.topics || []).find(t => t.id === q.topic);
@@ -54,13 +55,6 @@
         if (action === 'remove-favorite') {
           if (AT.portfolio.removeFavorite(id, el.getAttribute('data-qid'))) { AT.rerender(); toast('Вопрос убран из избранного'); }
           else toast('Не удалось сохранить изменение', 'warn');
-        } else if (action === 'open-favorite-base' && window.COLLOQUIUM_MODULES && window.COLLOQUIUM_MODULES[id]) {
-          try {
-            if (!AT.save(true)) throw new Error('storage');
-            localStorage.setItem('anatomy-colloquium-selected', id);
-            location.hash = '#/portfolio';
-            location.reload();
-          } catch (err) { toast('Не удалось переключить базу', 'warn'); }
         }
       });
     };
@@ -701,7 +695,13 @@
         '<button class="segmented__btn' + (theme === t ? ' is-active' : '') + '" data-action="set-theme" data-theme="' + t + '">' +
         icon(t === 'dark' ? 'moon' : t === 'light' ? 'sun' : 'sparkles') +
         ({ auto: 'Как в системе', light: 'Светлая', dark: 'Тёмная' })[t] + '</button>').join('') +
-      '</div><p class="settings-appearance-link"><a href="#/rewards">Цветовые оформления в магазине →</a></p></section>';
+      '</div>' +
+      (fullscreenAvailable()
+        ? '<div class="setting-row"><div class="setting-row__text"><strong>Полный экран</strong><span>На телефоне и планшете сайт разворачивается на весь экран при первом касании.</span></div>' +
+          '<label class="switch"><input type="checkbox" data-fullscreen-pref' + (window.MedzoFullscreen.preferred() ? ' checked' : '') + '>' +
+          '<span class="switch__track"><span class="switch__thumb"></span></span></label></div>'
+        : '') +
+      '<p class="settings-appearance-link"><a href="#/rewards">Цветовые оформления в магазине →</a></p></section>';
 
     html += '<section class="card card--pad"><h2 class="card__title">Проверка</h2>' +
       switchRow('strict', 'Строгая проверка',
@@ -802,6 +802,10 @@
       });
 
       view.addEventListener('change', async (e) => {
+        if (e.target.matches && e.target.matches('[data-fullscreen-pref]')) {
+          window.MedzoFullscreen.setPreferred(e.target.checked);
+          return;
+        }
         const input = e.target.closest('[data-setting]');
         if (!input) return;
         const key = input.getAttribute('data-setting');
@@ -813,6 +817,14 @@
 
     return { title: 'Настройки', html, mount };
   };
+
+  // Переключатель имеет смысл только там, где полный экран вообще возможен:
+  // сенсорные устройства (и Telegram на телефоне), а не десктоп.
+  function fullscreenAvailable() {
+    const fs = window.MedzoFullscreen;
+    if (!fs || !fs.supported()) return false;
+    return !!window.MedzoTelegramLaunch || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  }
 
   function switchRow(key, title, text, checked) {
     return '<div class="setting-row"><div class="setting-row__text"><strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div>' +

@@ -9,8 +9,6 @@
   const data = window.MedzoMyologyData;
   const source = window.MedzoMyologySource || [];
   const skills = window.MedzoMyologySkills;
-  const folder = 'assets/anatomy/myology/';
-  const pad = n => String(n).padStart(2, '0');
   const matches = (text, query) => query.split(/\s+/).filter(Boolean).every(word => text.toLowerCase().includes(word));
   const skillCount = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'навык' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'навыка' : 'навыков');
   const statusLabel = status => status === 'known' ? 'Знаю и могу показать' : status === 'again' ? 'Повторить' : 'Не оценено';
@@ -45,42 +43,16 @@
     const s = game.state, session = s.session, stats = Object.values(s.stats);
     const learned = stats.filter(x => x.last === 'known').length, again = stats.filter(x => x.last === 'again').length;
     let html = '<div class="ps-stats" aria-label="Ваш прогресс"><div><strong>' + learned + '</strong><span>знаю</span></div><div><strong>' + again + '</strong><span>повторить</span></div><div><strong>' + stats.length + '<em> / ' + data.skills.length + '</em></strong><span>оценено</span></div></div>';
-    if (session) html += '<div class="ps-resume"><div><strong>' + (session.finished ? 'Последняя подборка' : 'Продолжить тренировку') + '</strong><p>Оценено ' + Object.keys(session.answers).length + ' из ' + session.order.length + '</p></div><button class="btn btn--primary" type="button" data-ps="resume">' + (session.finished ? 'Посмотреть итог' : 'Продолжить →') + '</button></div>';
+    if (session) html += '<div class="ps-resume"><div><strong>' + (session.finished ? 'Последняя подборка' : 'Незаконченная подборка') + '</strong><p>Оценено ' + Object.keys(session.answers).length + ' из ' + session.order.length + '</p></div><button class="btn btn--primary" type="button" data-ps="resume">' + (session.finished ? 'Посмотреть итог' : 'Продолжить') + '</button></div>';
     html += '<section class="ps-panel ps-builder"><div class="ps-builder__head"><div><span class="ps-eyebrow">НАСТРОЙКА</span><h2>Новая тренировка</h2></div><span class="ps-builder__icon" aria-hidden="true">✦</span></div><div class="ps-filters">' + picker('group', 'Темы', s.group) + picker('scope', 'Подборка', s.scope) + picker('limit', 'Количество', s.limit) + picker('sequence', 'Порядок', s.sequence) + '</div>' +
-      '<div class="ps-start"><p data-ps-available>Доступно: <strong>' + game.pool().length + '</strong>' + (s.sequence === 'ordered' && s.limit && game.pool().length > s.limit ? ' · первые ' + s.limit : '') + '</p><button type="button" class="btn btn--primary" data-ps="start"' + (!game.pool().length ? ' disabled' : '') + '>Начать тренировку <span aria-hidden="true">→</span></button></div></section>' + catalog() +
-      '<details class="ps-data"><summary>О данных</summary><p>Навыки, оценки и заметки сохраняются в этом браузере и синхронизируются при входе в аккаунт.</p><button type="button" data-ps="reset">Сбросить оценки</button></details>';
+      '<div class="ps-start"><p data-ps-available>Доступно: <strong>' + game.pool().length + '</strong>' + (s.sequence === 'ordered' && s.limit && game.pool().length > s.limit ? ' · первые ' + s.limit : '') + '</p><button type="button" class="btn btn--primary" data-ps="start"' + (!game.pool().length ? ' disabled' : '') + '>' + (session && !session.finished ? 'Начать новую подборку' : 'Начать') + '</button></div></section>' + catalog() +
+      '<details class="ps-data"><summary>Сброс оценок</summary><button type="button" data-ps="reset">Сбросить оценки навыков</button></details>';
     return html;
   }
-  /* Планшет вместо фото-сверки: фотография макета с пронумерованными метками.
-     Навык → (планшет, метки) берётся из js/myology-plates.js; координаты меток
-     отмечены точками. Если у навыка нет планшета — остаётся прежний рисунок-скан. */
-  function plateView(item) {
-    const P = window.MedzoMyologyPlates;
-    const mapping = P && P.skills && P.skills[item.id];
-    if (!mapping) return null;
-    const plate = P.plates[mapping.plate];
-    if (!plate) return null;
-    const coords = (P.pins && P.pins[mapping.plate]) || {};
-    const dots = mapping.pins.map(num => {
-      const c = coords[num];
-      if (!c) return '';
-      return '<span class="plate-dot" style="left:' + c[0] + '%;top:' + c[1] + '%"><span class="plate-dot__num" aria-hidden="true">' + num + '</span></span>';
-    }).join('');
-    const legend = mapping.pins.map(num => '№ ' + num + ' — ' + (plate.labels[num] || 'метка без подписи')).join('; ');
-    const missing = mapping.pins.filter(num => !coords[num]).length;
-    return '<details class="ps-reference ps-reference--plate" open>' +
-      '<summary>Свериться с планшетом «' + esc(plate.title) + '»</summary>' +
-      '<div class="plate" data-plate="' + mapping.plate + '"><img src="assets/anatomy/myology/plates/' + plate.file + '" alt="Планшет «' + esc(plate.title) + '»: навык № ' + item.id + ' — метка ' + mapping.pins.join(', ') + '" loading="lazy" data-zoom-skip>' + dots + '</div>' +
-      '<p class="plate-legend">На планшете: ' + esc(legend) + '.' + (missing ? ' <span class="plate-legend__note">Позиция метки уточняется — ориентируйтесь по цифрам на фото.</span>' : '') + '</p>' +
-      '</details>';
-  }
-  function referencesView(item) {
-    const plate = plateView(item);
-    if (plate) return plate;
-    if (!item.references.length) return '';
-    return '<details class="ps-reference"><summary>Свериться с рисунком (' + item.references.length + ' ' + (item.references.length === 1 ? 'вариант' : 'варианта') + ')</summary>' +
-      item.references.map(r => '<div class="ps-reference-row"><strong>Вариант ' + r.variant + ' · стр. ' + r.page + '</strong><img src="' + folder + 'variant-' + r.variant + '-pages/' + pad(r.page) + '.webp" alt="Навык № ' + item.id + ' · вариант ' + r.variant + ', страница ' + r.page + ': рисунок с подписью" loading="lazy"></div>').join('') +
-      '</details>';
+  // «Повторить» слева (красная), «Знаю и покажу» справа (зелёная) — как «назад/вперёд».
+  function markButtons(status) {
+    return '<div class="ps-review-actions">' + [['again', 'Повторить'], ['known', 'Знаю и покажу']].map(([value, label]) =>
+      '<button type="button" class="btn btn--lg ps-mark ps-mark--' + value + (status === value ? ' is-active' : '') + '" data-ps="mark" data-value="' + value + '" aria-pressed="' + (status === value) + '">' + (status === value ? '<span aria-hidden="true">✓ </span>' : '') + label + '</button>').join('') + '</div>';
   }
   function runView() {
     const s = game.state.session, item = game.current();
@@ -89,19 +61,18 @@
     return '<div class="ps-run-top"><button type="button" class="ps-back" data-ps="setup">← К настройкам</button><span>НАВЫК ' + (s.index + 1) + ' / ' + s.order.length + '</span></div>' +
       '<div class="ps-progress" role="progressbar" aria-label="Позиция в подборке" aria-valuemin="1" aria-valuemax="' + s.order.length + '" aria-valuenow="' + (s.index + 1) + '"><span style="width:' + ((s.index + 1) / s.order.length * 100) + '%"></span></div>' +
       '<article class="ps-card"><div class="ps-card-head"><span class="ps-eyebrow">НАВЫК № ' + item.id + '</span><button class="ps-favorite' + (fav ? ' is-active' : '') + '" data-ps="favorite" data-id="' + item.id + '" aria-label="' + (fav ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + fav + '" type="button">' + (fav ? '★' : '☆') + '</button></div>' +
-      '<h1 tabindex="-1" class="ps-term" lang="la">' + esc(item.latin) + '</h1>' + (s.index === 0 ? '<p class="ps-prompt">Переведите и покажите структуру, затем сверьте себя с атласом.</p>' : '') +
-      (s.index === 0 && !coarsePointer ? '<p class="ps-prompt">Клавиатура: 1 — знаю, 2 — повторить, H — подсказка, ← / → — назад / далее, Enter — далее.</p>' : '') +
+      '<h1 tabindex="-1" class="ps-term" lang="la">' + esc(item.latin) + '</h1>' +
+      (s.index === 0 && !coarsePointer ? '<p class="ps-prompt kbd-hint"><kbd>1</kbd> знаю · <kbd>2</kbd> повторить · <kbd>H</kbd> подсказка · <kbd>←</kbd> <kbd>→</kbd> листать</p>' : '') +
       '<div class="ps-hint">' + (showHint ? '<strong tabindex="-1" data-ps-hint-result>Ориентир:</strong> ' + esc(item.hint) : '<button type="button" class="ps-hint__button" data-ps="hint"><span aria-hidden="true">✧</span> Подсказка</button>') + '</div>' +
-      referencesView(item) +
-      '<div class="ps-review"><div class="ps-review-actions"><button type="button" class="btn btn--lg ps-mark ps-mark--known' + (status === 'known' ? ' is-active' : '') + '" data-ps="mark" data-value="known" aria-pressed="' + (status === 'known') + '">Знаю и покажу</button><button type="button" class="btn btn--lg ps-mark ps-mark--again' + (status === 'again' ? ' is-active' : '') + '" data-ps="mark" data-value="again" aria-pressed="' + (status === 'again') + '">Повторить</button></div>' + (status ? '<p class="ps-status" role="status">' + statusLabel(status) + '</p>' : '') + '</div>' +
-      '<details class="ps-notes"><summary>Моя заметка</summary><label for="ps-note">Запись после сверки</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">' + esc(game.state.notes[item.id] || '') + '</textarea><small>Заметка сохраняется на устройстве.</small></details>' +
+      '<div class="ps-review">' + markButtons(status) + '</div>' +
+      '<details class="ps-notes"><summary>Заметка</summary><label class="visually-hidden" for="ps-note">Заметка к навыку</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">' + esc(game.state.notes[item.id] || '') + '</textarea></details>' +
       '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev"' + (s.index === 0 ? ' disabled' : '') + '>←<span class="btn-text"> Назад</span></button><button type="button" class="btn btn--primary" data-ps="' + (s.index === s.order.length - 1 ? 'finish' : 'next') + '">' + (s.index === s.order.length - 1 ? 'К итогам' : '<span class="btn-text">Далее </span>→') + '</button></div></article>';
   }
   function summaryView() {
     const s = game.state.session;
     if (!s) { screen = 'setup'; return setupView(); }
     const known = s.order.filter(id => s.answers[id] === 'known').length, again = s.order.filter(id => s.answers[id] === 'again').length, unanswered = s.order.length - known - again;
-    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1></header><div class="ps-stats"><div><strong>' + known + '</strong><span>знаю и покажу</span></div><div><strong>' + again + '</strong><span>повторить</span></div><div><strong>' + unanswered + '</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">' + s.order.map((id, index) => '<div class="ps-summary-item'+(s.answers[id]==='known'?' ps-summary-item--known':s.answers[id]==='again'?' ps-summary-item--again':'')+'"><span><small>№ ' + id + ' · ' + statusLabel(s.answers[id]) + '</small><strong lang="la">' + esc(skills.byId[id].latin) + '</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="' + index + '">Открыть</button></div>').join('') + '</div><div class="ps-summary-actions"><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button></div></section>';
+    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1></header><div class="ps-stats"><div><strong>' + known + '</strong><span>знаю и покажу</span></div><div><strong>' + again + '</strong><span>повторить</span></div><div><strong>' + unanswered + '</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">' + s.order.map((id, index) => '<div class="ps-summary-item'+(s.answers[id]==='known'?' ps-summary-item--known':s.answers[id]==='again'?' ps-summary-item--again':'')+'"><span><small>№ ' + id + ' · ' + statusLabel(s.answers[id]) + '</small><strong lang="la">' + esc(skills.byId[id].latin) + '</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="' + index + '">Открыть</button></div>').join('') + '</div><div class="ps-summary-actions"><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button></div></section>';
   }
   function jumpTop() { requestAnimationFrame(() => { const term = document.querySelector('.ps-term'); if (term) { term.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'auto' }); } }); }
   function syncSearch(view) {
@@ -121,9 +92,9 @@
   /* ---------- Вопросы и теория: конспект прямо под вопросом ---------- */
   const anchored = new Set();
   source.forEach(page => page.blocks.forEach(block => { if (block.type === 'heading' && block.anchor) anchored.add(block.anchor); }));
-  function markButtons(id) {
+  function rateButtons(id) {
     const v = game.state.questions[id];
-    return '<div class="myo-rate" aria-label="Самооценка"><button type="button" data-myo-rate="' + id + '" data-value="known" aria-pressed="' + (v === 'known') + '">Знаю</button><button type="button" data-myo-rate="' + id + '" data-value="again" aria-pressed="' + (v === 'again') + '">Повторить</button></div>';
+    return '<div class="myo-rate" aria-label="Самооценка"><button type="button" data-myo-rate="' + id + '" data-value="again" aria-pressed="' + (v === 'again') + '">Повторить</button><button type="button" data-myo-rate="' + id + '" data-value="known" aria-pressed="' + (v === 'known') + '">Знаю</button></div>';
   }
   function statusHint(q) {
     return ({ 'heading-only': 'В источнике только заголовок', diagram: 'В источнике — схема', external: 'В источнике — отсылка к meduniver', partial: 'В источнике материал частичный' })[q.sourceStatus] || '';
@@ -185,7 +156,7 @@
       const sourceHtmlInline = inner.length
         ? inner.map(blockHtml).join('')
         : '<p class="muted">В конспекте для этого вопроса только заголовок.</p>';
-      return '<details class="myo-question" data-question="' + q.id + '"><summary><span>№ ' + q.id + '</span> ' + esc(q.text) + '</summary><div class="myo-question-body">' + markButtons(q.id) + '</div>' + (statusHint(q) ? '<p class="myo-question-note">' + statusHint(q) + '</p>' : '') + '<div class="myo-question-source">' + sourceHtmlInline + '</div></details>';
+      return '<details class="myo-question" data-question="' + q.id + '"><summary><span>№ ' + q.id + '</span> ' + esc(q.text) + '</summary><div class="myo-question-body">' + rateButtons(q.id) + '</div>' + (statusHint(q) ? '<p class="myo-question-note">' + statusHint(q) + '</p>' : '') + '<div class="myo-question-source">' + sourceHtmlInline + '</div></details>';
     }).join('') + '</div><p data-myo-question-empty hidden>Ничего не найдено.</p></section>';
   }
   function blockHtml(block) {
@@ -196,18 +167,22 @@
     return '<p>' + esc(block.text) + '</p>';
   }
   AT.views.myology = function (params) {
-    const section = ['skills', 'questions'].includes(params.section) ? params.section : 'skills';
+    // Навыки рисует только общий хаб (embedded); сам адрес #/myology — это конспект.
+    const section = params.embedded === '1' && params.section === 'skills' ? 'skills' : 'questions';
     // Экран настройки — обычная страница; сам прогон навыков — фокус-режим.
     const body = section === 'skills' ? (screen === 'run' ? runView() : screen === 'summary' ? summaryView() : setupView()) : questionsView();
-    // Внутри объединённой страницы навыков шапку и отступы даёт общий каркас,
-    // поэтому собственный заголовок показываем только на странице теории.
-    // «Встроенный» режим включается только когда страницу рисует хаб навыков.
-    const standalone = !(params.colloquium === '2' && params.embedded === '1');
-    const html = '<div class="view myo-view' + (standalone ? '' : ' myo-view--embedded') + '">' +
-      (section === 'questions' ? '<header class="myo-head"><span>АНАТОМИЯ / 2 КОЛЛОКВИУМ</span><h1>Теория</h1></header>' : (standalone ? '<header class="myo-head"><span>АНАТОМИЯ / 2 КОЛЛОКВИУМ</span><h1>Практические навыки</h1></header>' : '')) +
+    const embedded = section === 'skills';
+    const html = '<div class="view myo-view' + (embedded ? ' myo-view--embedded' : '') + '">' +
+      (embedded ? '' : '<header class="myo-head"><span>2 коллоквиум</span><h1>Миология · конспект</h1></header>') +
       body + '</div>';
     return { title: 'Миология · 2 коллоквиум', html, mount(root) {
       const view = root.querySelector('.myo-view');
+      // Прогон навыков и чтение конспекта — фокус-режим. Выход: к настройкам
+      // навыков (подборка сохраняется) или назад к разделу «Теория».
+      if (window.MedzoFocusMode) {
+        if (section === 'skills' && screen === 'run') window.MedzoFocusMode.enter({ label: 'К настройкам', exit: () => { screen = 'setup'; AT.rerender(); } });
+        else if (section === 'questions') window.MedzoFocusMode.enter({ label: 'К теории', exit: '#/theory?section=notes' });
+      }
       const warn = () => { if (game.storageFailed()) AT.ui.toast('Не удалось сохранить миологию на устройстве', 'warn'); };
       // Синхронизация пришла из облака или из другой вкладки — обновляем экран.
       const refresh = () => { if (!view.isConnected) return; if (game.adopt()) AT.rerender(); };
@@ -250,12 +225,12 @@
         if (sectionId ? game.startSection(sectionId) : game.start()) { screen = 'run'; AT.rerender(); jumpTop(); warn(); }
       }
       // Увеличение — общий лайтбокс сайта.
-      function openMyoViewer(src, alt) { window.MedzoImageZoom ? window.MedzoImageZoom.open(src, alt) : console.warn('нет лайтбокса'); }
+      function openMyoViewer(button) { const img = button.querySelector('img'); if (window.MedzoImageZoom && img) window.MedzoImageZoom.openFrom(img); }
       view.addEventListener('click', async event => {
         const zoom = event.target.closest('[data-myo-zoom]');
         if (zoom) {
           event.preventDefault();
-          openMyoViewer(zoom.dataset.myoZoom, zoom.dataset.myoZoomAlt || zoom.getAttribute('aria-label') || '');
+          openMyoViewer(zoom);
           return;
         }
         const trigger = event.target.closest('[data-picker-trigger]');
