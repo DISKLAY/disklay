@@ -1363,7 +1363,7 @@ kbd {
 }
 .exam-plan__row {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
@@ -1377,10 +1377,10 @@ kbd {
   color: var(--violet);
   font-variant-numeric: tabular-nums;
 }
-.exam-plan__title { font-size: .9rem; font-weight: 500; }
+.exam-plan__title { font-size: .9rem; font-weight: 500; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 .exam-plan__pool { font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 560px) {
-  .exam-plan__row { grid-template-columns: auto 1fr auto; }
+  .exam-plan__row { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
 
 .segmented {
@@ -1920,6 +1920,11 @@ kbd {
 }
 @media (max-width: 560px) {
   .exam-plan__row { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+/* Совсем узкий экран: бейдж с числом вопросов — под названием раздела. */
+@media (max-width: 360px) {
+  .exam-plan__row { grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; padding: 10px 12px; }
+  .exam-plan__row > .badge { grid-column: 2; justify-self: start; }
 }
 @media (max-width: 520px) {
   .achievement-grid, .rules-grid { grid-template-columns: minmax(0, 1fr); }
