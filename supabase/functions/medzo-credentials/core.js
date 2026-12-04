@@ -61,6 +61,8 @@
         // users rather than short-circuiting. It decides whether login succeeded.
         const result=await provider.authenticate(account||null,secret);
         if(!account||!result||!result.ok||!result.identity||result.identity.id!==account.id)return {ok:false,error:'invalid_credentials'};
+        // Успешный вход не должен расходовать лимит владельца аккаунта.
+        if(typeof limiter.succeeded==='function'){try{await limiter.succeeded('login',login,context);}catch(_){}}
         return {ok:true,identity:{id:account.id,accountId:account.accountId}};
       } catch (_) {return {ok:false,error:'unavailable'};}
     }

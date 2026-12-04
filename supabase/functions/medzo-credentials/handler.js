@@ -1,7 +1,7 @@
 /* Unpublished HTTP handler. Adapters, issuer and real DB session support are required. */
 (function(root){
   'use strict';
-  function create({service,issueSession,site='https://disklay.github.io'}){
+  function create({service,issueSession,site='https://disklay.github.io',clientKey=null}){
     if(!service||typeof service.register!=='function'||typeof service.login!=='function'||typeof issueSession!=='function')throw Error('missing_adapters');
     return async function(req){
       const origin=req.headers.get('origin');
@@ -19,12 +19,14 @@
       }catch(_){return response(400,{error:'invalid_input'});}
       if(!body||typeof body!=='object'||Array.isArray(body)||!['register','login'].includes(body.action))return response(400,{error:'invalid_action'});
       try{
+        // Лимиты попыток считаются по обезличенному ключу клиента (хэш IP).
+        const context={client:typeof clientKey==='function'?await clientKey(req):null};
         if(body.action==='register'){
-          const result=await service.register({username:body.username,nickname:body.nickname,password:body.password},{});
+          const result=await service.register({username:body.username,nickname:body.nickname,password:body.password},context);
           if(result.ok)return response(200,{ok:true});
           return response(({invalid_input:400,username_taken:409,rate_limited:429,unavailable:503})[result.error]||503,{error:result.error});
         }
-        const result=await service.login({username:body.username,password:body.password},{});
+        const result=await service.login({username:body.username,password:body.password},context);
         if(!result.ok)return response(({invalid_credentials:401,rate_limited:429,unavailable:503})[result.error]||503,{error:result.error});
         const id=result.identity?.accountId;
         if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))throw Error('invalid_identity');

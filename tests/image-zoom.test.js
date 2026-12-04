@@ -1,231 +1,229 @@
-/* Единый лайтбокс: клик по любому рисунку контента открывает простое
-   увеличение; служебные картинки, гистология, ссылки и кнопки не затрагиваются.
-   Колесо мыши зумит, захват мыши двигает картинку. */
+/* Единый просмотрщик картинок (js/image-zoom.js), по образцу гистологического:
+   клик по рисунку контента открывает его на весь экран; колесо мыши приближает
+   к точке под курсором, захват мыши двигает; кнопки −/+/«Вписать», листание
+   соседних рисунков, закрытие крестиком, Esc и кликом по фону. Гистология,
+   ссылки, кнопки и служебные картинки не затрагиваются. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'js', 'image-zoom.js'), 'utf8');
+const root = path.join(__dirname, '..');
+const source = fs.readFileSync(path.join(root, 'js', 'image-zoom.js'), 'utf8');
+
+/* Минимальный DOM: элементы диалога создаются по селектору при первом
+   querySelector — этого достаточно, чтобы гонять настоящий код модуля. */
+function stub(props) {
+  const el = Object.assign({
+    attrs: {}, listeners: {}, dataset: {}, style: {}, hidden: false, disabled: false, textContent: '',
+    scrollLeft: 0, scrollTop: 0, clientWidth: 800, clientHeight: 600, removed: false, open: false,
+    rect: { left: 0, top: 0, width: 800, height: 600 },
+    classList: { set: new Set(), toggle(c, on) { if (on) this.set.add(c); else this.set.delete(c); }, contains(c) { return this.set.has(c); } },
+    kids: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'open') this.open = true; },
+    getAttribute(k) { return this.attrs[k]; },
+    addEventListener(type, fn) { (this.listeners[type] || (this.listeners[type] = [])).push(fn); },
+    removeEventListener() {},
+    fire(type, event) { (this.listeners[type] || []).forEach(fn => fn(Object.assign({ type, preventDefault() { this.defaultPrevented = true; } }, event))); },
+    getBoundingClientRect() { return this.rect; },
+    setPointerCapture() {}, focus() {}, remove() { this.removed = true; },
+    closest(sel) { return sel === '[data-iv]' && this.dataset.iv ? this : null; },
+    querySelector(sel) {
+      if (!this.kids[sel]) {
+        const kid = stub();
+        const iv = /data-iv="(\w+)"/.exec(sel);
+        if (iv) kid.dataset.iv = iv[1];
+        if (sel === 'img') Object.assign(kid, { complete: false, naturalWidth: 0, naturalHeight: 0, src: '', alt: '' });
+        this.kids[sel] = kid;
+      }
+      return this.kids[sel];
+    },
+  }, props || {});
+  return el;
+}
 
 function make() {
   const dialogs = [];
-  function makeElement(tag) {
-    return {
-      tagName: tag, attrs: {}, listeners: {}, children: [], shown: false, removed: false, src: '', alt: '',
-      style: {}, draggable: true,
-      classList: { state: {}, toggle(c, v) { this.state[c] = v; }, add() {}, remove() {} },
-      rect: { left: 0, top: 0, width: 800, height: 600 },
-      getBoundingClientRect() { return this.rect; },
-      setPointerCapture() { this.captured = true; },
-      releasePointerCapture() { this.captured = false; },
-      setAttribute(k, v) { this.attrs[k] = String(v); },
-      getAttribute(k) { return this.attrs[k]; },
-      addEventListener(type, fn) { (this.listeners[type] || (this.listeners[type] = [])).push(fn); },
-      appendChild(c) { this.children.push(c); return c; },
-      append(...cs) { cs.forEach(c => this.appendChild(c)); },
-      showModal() { this.shown = true; },
-      close() { this.shown = false; },
-      remove() { this.removed = true; },
-    };
-  }
+  const docListeners = {};
   const document = {
-    body: { appendChild(el) { dialogs.push(el); } },
-    createElement: tag => makeElement(tag),
-    clickHandlers: [],
-    addEventListener(type, fn) { if (type === 'click') this.clickHandlers.push(fn); },
+    activeElement: null,
+    body: { appendChild(el) { dialogs.push(el); return el; } },
+    createElement: () => {
+      const d = stub({ showModal() { this.open = true; }, close() { this.open = false; } });
+      // Картинку ищут у сцены: stage.querySelector('img').
+      const stage = d.querySelector('.img-viewer__stage');
+      d.image = stage.querySelector('img');
+      d.viewport = d.querySelector('.img-viewer__viewport');
+      d.viewport.rect = { left: 0, top: 0, width: 800, height: 600 };
+      return d;
+    },
+    addEventListener(type, fn) { (docListeners[type] || (docListeners[type] = [])).push(fn); },
   };
-  const window = {};
-  vm.runInNewContext(source, { window, document });
-
-  // Фейковая цель клика: img с набором предков; closest понимает
-  // комбинированные селекторы через запятую, как в модуле.
-  function clickImg({ src = 'img.webp', alt = 'Подпись', ancestors = [], srcProp }) {
-    const img = makeElement('img');
-    img.src = src;
-    img.currentSrc = srcProp;
-    img.alt = alt;
-    img.closest = sel => {
-      if (sel === 'img') return img;
-      const parts = String(sel).split(',').map(s => s.trim());
-      return parts.some(p => ancestors.includes(p)) ? ancestors.find(a => a === parts.find(p2 => p2 === a)) || {} : null;
-    };
-    const event = { target: { closest: sel => (sel === 'img' ? img : null) }, preventDefault() { this.prevented = true; } };
-    document.clickHandlers.forEach(fn => fn(event));
-    return { event, img };
-  }
-
-  return { document, dialogs, clickImg, makeElement };
+  const winListeners = {};
+  const window = { addEventListener(type, fn) { (winListeners[type] || (winListeners[type] = [])).push(fn); }, removeEventListener() {} };
+  vm.runInNewContext(source, { window, document, Date, Math, Map, Array, Number });
+  const api = window.MedzoImageZoom;
+  const current = () => dialogs[dialogs.length - 1];
+  // Картинка загрузилась: 1000×500, вписывается в 800×600 → 800×400.
+  const load = (d = current()) => { Object.assign(d.image, { complete: true, naturalWidth: 1000, naturalHeight: 500 }); d.image.fire('load'); };
+  const click = (target) => current().fire('click', { target });
+  return { api, dialogs, current, load, click, document, docListeners, winListeners };
 }
 
-function wheel(dlg, deltaY) {
-  dlg.listeners.wheel.forEach(fn => fn({ deltaY, clientX: 400, clientY: 300, preventDefault() { this.prevented = true; } }));
+/* Фейковая картинка страницы с предками: closest понимает списки через запятую. */
+function pageImg({ src = 'a.webp', alt = 'Подпись', ancestors = [], group = null }) {
+  const img = { src, alt, hidden: false, currentSrc: '', getAttribute: () => src, isConnected: true, focus() {} };
+  img.closest = (sel) => {
+    if (sel === 'img') return img;
+    if (sel === '[data-zoom-group]') return group;
+    if (sel === 'figure') return null;
+    const wanted = sel.split(',').map(s => s.trim());
+    return ancestors.find(a => wanted.includes(a)) ? { querySelectorAll: () => [img] } : null;
+  };
+  return img;
 }
 
-function drag(img, points) {
-  points.forEach(([type, x, y]) => {
-    (img.listeners[type] || []).forEach(fn => fn({ type, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0, preventDefault() {} }));
+test('API: open/close/openFrom/isOpen и чистая функция зума доступны представлениям', () => {
+  const { api } = make();
+  for (const name of ['open', 'close', 'openFrom', 'isOpen', 'zoomAround', 'collect', 'zoomable']) assert.equal(typeof api[name], 'function', name);
+  assert.equal(api.isOpen(), false);
+});
+
+test('open(src, alt): полноэкранный диалог с картинкой и подписью; повторный вызов заменяет его', () => {
+  const t = make();
+  t.api.open('pic.webp', 'Плечевая кость');
+  const d = t.current();
+  assert.equal(d.className, 'img-viewer');
+  assert.equal(d.open, true);
+  assert.equal(d.image.src, 'pic.webp');
+  assert.equal(d.image.alt, 'Плечевая кость');
+  assert.equal(d.querySelector('[data-iv-caption]').textContent, 'Плечевая кость');
+  assert.equal(t.api.isOpen(), true);
+  t.api.open('other.webp');
+  assert.equal(d.removed, true, 'прежний диалог убран');
+  assert.equal(t.dialogs.length, 2);
+  assert.equal(t.current().querySelector('[data-iv-caption]').hidden, true, 'без подписи — подписи нет');
+});
+
+test('колесо мыши приближает, но не уменьшает меньше «вписанного» и не больше 600 %', () => {
+  const t = make();
+  t.api.open('pic.webp');
+  t.load();
+  const d = t.current();
+  assert.equal(d.querySelector('.img-viewer__stage').style.width, '800px');
+  d.viewport.fire('wheel', { deltaY: -100, clientX: 400, clientY: 300 });
+  assert.equal(d.querySelector('[data-iv-level]').textContent, '125%');
+  assert.equal(d.classList.contains('is-zoomed'), true);
+  for (let i = 0; i < 30; i++) d.viewport.fire('wheel', { deltaY: -100, clientX: 400, clientY: 300 });
+  assert.equal(d.querySelector('[data-iv-level]').textContent, '600%');
+  assert.equal(d.querySelector('[data-iv="in"]').disabled, true);
+  for (let i = 0; i < 40; i++) d.viewport.fire('wheel', { deltaY: 100, clientX: 400, clientY: 300 });
+  assert.equal(d.querySelector('[data-iv-level]').textContent, '100%');
+  assert.equal(d.querySelector('[data-iv="out"]').disabled, true);
+  assert.equal(d.classList.contains('is-zoomed'), false);
+});
+
+test('зум за курсором: точка под колесом остаётся на месте', () => {
+  const { api } = make();
+  // Сцена 800×400 по центру окна 800×600 (сверху 100 px), курсор в её правой четверти.
+  const r = api.zoomAround({
+    next: 2, fitWidth: 800, fitHeight: 400, x: 600, y: 300,
+    stageLeft: 0, stageTop: 100, stageWidth: 800, stageHeight: 400,
+    viewLeft: 0, viewTop: 0, viewWidth: 800, viewHeight: 600,
   });
-}
-
-test('клик по рисунку контента открывает лайтбокс с подписью', () => {
-  const { dialogs, clickImg } = make();
-  const { event } = clickImg({ ancestors: ['#app'] });
-  assert.equal(event.prevented, true);
-  assert.equal(dialogs.length, 1);
-  const dlg = dialogs[0];
-  assert.equal(dlg.className, 'img-lightbox');
-  assert.equal(dlg.shown, true);
-  const img = dlg.children[0];
-  assert.equal(img.src, 'img.webp');
-  assert.equal(img.alt, 'Подпись');
-  const caption = dlg.children[1];
-  assert.equal(caption.textContent, 'Подпись');
-  assert.equal(caption.hidden, false);
-});
-
-test('служебные зоны, гистология, ссылки и кнопки лайтбокс не открывают', () => {
-  const { dialogs, clickImg } = make();
-  for (const zone of ['.topbar', '.mobile-nav', '.topbar-profile', 'dialog', '.histo-view', '.histo-image-dialog', 'a[href]', 'button', '[data-zoom-skip]']) {
-    clickImg({ ancestors: ['#app', zone] });
-  }
-  assert.equal(dialogs.length, 0, 'открытых лайтбоксов быть не должно');
-  // Клик мимо картинки тоже ничего не делает.
-  const noImg = { target: { closest: sel => null }, preventDefault() {} };
-  make2: {
-    const { document: doc2, dialogs: d2 } = make();
-    doc2.clickHandlers.forEach(fn => fn(noImg));
-    assert.equal(d2.length, 0);
-  }
-});
-
-test('картинка вне основного контента не увеличивается; повторный вызов заменяет диалог', () => {
-  const { dialogs, clickImg } = make();
-  clickImg({ ancestors: [] });
-  assert.equal(dialogs.length, 0, 'img вне .view/#app игнорируется');
-  clickImg({ ancestors: ['#app'], src: 'a.webp' });
-  clickImg({ ancestors: ['#app'], src: 'b.webp', srcProp: 'b-real.webp' });
-  assert.equal(dialogs.length, 2);
-  assert.equal(dialogs[0].removed, true, 'первый диалог закрыт');
-  assert.equal(dialogs[1].children[0].src, 'b-real.webp', 'используется currentSrc');
-});
-
-test('клик и cancel (Esc) закрывают лайтбокс; API open/close доступен представлениям', () => {
-  const { dialogs, makeElement } = make();
-  function stubDocument() {
-    const document = {
-      body: { appendChild(el) { dialogs.push(el); } },
-      createElement: tag => makeElement(tag),
-      clickHandlers: [],
-      addEventListener(type, fn) { if (type === 'click') this.clickHandlers.push(fn); },
-    };
-    const window = {};
-    vm.runInNewContext(source, { window, document });
-    return window;
-  }
-  const win = stubDocument();
-  assert.equal(typeof win.MedzoImageZoom.open, 'function');
-  assert.equal(typeof win.MedzoImageZoom.close, 'function');
-
-  win.MedzoImageZoom.open('x.webp', 'Alt');
-  const dlg = dialogs[0];
-  assert.equal(dlg.shown, true);
-  // Клики по диалогу, крестик-кнопки нет — закрытие любым кликом внутри.
-  dlg.listeners.click.forEach(fn => fn({ target: dlg }));
-  assert.equal(dlg.removed, true);
-  assert.equal(dlg.shown, false);
-
-  // Esc: событие cancel отменяет стандартное поведение и закрывает.
-  win.MedzoImageZoom.open('y.webp', '');
-  const dlg2 = dialogs[1];
-  assert.equal(dlg2.children[1].hidden, true, 'без подписи caption скрыт');
-  let prevented = false;
-  dlg2.listeners.cancel.forEach(fn => fn({ preventDefault() { prevented = true; } }));
-  assert.equal(prevented, true);
-  assert.equal(dlg2.removed, true);
-});
-
-test('колесо мыши зумит картинку, за исходный масштаб не выходит', () => {
-  const { dialogs, clickImg } = make();
-  clickImg({ ancestors: ['#app'] });
-  const dlg = dialogs[0];
-  const img = dlg.children[0];
-  assert.equal(img.style.transform, 'translate(0px,0px) scale(1)');
-
-  wheel(dlg, -100); // приближение
-  assert.equal(img.style.transform, 'translate(0px,0px) scale(1.2)');
-  assert.equal(dlg.classList.state['is-zoomed'], true);
-  wheel(dlg, -100);
-  assert.equal(img.style.transform, 'translate(0px,0px) scale(1.44)');
-
-  wheel(dlg, 100); // отдаление
-  wheel(dlg, 100);
-  assert.equal(img.style.transform, 'translate(0px,0px) scale(1)');
-  assert.equal(dlg.classList.state['is-zoomed'], false);
-  wheel(dlg, 100); // дальше исходного не уменьшает
-  assert.equal(img.style.transform, 'translate(0px,0px) scale(1)');
-});
-
-test('зум ведётся за курсором: точка под колесом остаётся на месте', () => {
-  const { dialogs, clickImg } = make();
-  clickImg({ ancestors: ['#app'] });
-  const dlg = dialogs[0];
-  const img = dlg.children[0];
-  // Курсор у левого края (центр 400): px = -300. Крутим внутрь.
-  dlg.listeners.wheel.forEach(fn => fn({ deltaY: -100, clientX: 100, clientY: 300, preventDefault() {} }));
-  // t = px - k*(px - 0) = px*(1 - k) = -300*(-0.2) = +60
-  assert.equal(img.style.transform, 'translate(60px,0px) scale(1.2)');
+  assert.equal(r.width, 1600);
+  assert.equal(r.height, 800);
+  // Точка 75 % по ширине: 1200 px сцены минус 600 px курсора = 600 прокрутки.
+  assert.equal(r.scrollLeft, 600);
+  assert.equal(r.scrollTop, 100);
+  const clamped = api.zoomAround({ next: 50, fitWidth: 100, fitHeight: 100, x: 0, y: 0, stageLeft: 0, stageTop: 0, stageWidth: 100, stageHeight: 100, viewLeft: 0, viewTop: 0, viewWidth: 800, viewHeight: 600 });
+  assert.equal(clamped.scale, 6);
 });
 
 test('перетаскивание двигает увеличенную картинку; клик после переноса не закрывает', () => {
-  const { dialogs, clickImg } = make();
-  clickImg({ ancestors: ['#app'] });
-  const dlg = dialogs[0];
-  const img = dlg.children[0];
-  wheel(dlg, -100); // зум 1.2 — перетаскивание активно
-
-  drag(img, [['pointerdown', 100, 100], ['pointermove', 160, 130], ['pointerup', 160, 130]]);
-  assert.equal(img.style.transform, 'translate(60px,30px) scale(1.2)');
-  assert.equal(img.captured, false, 'захват снят после отпускания');
-
-  // Клик сразу после переноса не закрывает, повторный клик — закрывает.
-  dlg.listeners.click.forEach(fn => fn({ target: dlg }));
-  assert.equal(dlg.removed, false);
-  dlg.listeners.click.forEach(fn => fn({ target: dlg }));
-  assert.equal(dlg.removed, true);
+  const t = make();
+  t.api.open('pic.webp');
+  t.load();
+  const d = t.current(), v = d.viewport;
+  d.querySelector('[data-iv="in"]').dataset.iv = 'in';
+  t.click(d.querySelector('[data-iv="in"]'));
+  v.scrollLeft = 200; v.scrollTop = 100;
+  v.fire('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 300, clientY: 300 });
+  v.fire('pointermove', { pointerId: 1, clientX: 250, clientY: 280 });
+  assert.equal(v.scrollLeft, 250);
+  assert.equal(v.scrollTop, 120);
+  v.fire('pointerup', { pointerId: 1, pointerType: 'mouse', clientX: 250, clientY: 280 });
+  t.click(v);
+  assert.equal(t.api.isOpen(), true, 'отпускание после переноса — не клик');
 });
 
-test('на исходном масштабе перенос не работает; клик без переноса закрывает', () => {
-  const { dialogs, clickImg } = make();
-  clickImg({ ancestors: ['#app'] });
-  const dlg = dialogs[0];
-  const img = dlg.children[0];
-  drag(img, [['pointerdown', 100, 100], ['pointermove', 200, 200], ['pointerup', 200, 200]]);
-  assert.equal(img.style.transform, 'translate(0px,0px) scale(1)', 'без зума картинка не двигается');
-  dlg.listeners.click.forEach(fn => fn({ target: dlg }));
-  assert.equal(dlg.removed, true, 'обычный клик закрывает');
+test('крестик, Esc и клик по фону на 100 % закрывают просмотр', () => {
+  const t = make();
+  t.api.open('pic.webp'); t.load();
+  t.click(t.current().querySelector('[data-iv="close"]'));
+  assert.equal(t.api.isOpen(), false);
+  t.api.open('pic.webp'); t.load();
+  const esc = {};
+  t.current().fire('cancel', esc);
+  assert.equal(t.api.isOpen(), false);
+  assert.equal(esc.defaultPrevented, undefined, 'событие передаётся копией');
+  t.api.open('pic.webp'); t.load();
+  t.click(t.current());
+  assert.equal(t.api.isOpen(), false);
+  // Переход на другой экран тоже закрывает.
+  t.api.open('pic.webp');
+  t.winListeners.hashchange.forEach(fn => fn());
+  assert.equal(t.api.isOpen(), false);
 });
 
-test('подключение: скрипт на странице, в кэше, курсор-лупа и стили лайтбокса', () => {
-  const root = path.join(__dirname, '..');
+test('несколько рисунков: счётчик, стрелки и клавиши листают, на краях кнопки выключены', () => {
+  const t = make();
+  t.api.open([{ src: '1.webp', caption: 'Первый' }, { src: '2.webp', caption: 'Второй' }, { src: '3.webp' }], 1);
+  const d = t.current();
+  assert.equal(d.querySelector('[data-iv-count]').textContent, '2 / 3');
+  assert.equal(d.image.src, '2.webp');
+  t.click(d.querySelector('[data-iv="next"]'));
+  assert.equal(d.image.src, '3.webp');
+  assert.equal(d.querySelector('[data-iv="next"]').disabled, true);
+  d.fire('keydown', { key: 'ArrowLeft' });
+  d.fire('keydown', { key: 'ArrowLeft' });
+  assert.equal(d.querySelector('[data-iv-caption]').textContent, 'Первый');
+  assert.equal(d.querySelector('[data-iv="prev"]').disabled, true);
+  t.api.open('single.webp');
+  assert.equal(t.current().querySelector('[data-iv="prev"]').hidden, true, 'у одиночной картинки стрелок нет');
+});
+
+test('клик по рисунку контента открывает просмотр; гистология, ссылки, кнопки и шапка — нет', () => {
+  const t = make();
+  const onClick = t.docListeners.click[0];
+  const fire = (img) => { const e = { target: img, prevented: false, preventDefault() { this.prevented = true; } }; onClick(e); return e; };
+  const content = pageImg({ src: 'bone.webp', alt: 'Кость', ancestors: ['#app'] });
+  const e = fire(content);
+  assert.equal(e.prevented, true);
+  assert.equal(t.current().image.src, 'bone.webp');
+  t.api.close();
+  for (const zone of ['.histo-view', 'a[href]', '.topbar', 'dialog', '[data-zoom-skip]']) {
+    const before = t.dialogs.length;
+    fire(pageImg({ ancestors: ['#app', zone] }));
+    assert.equal(t.dialogs.length, before, zone);
+  }
+  const inButton = pageImg({ ancestors: ['#app', 'button'] });
+  const before = t.dialogs.length;
+  fire(inButton);
+  assert.equal(t.dialogs.length, before, 'картинка-кнопка решает сама');
+  assert.equal(t.api.zoomable(pageImg({ ancestors: [] })), false, 'вне #app — не увеличивается');
+});
+
+test('подключение: скрипт на странице и в кэше, стили просмотрщика, миология открывает через openFrom', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
-  const myology = fs.readFileSync(path.join(root, 'js', 'views-myology.js'), 'utf8');
-  const oral = fs.readFileSync(path.join(root, 'js', 'views-anatomy-oral.js'), 'utf8');
   assert.match(html, /<script src="js\/image-zoom\.js\?v=/);
   assert.match(sw, /'\.\/js\/image-zoom\.js\?v=/);
-  assert.match(css, /\.img-lightbox \{/);
   assert.match(css, /\.view img \{ cursor: zoom-in; \}/);
-  assert.match(css, /\.histo-view img/);
-  // Колесо зумит, захват мыши двигает: курсоры в стилях лайтбокса.
-  assert.match(css, /\.img-lightbox img \{[^}]*cursor: zoom-in/);
-  assert.match(css, /\.img-lightbox\.is-zoomed img \{ cursor: grab/);
-  // Миология использует общий лайтбокс вместо своего просмотрщика.
-  assert.match(myology, /MedzoImageZoom\.open\(src, alt\)/);
-  assert.doesNotMatch(myology, /myoImageViewer|myo-viewer/);
-  // Фото билета больше не открывается в новой вкладке — через лайтбокс.
-  assert.doesNotMatch(oral, /oral-image-link|target="_blank"[^>]*oral-ticket-image/);
-  assert.match(css, /\.img-lightbox__caption/);
+  assert.match(css, /\.img-viewer__viewport \{[^}]*overflow: auto;/);
+  assert.match(css, /\.img-viewer\.is-zoomed \.img-viewer__viewport \{ cursor: grab; \}/);
+  assert.doesNotMatch(css, /img-lightbox/);
+  assert.match(fs.readFileSync(path.join(root, 'js', 'views-myology.js'), 'utf8'), /MedzoImageZoom\.openFrom\(img\)/);
 });

@@ -37,7 +37,7 @@
   let topicsOpen = false;
   function topicChips(selected, action) {
     const isAll = selected.indexOf('all') !== -1;
-    let html = '<details class="topic-picker" data-topic-picker'+(topicsOpen?' open':'')+'><summary>'+esc(sessionLabel(selected))+' · Выбрать</summary><div class="chips">';
+    let html = '<details class="topic-picker" data-topic-picker'+(topicsOpen?' open':'')+'><summary><strong>'+esc(sessionLabel(selected))+'</strong><span class="topic-picker__action">Изменить</span></summary><div class="chips">';
     html += '<button type="button" class="chip' + (isAll ? ' is-active' : '') + '" data-action="' + action + '" aria-pressed="' + isAll + '" data-topic="all">Все темы</button>';
     dataset.topics.forEach((t) => {
       const active = !isAll && selected.indexOf(t.id) !== -1;
@@ -106,6 +106,10 @@
     const mistakes = analytics.mistakes().length;
     const topics = analytics.byTopic();
     const lastSessions = AT.getState().sessions.slice(0, 3);
+    const materials = AT.baseMaterials ? AT.baseMaterials() : { exam: false, skills: [], tickets: false, theory: false };
+    // Новичок ещё не выбирал базу: «Тесты» и «Навыки» ведут сначала в «Базы»,
+    // а после выбора — сразу в нужный раздел.
+    const chosen = !AT.baseChosen || AT.baseChosen();
 
     let html = '<div class="view view--dashboard">';
 
@@ -118,7 +122,7 @@
       '<p class="hero__module">' + esc(AT.colloquium.name) + '</p>' +
       '<div class="hero__actions">' +
       '<a href="#/tests" class="btn btn--primary btn--lg' + (AT.colloquium.kind === 'credit' ? ' btn--credit' : '') + '">' + icon('play') + 'Тесты</a>' +
-      (AT.colloquium.examAvailable ? '<a href="#/exam" class="btn btn--ghost btn--lg">' + icon('exam') + 'Пробный экзамен</a>' : '') +
+      (AT.colloquium.examAvailable ? '<a href="#/exam" class="btn btn--ghost btn--lg">' + icon('exam') + (AT.colloquium.kind === 'credit' ? 'Пробный зачёт' : 'Пробный экзамен') + '</a>' : '') +
       '</div>' +
       '</div>' +
       '<div class="hero__aside">' +
@@ -127,6 +131,9 @@
       '</div>' +
       '</section>';
 
+    // Незаконченный тест — первое, что видно после шапки.
+    html += resumeBanner();
+
     if (AT.leaderboardInviteMarkup) html += AT.leaderboardInviteMarkup('anatomy');
 
     if (AT.game) {
@@ -134,8 +141,6 @@
         '<span class="game-overview__body"><strong>Награды и оформление</strong><span>Общий кошелёк: ' + AT.game.walletBalance() + '</span></span>' +
         '<span class="game-overview__arrow">' + icon('chevronRight') + '</span></a>';
     }
-
-    html += resumeBanner();
 
     if (keyed < total) {
       const p = utils.pct(keyed, total);
@@ -161,9 +166,9 @@
       '<section class="section">' +
       '<div class="section__head"><h2>Режимы</h2></div>' +
       '<div class="mode-grid">' +
-      modeCard('Тренировка', 'Тесты, экзамен, навыки, билеты и ошибки', 'train', '#/tests', 'primary') +
-      modeCard('Теория', 'Конспекты, карточки и билеты выбранной базы', 'book', '#/theory', 'violet') +
-      modeCard('Практические навыки', 'Навыки выбранной базы', 'anatomy', '#/theory?section=skills', 'violet') +
+      modeCard('Тесты', chosen ? 'Темы, ошибки' + (materials.exam ? ', пробный экзамен' : '') : 'Сначала выберите базу', 'tests', chosen ? '#/train' : '#/tests?next=train', 'primary') +
+      modeCard('Теория', 'Конспекты, навыки, карточки и билеты обоих коллоквиумов', 'book', '#/theory', 'violet') +
+      (!chosen || materials.skills.length ? modeCard('Навыки', chosen ? 'Практические навыки выбранной базы' : 'Сначала выберите базу', 'anatomy', chosen ? '#/anatomy-skills' : '#/tests?next=skills', 'violet') : '') +
       modeCard('Статистика', 'Прогресс по темам', 'stats', '#/stats', 'teal') +
       modeCard('Портфель избранного', 'Отмеченные вопросы из всех баз', 'star', '#/portfolio', 'primary') +
       '</div></section>';
@@ -310,27 +315,34 @@
         '<span class="banner__icon">' + icon(active.mode === 'exam' ? 'exam' : 'play') + '</span>' +
         '<span class="banner__body"><strong>' + (active.mode === 'exam' ? 'Незаконченный экзамен' : 'Незаконченная тренировка') + '</strong>' +
         '<span>Отвечено ' + answered + ' из ' + aq.length + ' · ' + esc(active.label || sessionLabel(active.topicIds)) + '</span></span>' +
-        '<span class="banner__cta"><span class="btn-text">' + esc(cta || 'Продолжить') + '</span>' + icon('chevronRight') + '</span></a>';
+        '<span class="banner__cta">' + esc(cta || 'Продолжить тест') + icon('chevronRight') + '</span></a>';
     }
     return '';
   }
 
   /* Единый вход в тесты: показываем только выбранную группу баз. */
-  views.tests = function () {
+  views.tests = function (params) {
     const select = document.getElementById('colloquiumSelect');
     const groups = Array.from(select.querySelectorAll('optgroup'));
-    const html = '<div class="view tests-view"><header class="tests-head"><div><span class="tests-head__eyebrow">АНАТОМИЯ</span><h1>Тренировка</h1></div><div class="tests-head__mark" aria-hidden="true">'+icon('book')+'</div></header>' + resumeBanner() + '<div class="test-groups">' + groups.map((group, index) =>
+    // Куда вести после выбора: ?next=skills — в навыки, иначе — в тесты.
+    const next = params && params.next === 'skills' ? 'skills' : 'train';
+    const onboarding = !!(params && AT.nextRoute(params.next));
+    const intro = onboarding
+      ? '<div class="banner banner--onboarding" role="status"><span class="banner__icon">' + icon(next === 'skills' ? 'anatomy' : 'tests') + '</span><span class="banner__body"><strong>Сначала выберите базу</strong><span>Тесты, экзамен и навыки привязаны к базе. После выбора сразу откроются ' + (next === 'skills' ? 'практические навыки' : 'тесты') + '.</span></span></div>'
+      : '';
+    const html = '<div class="view tests-view"><header class="tests-head"><div><span class="tests-head__eyebrow">АНАТОМИЯ</span><h1>Базы</h1></div><div class="tests-head__mark" aria-hidden="true">'+icon('book')+'</div></header>' + intro + (onboarding ? '' : resumeBanner()) + '<div class="test-groups">' + groups.map((group, index) =>
       '<details class="test-group"'+(group.contains(select.selectedOptions[0])?' open':'')+'><summary><span class="test-group__number" aria-hidden="true">'+utils.pad(index+1)+'</span><span class="test-group__heading"><strong>'+esc(group.label)+'</strong><small>'+group.children.length+' '+utils.plural(group.children.length,'раздел','раздела','разделов')+'</small></span><span class="test-group__chevron" aria-hidden="true">⌄</span></summary><div class="test-group__items">'+Array.from(group.children).map(option => {
         const module=window.COLLOQUIUM_MODULES && window.COLLOQUIUM_MODULES[option.value];
         const credit=option.value.startsWith('credit-'),parts=option.textContent.replace(/^Стом\s*·\s*/,'').split(' · ');
         const label=credit?'Зачёт':'Коллоквиум '+parts[0],title=parts.slice(1).join(' · '),total=module&&module.questions?module.questions.length:0;
-        return '<button type="button" class="test-base'+(option.value===select.value?' is-current':'')+(credit?' test-base--credit':'')+'" data-test-base="'+esc(option.value)+'"><span class="test-base__badge" aria-hidden="true">'+(credit?'✓':esc(parts[0]))+'</span><span class="test-base__text"><span class="test-base__label">'+esc(label)+'</span><strong>'+esc(title)+'</strong>'+(total?'<small>'+total+' '+utils.plural(total,'вопрос','вопроса','вопросов')+'</small>':'')+'</span><span class="test-base__arrow" aria-hidden="true">→</span></button>';
+        return '<button type="button" class="test-base'+(option.value===select.value&&!onboarding?' is-current':'')+(credit?' test-base--credit':'')+'" data-test-base="'+esc(option.value)+'"><span class="test-base__badge" aria-hidden="true">'+(credit?'✓':esc(parts[0]))+'</span><span class="test-base__text"><span class="test-base__label">'+esc(label)+'</span><strong>'+esc(title)+'</strong>'+(total?'<small>'+total+' '+utils.plural(total,'вопрос','вопроса','вопросов')+(onboarding&&next==='skills'&&AT.materialsFor(option.value).skills.length?' · есть навыки':'')+'</small>':'')+'</span><span class="test-base__arrow" aria-hidden="true">→</span></button>';
       }).join('')+'</div></details>'
     ).join('')+'</div></div>';
-    return {title:'Тренировка',html,mount(root){root.querySelectorAll('[data-test-base]').forEach(button=>button.addEventListener('click',()=>{
+    return {title:'Базы',html,mount(root){root.querySelectorAll('[data-test-base]').forEach(button=>button.addEventListener('click',()=>{
       const id=button.dataset.testBase;
-      if(id===select.value){AT.go('#/train');return;}
-      select.dataset.nextRoute='train';select.value=id;select.dispatchEvent(new Event('change',{bubbles:true}));
+      // Та же база: запоминаем осознанный выбор и сразу ведём дальше.
+      if(id===select.value){if(AT.markBaseChosen)AT.markBaseChosen(id);AT.go(AT.nextRoute(next));return;}
+      select.dataset.nextRoute=next;select.value=id;select.dispatchEvent(new Event('change',{bubbles:true}));
     }));}};
   };
 
@@ -342,7 +354,8 @@
     const total = availableCount(s.topics, 'all');
 
     let html = '<div class="view">';
-    html += pageHead('Тренировка тестов', AT.keyApi.count() === 0 ? 'Ключа у этой базы нет — работайте с самооценкой.' : '', '#/tests');
+    const active = AT.currentSession();
+    html += pageHead('Тесты', AT.keyApi.count() === 0 ? 'Ключа у этой базы нет — работайте с самооценкой.' : '');
     html += resumeBanner('Продолжить тест');
     html += '<div class="panel">' +
       '<div class="panel__block"><div class="panel__label">Темы</div>' +
@@ -358,8 +371,7 @@
 
       '<div class="panel__footer">' +
       '<button class="btn btn--primary btn--lg" data-action="start-train"' + (available ? '' : ' disabled') + '>' +
-      icon('play') + 'Начать' + '</button>' +
-      '<a class="btn btn--ghost" href="#/tests">Назад</a>' +
+      icon(active ? 'refresh' : 'play') + (active ? 'Начать новый тест' : 'Начать') + '</button>' +
       '</div></div>';
     html += '</div>';
     return { title: 'Тренировка', html, mount };
@@ -380,7 +392,8 @@
     const per = Math.round((plan.minutes * 60) / Math.max(1, plan.total));
 
     let html = '<div class="view">';
-    html += pageHead('Экзамен', examFormatText() + '. Число верных ответов не подсказывается, проверка — после завершения.');
+    html += pageHead(AT.colloquium.kind === 'credit' ? 'Пробный зачёт' : 'Экзамен', examFormatText() + '. Число верных ответов не подсказывается, проверка — после завершения.');
+    html += resumeBanner(AT.currentSession() && AT.currentSession().mode === 'exam' ? 'Продолжить экзамен' : 'Продолжить тест');
 
     html += '<div class="panel">' +
       '<div class="panel__block"><div class="panel__label">План экзамена</div>' +
@@ -400,8 +413,7 @@
       '</div>' +
 
       '<div class="panel__footer">' +
-      '<button class="btn btn--primary btn--lg" data-action="start-exam">' + icon('exam') + 'Начать экзамен</button>' +
-      '<a class="btn btn--ghost" href="#/tests">Назад</a>' +
+      '<button class="btn btn--primary btn--lg" data-action="start-exam">' + icon('exam') + (AT.currentSession() ? 'Начать новый экзамен' : 'Начать экзамен') + '</button>' +
       '</div></div></div>';
     return { title: 'Экзамен', html, mount };
   };
@@ -449,11 +461,11 @@
   // Начало новой тренировки при активной сессии = осознанный сброс текущей.
   async function confirmReplace(kind) {
     if (!AT.currentSession()) return true;
-    return confirmDialog({ title: 'Начать новую ' + kind + '?', text: 'Незавершённая сессия будет заменена.', confirm: 'Начать' });
+    return confirmDialog({ title: 'Начать ' + kind + ' заново?', text: 'Незаконченный тест будет сброшен. Ответы, которые уже засчитаны, останутся в статистике.', confirm: 'Начать заново', danger: true });
   }
 
   async function startTraining(scopeOverride) {
-    if (!(await confirmReplace('тренировку'))) return;
+    if (!(await confirmReplace('тест'))) return;
     const s = setup.train;
     const scope = scopeOverride || s.scope;
     const ids = AT.pickQuestions({
@@ -478,7 +490,7 @@
 
   async function startExam() {
     if (!AT.colloquium.examAvailable) return;
-    if (!(await confirmReplace('тренировку'))) return;
+    if (!(await confirmReplace('экзамен'))) return;
     const built = AT.buildExam();
     if (!built) {
       toast('Не удалось собрать экзамен по плану: недостаточно вопросов', 'warn');
@@ -588,15 +600,19 @@
 
   function favoriteButton(q) {
     const selected = AT.annotations.isFavorite(q.id);
-    return '<button type="button" class="favorite-button' + (selected ? ' is-active' : '') + '" data-action="toggle-favorite" data-qid="' + esc(q.id) + '" aria-pressed="' + selected + '">' +
-      icon('star') + '<span>' + (selected ? 'В избранном' : 'В избранное') + '</span></button>';
+    const text = selected ? 'Убрать из избранного' : 'В избранное';
+    return '<button type="button" class="favorite-button' + (selected ? ' is-active' : '') + '" data-action="toggle-favorite" data-qid="' + esc(q.id) + '" aria-pressed="' + selected + '" aria-label="' + text + '" title="' + text + '">' +
+      icon('star') + '</button>';
   }
 
+  // Заметка свёрнута: она нужна редко и не должна отвлекать от вопроса.
   function commentField(q) {
     const id = 'question-comment-' + q.id;
-    return '<div class="question-comment"><label for="' + esc(id) + '">Личный комментарий</label>' +
-      '<textarea class="textarea question-comment__input" id="' + esc(id) + '" data-comment-qid="' + esc(q.id) + '" maxlength="5000" rows="2" placeholder="Заметка к вопросу…">' + esc(AT.annotations.comment(q.id)) + '</textarea>' +
-      '<span class="question-comment__status" aria-live="polite">Сохраняется только на этом устройстве</span></div>';
+    const text = AT.annotations.comment(q.id);
+    return '<details class="question-comment"' + (text ? ' open' : '') + '><summary>Заметка</summary>' +
+      '<label class="visually-hidden" for="' + esc(id) + '">Заметка к вопросу</label>' +
+      '<textarea class="textarea question-comment__input" id="' + esc(id) + '" data-comment-qid="' + esc(q.id) + '" maxlength="5000" rows="2" placeholder="Заметка к вопросу…">' + esc(text) + '</textarea>' +
+      '<span class="question-comment__status" aria-live="polite"></span></details>';
   }
 
   // Не перерисовываем вопрос при вводе: курсор и текст остаются на месте.
@@ -609,7 +625,9 @@
       const selected = AT.annotations.isFavorite(qid);
       button.classList.toggle('is-active', selected);
       button.setAttribute('aria-pressed', String(selected));
-      button.querySelector('span').textContent = selected ? 'В избранном' : 'В избранное';
+      const text = selected ? 'Убрать из избранного' : 'В избранное';
+      button.setAttribute('aria-label', text);
+      button.title = text;
       if (!saved) toast('Не удалось сохранить избранное на устройстве', 'warn');
     });
     host.addEventListener('input', (e) => {
@@ -617,7 +635,7 @@
       if (!field || !host.contains(field)) return;
       const saved = AT.annotations.setComment(field.getAttribute('data-comment-qid'), field.value);
       field.parentElement.querySelector('.question-comment__status').textContent = saved
-        ? 'Сохраняется только на этом устройстве' : 'Не удалось сохранить комментарий на устройстве';
+        ? '' : 'Не удалось сохранить заметку на устройстве';
     });
   }
 
@@ -647,16 +665,21 @@
     html += '</div>';
     if (!isExam) {
       html += '<div class="question__actions">';
+      // Порядок как в книге: «Назад» слева, движение вперёд (пропустить,
+      // проверить, далее) — справа. На узком экране подписи заменяются
+      // стрелками, skip и галочкой (см. .btn-text / .btn-text-mobile).
+      const prev = '<button class="btn btn--ghost btn--nav" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + ' aria-label="Назад">' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>';
       if (!revealed) {
-        html += '<button class="btn btn--primary" data-action="check"' + (entry.selected.length ? '' : ' disabled') + '>' +
+        html += prev;
+        html += '<button class="btn btn--ghost btn--nav" data-action="skip" aria-label="Пропустить"><span class="btn-text">Пропустить</span><span class="btn-text-mobile" aria-hidden="true">skip</span></button>';
+        html += '<button class="btn btn--primary btn--nav" data-action="check"' + (entry.selected.length ? '' : ' disabled') + ' aria-label="' + (answer ? 'Проверить' : 'К самооценке') + '">' +
           icon('check') + '<span class="btn-text">' + (answer ? 'Проверить' : 'К самооценке') + '</span></button>';
-        html += '<button class="btn btn--ghost" data-action="skip"><span class="btn-text">Пропустить</span><span class="btn-text-mobile">skip</span></button>';
-        html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>';
-        html += (session.index === 0 && !coarsePointer ? '<span class="question__kb"><kbd>1</kbd>–<kbd>' + q.options.length + '</kbd> выбор, <kbd>Enter</kbd> проверить</span>' : '');
+        html += (session.index === 0 && !coarsePointer ? '<span class="question__kb kbd-hint"><kbd>1</kbd>–<kbd>' + q.options.length + '</kbd> выбор, <kbd>Enter</kbd> проверить</span>' : '');
       } else {
-        html += '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>';
-        html += '<button class="btn btn--primary" data-action="next">' + icon('arrowRight') + '<span class="btn-text">Далее</span></button>';
-        html += (session.index === 0 && !coarsePointer ? '<span class="question__kb"><kbd>Enter</kbd> далее</span>' : '');
+        const last = !!session.ids && session.index >= session.ids.length - 1;
+        html += prev;
+        html += '<button class="btn btn--primary btn--nav" data-action="next" aria-label="' + (last ? 'Завершить' : 'Далее') + '"><span class="btn-text">' + (last ? 'Завершить' : 'Далее') + '</span>' + icon(last ? 'flag' : 'arrowRight') + '</button>';
+        html += (session.index === 0 && !coarsePointer ? '<span class="question__kb kbd-hint"><kbd>Enter</kbd> далее</span>' : '');
       }
       html += '</div>';
     }
@@ -713,11 +736,11 @@
         questionCard(session, q, entry) +
         (isExam
           ? '<div class="question__actions question__actions--exam">' +
-            '<button class="btn btn--ghost" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + '>' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>' +
+            '<button class="btn btn--ghost btn--nav" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + ' aria-label="Назад">' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>' +
             '<span class="question__kb">Отвечено: ' + answeredCount + ' из ' + qs.length + '</span>' +
             (session.index === qs.length - 1
               ? '<button class="btn btn--primary" data-action="finish">' + icon('flag') + 'Завершить</button>'
-              : '<button class="btn btn--primary" data-action="next">' + icon('arrowRight') + '<span class="btn-text">Далее</span></button>') +
+              : '<button class="btn btn--primary btn--nav" data-action="next" aria-label="Далее"><span class="btn-text">Далее</span>' + icon('arrowRight') + '</button>') +
             '</div>'
           : '') +
         '</div>';
@@ -749,6 +772,9 @@
     }
 
     const mount = (root) => {
+      // Прохождение — фокус-режим. Выход ведёт к настройкам, сессия остаётся:
+      // вернуться — «Продолжить тест», сбросить — «Начать новый тест».
+      if (window.MedzoFocusMode) window.MedzoFocusMode.enter({ label: 'К настройкам', exit: isExam ? '#/exam' : '#/train' });
       const host = document.createElement('div');
       host.id = 'runnerHost';
       host.innerHTML = render();

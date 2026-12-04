@@ -1,6 +1,6 @@
 /* PLAYWRIGHT_MODULE, CHROMIUM_PATH, AUDIT_BASE_URL are configurable. */
 const {chromium}=require('./audit-browser.cjs'),assert=require('node:assert/strict');
-const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8000/';
+const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox'],headless:true});try{for(const width of [390,1280]){
  const page=await browser.newPage({viewport:{width,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'#/histology?section=structures');await page.waitForSelector('[data-histo="structure-start"]');
@@ -15,7 +15,8 @@ const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8000/';
  assert.equal(await page.locator('.histo-structure-image .histo-marker').count(),groupCount);assert.equal(await page.locator('.histo-marker-legend li').count(),groupCount);
  await page.locator('[data-histo="structure-zoom"]').first().click();assert.equal(await page.locator('dialog .histo-marker').count(),groupCount);await page.locator('[data-zoom-close]').click();await page.waitForSelector('dialog',{state:'detached'});await page.evaluate(()=>document.activeElement.blur());await page.keyboard.press('ArrowRight');assert.match(await page.locator('.histo-progress strong+span').innerText(),/^2 \/ 2$/);await page.keyboard.press('ArrowLeft');assert.match(await page.locator('.histo-progress strong+span').innerText(),/^1 \/ 2$/);
  // Name mode: one marker before the answer, all after.
- await page.locator('[data-histo="structure-setup"]').click();await page.waitForSelector('[data-histo="structure-resume"]');await prepare('name');
+ // На телефоне прохождение идёт в фокус-режиме: выход — кнопка полоски фокуса.
+ await page.locator((await page.locator('#focusExit').count())?'#focusExit':'[data-histo="structure-setup"]').click();await page.waitForSelector('[data-histo="structure-resume"]');await prepare('name');
  assert.equal(await page.locator('.histo-structure-image .histo-marker').count(),1);assert.equal(await page.locator('[data-histo="structure-option"]').count(),5);await page.evaluate(()=>document.activeElement.blur());await page.keyboard.press('5');assert.equal(await page.locator('[data-histo="structure-option"]').nth(4).getAttribute('aria-pressed'),'true');await page.keyboard.press('Enter');assert.equal(await page.locator('.histo-structure-image .histo-marker').count(),groupCount);assert.equal(await page.locator('.histo-marker-legend li').count(),groupCount);
  // Theory has five options and the number keys select without double-recording.
  await page.goto(base+'#/histology?section=theory');await page.waitForSelector('[data-histo="theory-start"]');await page.locator('[data-histo="theory-start"]').click();assert.equal(await page.locator('[data-histo="theory-select"]').count(),5);await page.evaluate(()=>document.activeElement.blur());await page.keyboard.press('5');assert.equal(await page.locator('[data-histo="theory-select"]').nth(4).getAttribute('aria-pressed'),'true');await page.keyboard.press('Enter');await page.waitForSelector('.histo-feedback');

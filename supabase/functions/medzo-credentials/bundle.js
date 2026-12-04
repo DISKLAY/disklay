@@ -1,20 +1,136 @@
+/* Сгенерировано scripts/build-functions.cjs из medzo-study-sync/index.js и medzo-credentials/*.js.
+ * Не редактировать вручную: npm run build:functions. Развёртывается как функция medzo-credentials. */
 /* Standalone Supabase Edge Function. No secret is sent to clients or written to logs. */
-const ISSUER='https://oauth.telegram.org';
-const SITE='https://disklay.github.io';
+// <medzo-shared>
+// Сгенерировано из supabase/functions/_shared/medzo-common.js (npm run build:functions). Не редактировать здесь.
+/* Общий код Edge Functions Medzo — единственный источник истины.
+ * Supabase разворачивает каждую функцию одним файлом, поэтому этот блок
+ * встраивается в index.js функций командой `npm run build:functions`
+ * между маркерами `<medzo-shared>` … `</medzo-shared>`. Тест
+ * tests/functions-shared.test.js падает, если встроенная копия устарела.
+ * Не редактируйте встроенные копии вручную. */
+const MEDZO_SITE='https://disklay.github.io';
 const enc=new TextEncoder();
+const TELEGRAM_ID=/^[1-9][0-9]{0,19}$/;
+const PASSWORD_ID=/^p_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const SESSION_PURPOSE={telegram:'medzo-study-sync/signing/v1',password:'medzo-password-session/signing/v1'};
 const b64u=bytes=>btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
-const unb64=s=>{if(!/^[A-Za-z0-9_-]+$/.test(s))throw new Error('encoding');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));};
-const utf8=bytes=>new TextDecoder().decode(bytes);
-const parse=s=>JSON.parse(utf8(unb64(s)));
+const unb64=s=>{
+  if(typeof s!=='string'||!/^[A-Za-z0-9_-]+$/.test(s))throw new Error('encoding');
+  try{return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
+  catch(_){throw new Error('encoding');}
+};
 const hmac=async(key,msg)=>new Uint8Array(await crypto.subtle.sign('HMAC',await crypto.subtle.importKey('raw',typeof key==='string'?enc.encode(key):key,{name:'HMAC',hash:'SHA-256'},false,['sign']),enc.encode(msg)));
-function equal(a,b){if(a.length!==b.length)return false;let x=0;for(let i=0;i<a.length;i++)x|=a[i]^b[i];return x===0;}
-async function signObject(payload,key){const data=b64u(enc.encode(JSON.stringify(payload)));return data+'.'+b64u(await hmac(key,data));}
-async function verifyObject(token,key,kind,now){
-  if(typeof token!=='string'||token.length>4096)throw new Error('token');
-  const parts=token.split('.');if(parts.length!==2||!equal(await hmac(key,parts[0]),unb64(parts[1])))throw new Error('signature');
-  const data=parse(parts[0]);if(data.kind!==kind||!Number.isSafeInteger(data.exp)||data.exp<now||data.exp>now+(kind==='challenge'?180:(data.sid?90*86400:28800)))throw new Error('expired');return data;
+function equal(a,b){if(!a||!b||a.length!==b.length)return false;let x=0;for(let i=0;i<a.length;i++)x|=a[i]^b[i];return x===0;}
+function equalText(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0;}
+async function sha256Hex(text){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(text))),x=>x.toString(16).padStart(2,'0')).join('');}
+
+/* Ошибка с HTTP-статусом: 4xx — проблема запроса, остальное мапит errorResponse. */
+class HttpError extends Error{constructor(status,code){super(code);this.status=status;this.code=code;}}
+const AUTH_ERRORS=new Set(['session','signature','expired','token','encoding','user','revoked','nonce_used','claims','subject','algorithm','hash','data','duplicate','account']);
+/* 400 — неверный запрос, 401 — только проблемы входа/сессии, 502 — внешний
+ * сервис (Telegram), 503 — база недоступна, 500 — ошибка в коде функции. */
+function errorResponse(error,reply){
+  if(error instanceof HttpError)return reply(error.status,{error:error.code});
+  if(error&&error.message==='database')return reply(503,{error:'unavailable'});
+  if(error instanceof SyntaxError)return reply(400,{error:'invalid_request'});
+  if(error&&AUTH_ERRORS.has(error.message))return reply(401,{error:'request_failed'});
+  if(error&&(error.message==='jwks'||error.message==='upstream'))return reply(502,{error:'upstream_failed'});
+  try{console.error('medzo: internal error',error&&error.name,error&&error.message);}catch(_){}
+  return reply(500,{error:'internal_error'});
 }
-function userId(value){const id=String(value);if(!/^[1-9][0-9]{0,19}$/.test(id))throw new Error('user');return id;}
+
+/* Тело запроса читается потоком с жёстким лимитом, даже без Content-Length. */
+async function readBody(req,limit){
+  if(Number(req.headers.get('content-length')||0)>limit)throw new HttpError(413,'too_large');
+  const reader=req.body&&req.body.getReader?req.body.getReader():null,chunks=[];let size=0;
+  if(reader)for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit){try{await reader.cancel();}catch(_){}throw new HttpError(413,'too_large');}chunks.push(value);}
+  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch(_){throw new HttpError(400,'invalid_input');}
+}
+async function readJson(req,limit){
+  const raw=await readBody(req,limit);
+  try{return {raw,body:JSON.parse(raw||'{}')};}catch(_){throw new HttpError(400,'invalid_input');}
+}
+
+/* Права разработчика: только ID из секрета MEDZO_DEV_IDS. Без секрета — ни у кого. */
+function isDev(id,env){
+  const raw=env.get('MEDZO_DEV_IDS')||'';
+  return raw.split(',').map(s=>s.trim()).filter(Boolean).includes(String(id));
+}
+
+/* Ключи подписи сессий. Если задан MEDZO_SESSION_SECRET (≥32 символов),
+ * новые сессии подписываются им, а старые, подписанные ключом из
+ * TELEGRAM_BOT_TOKEN, принимаются до MEDZO_SESSION_LEGACY=off.
+ * Без секрета поведение прежнее: ключ выводится из токена бота. */
+async function sessionKeys(env,purpose){
+  const bot=env.get('TELEGRAM_BOT_TOKEN')||'',secret=env.get('MEDZO_SESSION_SECRET')||'';
+  const legacy=bot?await hmac(bot,purpose):null;
+  if(secret.length>=32){
+    const current=await hmac(secret,purpose),verify=[current];
+    if(legacy&&env.get('MEDZO_SESSION_LEGACY')!=='off')verify.push(legacy);
+    return {sign:current,verify};
+  }
+  if(!legacy)throw new HttpError(503,'not_configured');
+  return {sign:legacy,verify:[legacy]};
+}
+async function signObject(payload,key){const data=b64u(enc.encode(JSON.stringify(payload)));return data+'.'+b64u(await hmac(key,data));}
+async function verifyObject(token,keys,kind,now){
+  if(typeof token!=='string'||token.length>4096)throw new Error('token');
+  const parts=token.split('.');if(parts.length!==2)throw new Error('token');
+  const signature=unb64(parts[1]);let valid=false;
+  for(const key of Array.isArray(keys)?keys:[keys])if(equal(await hmac(key,parts[0]),signature))valid=true;
+  if(!valid)throw new Error('signature');
+  let data;try{data=JSON.parse(new TextDecoder().decode(unb64(parts[0])));}catch(_){throw new Error('token');}
+  if(!data||data.kind!==kind||!Number.isSafeInteger(data.exp)||data.exp<=now||data.exp>now+(kind==='challenge'?180:(data.sid?90*86400:28800)))throw new Error('expired');
+  return data;
+}
+
+/* Проверка сессии: подпись (ключ по типу аккаунта), срок, sid.
+ * types — допустимые типы аккаунтов: 'telegram' и/или 'password'.
+ * legacyWithoutSid — старые 8-часовые Telegram-сессии без sid. */
+async function verifySession(token,env,now,{types,legacyWithoutSid=false}){
+  let result;
+  try{
+    if(typeof token!=='string'||token.length>4096)throw 0;
+    const parts=token.split('.');if(parts.length!==2)throw 0;
+    const claimed=JSON.parse(new TextDecoder().decode(unb64(parts[0])));
+    const type=claimed&&typeof claimed.id==='string'?(PASSWORD_ID.test(claimed.id)?'password':TELEGRAM_ID.test(claimed.id)?'telegram':null):null;
+    if(!type||!types.includes(type))throw 0;
+    const data=await verifyObject(token,(await sessionKeys(env,SESSION_PURPOSE[type])).verify,'session',now);
+    if(data.sid===undefined){
+      if(!legacyWithoutSid||type!=='telegram')throw 0;
+      result={id:data.id,type,sid:null,hash:null};
+    }else{
+      if(typeof data.sid!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(data.sid))throw 0;
+      result={id:data.id,type,sid:data.sid,hash:await sha256Hex(data.sid)};
+    }
+  }catch(_){throw new HttpError(401,'request_failed');}
+  return result;
+}
+function sessionPath(session){return 'medzo_study_sessions?session_hash=eq.'+session.hash+'&user_id=eq.'+encodeURIComponent(session.id);}
+/* Сессия с sid должна существовать в базе: так работает отзыв при выходе. */
+async function requireLiveSession(db,session){
+  if(!session.sid)return;
+  const rows=await db(sessionPath(session)+'&select=expires_at');
+  const expires=Array.isArray(rows)&&rows.length?Date.parse(rows[0].expires_at):NaN;
+  if(!Number.isFinite(expires)||expires<=Date.now())throw new HttpError(401,'request_failed');
+}
+
+/* Обезличенный ключ клиента для лимитов: хэш IP, сам IP не хранится. */
+async function clientKey(req){
+  const forwarded=(req.headers.get('x-forwarded-for')||'').split(',')[0].trim();
+  const ip=forwarded||req.headers.get('cf-connecting-ip')||req.headers.get('x-real-ip')||'unknown';
+  return (await sha256Hex('medzo-client/v1:'+ip)).slice(0,32);
+}
+function corsHeaders(origin,allowHeaders){
+  return origin===MEDZO_SITE?{'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Headers':allowHeaders,'Access-Control-Allow-Methods':'POST, OPTIONS'}:{};
+}
+// </medzo-shared>
+const ISSUER='https://oauth.telegram.org';
+const SITE=MEDZO_SITE;
+const parse=s=>{try{return JSON.parse(new TextDecoder().decode(unb64(s)));}catch(_){throw new Error('token');}};
+function userId(value){const id=String(value);if(!TELEGRAM_ID.test(id))throw new Error('user');return id;}
 async function verifyInitData(init,botToken,now){
   if(typeof init!=='string'||init.length>12000)throw new Error('data');
   const params=new URLSearchParams(init),entries=[...params];if(new Set(entries.map(x=>x[0])).size!==entries.length)throw new Error('duplicate');
@@ -23,7 +139,26 @@ async function verifyInitData(init,botToken,now){
   const secret=await hmac('WebAppData',botToken),received=Uint8Array.from(hash.match(/../g),x=>parseInt(x,16));
   if(!equal(await hmac(secret,check),received))throw new Error('signature');
   const date=Number(params.get('auth_date'));if(!Number.isSafeInteger(date)||date>now+30||now-date>3600)throw new Error('expired');
-  return userId(JSON.parse(params.get('user')||'{}').id);
+  let user;try{user=JSON.parse(params.get('user')||'{}');}catch(_){throw new Error('data');}
+  return userId(user&&user.id);
+}
+// Поля Login Widget Telegram; лишние ключи и вложенные объекты отклоняются.
+const WIDGET_FIELDS=new Set(['id','first_name','last_name','username','photo_url','auth_date','hash']);
+async function verifyWidgetData(data,botToken,now){
+  if(!data || typeof data!=='object' || Array.isArray(data)) throw new Error('data');
+  const keys=Object.keys(data);
+  if(!keys.length||keys.length>WIDGET_FIELDS.size||keys.some(k=>!WIDGET_FIELDS.has(k)))throw new Error('data');
+  if(keys.some(k=>!['string','number'].includes(typeof data[k])||String(data[k]).length>512))throw new Error('data');
+  const hash=data.hash;
+  if(typeof hash!=='string' || !/^[a-f0-9]{64}$/i.test(hash)) throw new Error('hash');
+  const authDate=Number(data.auth_date);
+  if(!Number.isSafeInteger(authDate) || authDate>now+30 || now - authDate > 86400) throw new Error('expired');
+  // data_check_string: отсортированные ключи, кроме hash, в виде "key=value"
+  const check=Object.entries(data).filter(([k])=>k!=='hash').sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>k+'='+String(v)).join('\n');
+  const secret=new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(botToken)));
+  const received=Uint8Array.from(hash.match(/../g), x=>parseInt(x,16));
+  if(!equal(await hmac(secret, check), received)) throw new Error('signature');
+  return userId(data.id);
 }
 // Модульный кэш JWKS Telegram: при тёплом старте не ходим за ключами
 // на каждый логин. TTL 5 минут; при ненайденном kid принудительно обновляем
@@ -32,16 +167,17 @@ let jwksCache={at:0,keys:null};
 async function fetchJwks(fetchFn,force){
   const nowMs=Date.now();
   if(!force&&jwksCache.keys&&nowMs-jwksCache.at<300000)return jwksCache.keys;
-  const response=await fetchFn(ISSUER+'/.well-known/jwks.json');if(!response.ok)throw new Error('jwks');
-  const jwks=await response.json();const keys=jwks.keys||[];
+  let keys;
+  try{const response=await fetchFn(ISSUER+'/.well-known/jwks.json');if(!response.ok)throw 0;const jwks=await response.json();keys=Array.isArray(jwks.keys)?jwks.keys:[];}
+  catch(_){throw new Error('upstream');}
   jwksCache={at:nowMs,keys};return keys;
 }
 const findJwk=(keys,kid)=>keys.find(k=>k.kid===kid&&k.kty==='RSA'&&(!k.alg||k.alg==='RS256'));
 async function verifyOidc(token,nonce,botId,fetchFn,now){
   if(typeof token!=='string'||token.length>12000)throw new Error('token');const p=token.split('.');if(p.length!==3)throw new Error('token');
-  const header=parse(p[0]),claims=parse(p[1]);if(header.alg!=='RS256'||typeof header.kid!=='string')throw new Error('algorithm');
-  if(claims.iss!==ISSUER||!(claims.aud===botId||(Array.isArray(claims.aud)&&claims.aud.includes(botId)))||!Number.isSafeInteger(claims.exp)||claims.exp<now||!Number.isSafeInteger(claims.iat)||claims.iat>now+30||now-claims.iat>300||claims.nonce!==nonce)throw new Error('claims');
-  let jwk=findJwk(await fetchJwks(fetchFn,false),header.kid);if(!jwk)jwk=findJwk(await fetchJwks(fetchFn,true),header.kid);if(!jwk)throw new Error('jwks');
+  const header=parse(p[0]),claims=parse(p[1]);if(!header||header.alg!=='RS256'||typeof header.kid!=='string')throw new Error('algorithm');
+  if(!claims||claims.iss!==ISSUER||!(claims.aud===botId||(Array.isArray(claims.aud)&&claims.aud.includes(botId)))||!Number.isSafeInteger(claims.exp)||claims.exp<now||!Number.isSafeInteger(claims.iat)||claims.iat>now+30||now-claims.iat>300||claims.nonce!==nonce)throw new Error('claims');
+  let jwk=findJwk(await fetchJwks(fetchFn,false),header.kid);if(!jwk)jwk=findJwk(await fetchJwks(fetchFn,true),header.kid);if(!jwk)throw new Error('signature');
   const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
   if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,unb64(p[2]),enc.encode(p[0]+'.'+p[1])))throw new Error('signature');
   // Telegram OIDC's sub is opaque and need not equal the numeric profile id.
@@ -53,6 +189,25 @@ async function verifyOidc(token,nonce,botId,fetchFn,now){
 function validPhoto(value){
   if(typeof value!=='string'||value.length<16||value.length>90000||value.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(value))return false;
   try {const data=atob(value);return data.length<=65536 && data.charCodeAt(0)===255 && data.charCodeAt(1)===216 && data.charCodeAt(2)===255 && data.charCodeAt(data.length-2)===255 && data.charCodeAt(data.length-1)===217;}catch(_){return false;}
+}
+// Правки меток гистологии: координаты в процентах кадра, ограниченные размеры.
+const SLIDE_ID=/^[a-z0-9_-]{1,64}$/i;
+const percent=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100;
+function validHistologyPoints(points){
+  if(!Array.isArray(points) || points.length>50) return false;
+  for(const p of points){
+    if(!p || typeof p!=='object' || Array.isArray(p)) return false;
+    if(Object.keys(p).some(k=>!['id','name','aliases','x','y','extent'].includes(k))) return false;
+    if(typeof p.id!=='string' || !p.id || p.id.length>64) return false;
+    if(typeof p.name!=='string' || !p.name.trim() || p.name.length>120) return false;
+    if(!Array.isArray(p.aliases) || p.aliases.length>20 || p.aliases.some(a=>typeof a!=='string' || !a.trim() || a.length>120)) return false;
+    if(!percent(p.x) || !percent(p.y)) return false;
+    if(p.extent!==undefined && p.extent!==null){
+      if(!Array.isArray(p.extent) || p.extent.length!==2) return false;
+      for(const seg of p.extent) if(!Array.isArray(seg) || seg.length!==2 || !seg.every(percent)) return false;
+    }
+  }
+  return new Set(points.map(p=>p.id)).size===points.length;
 }
 const moduleIds=['1','2','3','4','5','6','7','credit-1','credit-2','stom-2','stom-3'];
 const anatomyFields=['key','keyMeta','progress','favorites','comments','sessions','seen'];
@@ -79,15 +234,57 @@ function validSnapshot(x){
 // Лидерборд считается по jsonb-снимкам всех участников; кэшируем результат
 // на 30 секунд (собственная карточка пользователя остаётся живой).
 let leadersCache={at:0,rows:null};
+async function cachedLeaders(db){
+  const now=Date.now();
+  if(leadersCache.rows&&now-leadersCache.at<30000)return leadersCache.rows;
+  const rows=await db('rpc/medzo_leaderboard_top',{method:'POST',body:'{}'});leadersCache={at:now,rows};return rows;
+}
 // Просроченные сессии удаляем при логине, чтобы таблица не пухла
 // (одна DELETE по индексу на medzo_study_sessions.expires_at).
 async function purgeExpiredSessions(db){
   try{await db('medzo_study_sessions?expires_at=lt.'+new Date().toISOString(),{method:'DELETE'});}catch(_){/* не мешаем логину */}
 }
-function isDev(id, env){
-  const raw = (env.get('MEDZO_DEV_IDS') || '7381851473');
-  return raw.split(',').map(s=>s.trim()).filter(Boolean).includes(String(id));
+// Общие для medzo-study-sync и medzo-credentials действия с сессией пользователя.
+async function accountActions(body,id,db,env,reply){
+  const pathId=encodeURIComponent(id);
+  if(body.action==='get'){
+    const rows=await db('medzo_study_sync?user_id=eq.'+pathId+'&select=revision,snapshot,updated_at');
+    return reply(200,rows.length?{revision:rows[0].revision,snapshot:rows[0].snapshot,updatedAt:rows[0].updated_at}:{revision:0,snapshot:{schema:1,records:{}}});
+  }
+  if(body.action==='put'){
+    if(!Number.isSafeInteger(body.revision)||body.revision<0||!validSnapshot(body.snapshot)||enc.encode(JSON.stringify(body.snapshot)).length>1040000)return reply(400,{error:'invalid_snapshot'});
+    const result=await db('rpc/medzo_study_sync_put',{method:'POST',body:JSON.stringify({p_user_id:id,p_expected:body.revision,p_snapshot:body.snapshot})});return reply(result.conflict?409:200,result);
+  }
+  if(body.action==='photo-get'){const rows=await db('medzo_profile_photos?user_id=eq.'+pathId+'&select=jpeg_base64');return reply(200,{photo:rows.length?rows[0].jpeg_base64:null});}
+  if(body.action==='photo-put'){
+    if(!validPhoto(body.photo))return reply(400,{error:'invalid_photo'});
+    await db('medzo_profile_photos?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({user_id:id,jpeg_base64:body.photo,updated_at:new Date().toISOString()})});
+    return reply(200,{ok:true});
+  }
+  if(body.action==='photo-delete'){await db('medzo_profile_photos?user_id=eq.'+pathId,{method:'DELETE',headers:{Prefer:'return=representation'}});return reply(200,{ok:true});}
+  if(body.action==='leaderboard-get'){
+    const leaders=await cachedLeaders(db),own=await db('medzo_leaderboard_members?user_id=eq.'+pathId+'&select=display_name,show_photo');
+    return reply(200,{leaders,member:own.length?{name:own[0].display_name,showPhoto:own[0].show_photo}:null});
+  }
+  if(body.action==='leaderboard-join'){
+    if(typeof body.name!=='string'||typeof body.showPhoto!=='boolean')return reply(400,{error:'invalid_profile'});
+    const name=body.name.trim().normalize('NFC');
+    if(!name||name.length>48||/[\u0000-\u001f\u007f]/.test(name))return reply(400,{error:'invalid_profile'});
+    await db('medzo_leaderboard_members?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({user_id:id,display_name:name,show_photo:body.showPhoto})});
+    leadersCache={at:0,rows:null};
+    return reply(200,{ok:true});
+  }
+  if(body.action==='leaderboard-leave'){await db('medzo_leaderboard_members?user_id=eq.'+pathId,{method:'DELETE',headers:{Prefer:'return=representation'}});leadersCache={at:0,rows:null};return reply(200,{ok:true});}
+  if(body.action==='dev-stats'){
+    if(!isDev(id,env))return reply(403,{error:'forbidden'});
+    const overview=await db('rpc/medzo_dev_overview',{method:'POST',body:'{}'}),leaders=await cachedLeaders(db);
+    let allRatings=null;try{allRatings=await db('rpc/medzo_dev_all_ratings',{method:'POST',body:'{}'});}catch(_){allRatings=null;}
+    return reply(200,{overview,leaders,allRatings,now:new Date().toISOString(),devId:id});
+  }
+  return null;
 }
+/* API для medzo-credentials (сборка bundle.js) и тестов. */
+const MedzoSyncApi={hmac,b64u,unb64,sha256Hex,signObject,verifyObject,verifySession,requireLiveSession,sessionPath,sessionKeys,SESSION_PURPOSE,readBody,readJson,errorResponse,HttpError,isDev,clientKey,corsHeaders,validSnapshot,validPhoto,accountActions,MEDZO_SITE};
 
 /*
  * Credential service core, deliberately not an HTTP handler or deployed function.
@@ -152,6 +349,8 @@ function isDev(id, env){
         // users rather than short-circuiting. It decides whether login succeeded.
         const result=await provider.authenticate(account||null,secret);
         if(!account||!result||!result.ok||!result.identity||result.identity.id!==account.id)return {ok:false,error:'invalid_credentials'};
+        // Успешный вход не должен расходовать лимит владельца аккаунта.
+        if(typeof limiter.succeeded==='function'){try{await limiter.succeeded('login',login,context);}catch(_){}}
         return {ok:true,identity:{id:account.id,accountId:account.accountId}};
       } catch (_) {return {ok:false,error:'unavailable'};}
     }
@@ -183,9 +382,27 @@ function isDev(id, env){
         const rows=await request('medzo_password_accounts?username=eq.'+encodeURIComponent(username)+'&state=eq.active&select=provider_id,account_id,internal_email');
         if(!Array.isArray(rows))throw Error('database_unavailable');
         return rows.length?{id:rows[0].provider_id,accountId:rows[0].account_id,email:rows[0].internal_email}:null;
+      },
+      async providerFor(accountId){
+        if(typeof accountId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(accountId))throw Error('invalid_account');
+        const rows=await request('medzo_password_accounts?account_id=eq.'+accountId+'&select=provider_id');
+        if(!Array.isArray(rows))throw Error('database_unavailable');
+        return rows.length?rows[0].provider_id:null;
       }
     };
-    const limiter={async allow(action,username){return await rpc('medzo_password_allow',{p_action:action,p_username:username})===true;}};
+    // Лимиты считаются по паре «клиент + логин», по клиенту и по логину
+    // (см. миграцию medzo_password_rate_limit_v2). client — хэш IP из handler.js.
+    const client=context=>context&&typeof context.client==='string'&&/^[0-9a-f]{32}$/.test(context.client)?context.client:null;
+    const limiter={
+      async allow(action,username,context){
+        const key=client(context);
+        return await rpc('medzo_password_allow',key?{p_action:action,p_username:username,p_client:key}:{p_action:action,p_username:username})===true;
+      },
+      async succeeded(action,username,context){
+        const key=client(context);if(!key)return false;
+        return await rpc('medzo_password_succeeded',{p_action:action,p_username:username,p_client:key})===true;
+      }
+    };
     return {accounts,limiter};
   }
   const api={create};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MedzoCredentialsDatabase=api;
@@ -206,6 +423,13 @@ function isDev(id, env){
       return {ok:response.ok,status:response.status,data};
     }
     return {
+      // Удаление пользователя Supabase Auth при удалении аккаунта Medzo; 404 — уже удалён.
+      async remove(id){
+        if(typeof id!=='string'||!/^[0-9a-f-]{36}$/.test(id))throw Error('invalid_identity');
+        const response=await fetchFn(base.replace(/\/$/,'')+'/auth/v1/admin/users/'+id,{method:'DELETE',headers:{apikey:serviceKey,Authorization:'Bearer '+serviceKey}});
+        if(!response.ok&&response.status!==404)throw Error('provider_unavailable');
+        return true;
+      },
       async create({password,nickname,email:reservedEmail}){
         // The address is a random internal identifier, not a deliverable email.
         // No username or personal data is used as the address.
@@ -250,7 +474,7 @@ function isDev(id, env){
 /* Unpublished HTTP handler. Adapters, issuer and real DB session support are required. */
 (function(root){
   'use strict';
-  function create({service,issueSession,site='https://disklay.github.io'}){
+  function create({service,issueSession,site='https://disklay.github.io',clientKey=null}){
     if(!service||typeof service.register!=='function'||typeof service.login!=='function'||typeof issueSession!=='function')throw Error('missing_adapters');
     return async function(req){
       const origin=req.headers.get('origin');
@@ -268,12 +492,14 @@ function isDev(id, env){
       }catch(_){return response(400,{error:'invalid_input'});}
       if(!body||typeof body!=='object'||Array.isArray(body)||!['register','login'].includes(body.action))return response(400,{error:'invalid_action'});
       try{
+        // Лимиты попыток считаются по обезличенному ключу клиента (хэш IP).
+        const context={client:typeof clientKey==='function'?await clientKey(req):null};
         if(body.action==='register'){
-          const result=await service.register({username:body.username,nickname:body.nickname,password:body.password},{});
+          const result=await service.register({username:body.username,nickname:body.nickname,password:body.password},context);
           if(result.ok)return response(200,{ok:true});
           return response(({invalid_input:400,username_taken:409,rate_limited:429,unavailable:503})[result.error]||503,{error:result.error});
         }
-        const result=await service.login({username:body.username,password:body.password},{});
+        const result=await service.login({username:body.username,password:body.password},context);
         if(!result.ok)return response(({invalid_credentials:401,rate_limited:429,unavailable:503})[result.error]||503,{error:result.error});
         const id=result.identity?.accountId;
         if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))throw Error('invalid_identity');
@@ -285,67 +511,56 @@ function isDev(id, env){
   const api={create};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MedzoCredentialsHandler=api;
 })(typeof window!=='undefined'?window:globalThis);
 
-/* Standalone entry point for password accounts. Build with build-credentials.cjs. */
+/* Standalone entry point for password accounts. Build with `npm run build:functions`. */
 (function(root){
 'use strict';
-function isDev(id, env){
-  const raw = (env.get('MEDZO_DEV_IDS') || '7381851473');
-  return raw.split(',').map(s=>s.trim()).filter(Boolean).includes(String(id));
-}
+const ACCOUNT_ID=/^p_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function create({Core,Database,GoTrue,PasswordSession,CredentialHandler,Sync},env,fetchFn=fetch){
  return async function(req){
+  const origin=req.headers.get('origin'),cors=Sync.corsHeaders(origin,'content-type, authorization');
+  const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}});
   const bot=env.get('TELEGRAM_BOT_TOKEN')||'',secret=env.get('SUPABASE_SERVICE_ROLE_KEY')||'',base=env.get('SUPABASE_URL')||'';
-  if(!/^\d+:[^\s]+$/.test(bot)||!secret||!base)return new Response(JSON.stringify({error:'not_configured'}),{status:503,headers:{'Content-Type':'application/json'}});
-  const signKey=await Sync.hmac(bot,'medzo-password-session/signing/v1');
+  if(!/^\d+:[^\s]+$/.test(bot)||!secret||!base)return reply(503,{error:'not_configured'});
+  const keys=await Sync.sessionKeys(env,Sync.SESSION_PURPOSE.password);
   const db=async(path,opts={})=>{const res=await fetchFn(base+'/rest/v1/'+path,{...opts,headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json',...(opts.headers||{})}});if(!res.ok)throw Error('database');return res.json();};
   const {accounts,limiter}=Database.create({base,serviceKey:secret,fetchFn});
   const provider=GoTrue.create({base,serviceKey:secret,fetchFn});
   const service=Core.create({accounts,limiter,provider});
-  const issueSession=PasswordSession.create({persist:async row=>{await db('medzo_study_sessions',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(row)});},sign:data=>Sync.signObject(data,signKey)});
+  const issueSession=PasswordSession.create({persist:async row=>{await db('medzo_study_sessions',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(row)});},sign:data=>Sync.signObject(data,keys.sign)});
+  const credentials=()=>CredentialHandler.create({service,issueSession,clientKey:Sync.clientKey});
   // Registration and login are unauthenticated; all other operations require a session.
-  if(req.method==='OPTIONS')return CredentialHandler.create({service,issueSession})(req);
-  const origin=req.headers.get('origin'),cors=origin==='https://disklay.github.io'?{'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Headers':'content-type, authorization','Access-Control-Allow-Methods':'POST, OPTIONS'}:{};
-  const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}});
-  if(req.method!=='POST'||(origin&&origin!=='https://disklay.github.io'))return reply(403,{error:'forbidden'});
-  // Avoid consuming an unbounded body even when Content-Length is absent.
-  let raw;try{const reader=req.body?.getReader(),chunks=[];let len=0;if(reader)for(;;){const {done,value}=await reader.read();if(done)break;len+=value.length;if(len>1100000){await reader.cancel();return reply(413,{error:'too_large'});}chunks.push(value);}const bytes=new Uint8Array(len);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch(_){return reply(400,{error:'invalid_input'});}
-  let body;try{body=JSON.parse(raw);}catch(_){return reply(400,{error:'invalid_input'});}
-  if(body&&['register','login'].includes(body.action)){
-   if(new TextEncoder().encode(raw).length>2048)return reply(413,{error:'too_large'});
-   return CredentialHandler.create({service,issueSession})(new Request(req.url,{method:'POST',headers:req.headers,body:raw}));
-  }
+  if(req.method==='OPTIONS')return credentials()(req);
+  if(req.method!=='POST'||(origin&&origin!==Sync.MEDZO_SITE))return reply(403,{error:'forbidden'});
   try{
+   const {raw,body}=await Sync.readJson(req,1100000);
+   if(!body||typeof body!=='object'||Array.isArray(body))return reply(400,{error:'invalid_input'});
+   if(['register','login'].includes(body.action)){
+    if(new TextEncoder().encode(raw).length>2048)return reply(413,{error:'too_large'});
+    return credentials()(new Request(req.url,{method:'POST',headers:req.headers,body:raw}));
+   }
    const bearer=req.headers.get('authorization')||'';if(!bearer.startsWith('Bearer '))return reply(401,{error:'unauthorized'});
-   const session=await Sync.verifyObject(bearer.slice(7),signKey,'session',Math.floor(Date.now()/1000));
-   const id=session.id;if(typeof id!=='string'||!/^p_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)||typeof session.sid!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(session.sid))throw Error('session');
-   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session.sid));const hash=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
-   const sessionPath='medzo_study_sessions?session_hash=eq.'+hash+'&user_id=eq.'+encodeURIComponent(id);
-   if(body.action==='logout'){await db(sessionPath,{method:'DELETE',headers:{Prefer:'return=representation'}});return reply(200,{ok:true});}
-   const rows=await db(sessionPath+'&select=expires_at');if(!rows.length||Date.parse(rows[0].expires_at)<=Date.now())throw Error('session');
-   const pathId=encodeURIComponent(id);
+   const session=await Sync.verifySession(bearer.slice(7),env,Math.floor(Date.now()/1000),{types:['password']});
+   const id=session.id;if(!ACCOUNT_ID.test(id))throw new Sync.HttpError(401,'request_failed');
+   if(body.action==='logout'){await db(Sync.sessionPath(session),{method:'DELETE',headers:{Prefer:'return=representation'}});return reply(200,{ok:true});}
+   await Sync.requireLiveSession(db,session);
    if(body.action==='account-get'){const rows=await db('medzo_password_accounts?account_id=eq.'+encodeURIComponent(id.slice(2))+'&state=eq.active&select=username,display_name');if(rows.length!==1)throw Error('account');return reply(200,{username:rows[0].username,displayName:rows[0].display_name});}
-   if(body.action==='get'){const r=await db('medzo_study_sync?user_id=eq.'+pathId+'&select=revision,snapshot,updated_at');return reply(200,r.length?{revision:r[0].revision,snapshot:r[0].snapshot,updatedAt:r[0].updated_at}:{revision:0,snapshot:{schema:1,records:{}}});}
-   if(body.action==='put'){
-    if(!Number.isSafeInteger(body.revision)||body.revision<0||!Sync.validSnapshot(body.snapshot)||new TextEncoder().encode(JSON.stringify(body.snapshot)).length>1040000)return reply(400,{error:'invalid_snapshot'});
-    const result=await db('rpc/medzo_study_sync_put',{method:'POST',body:JSON.stringify({p_user_id:id,p_expected:body.revision,p_snapshot:body.snapshot})});return reply(result.conflict?409:200,result);
+   if(body.action==='account-delete'){
+    // Сначала удаляем пользователя Supabase Auth: при сбое ничего не удалено
+    // и запрос можно повторить. Затем — данные, аккаунт и все сессии.
+    const providerId=await accounts.providerFor(id.slice(2));
+    if(providerId)await provider.remove(providerId);
+    await db('rpc/medzo_delete_account_data',{method:'POST',body:JSON.stringify({p_user_id:id})});
+    return reply(200,{ok:true});
    }
-   if(body.action==='photo-get'){const r=await db('medzo_profile_photos?user_id=eq.'+pathId+'&select=jpeg_base64');return reply(200,{photo:r.length?r[0].jpeg_base64:null});}
-   if(body.action==='photo-put'){if(!Sync.validPhoto(body.photo))return reply(400,{error:'invalid_photo'});await db('medzo_profile_photos?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({user_id:id,jpeg_base64:body.photo,updated_at:new Date().toISOString()})});return reply(200,{ok:true});}
-   if(body.action==='photo-delete'){await db('medzo_profile_photos?user_id=eq.'+pathId,{method:'DELETE',headers:{Prefer:'return=representation'}});return reply(200,{ok:true});}
-   if(body.action==='leaderboard-get'){const leaders=await db('rpc/medzo_leaderboard_top',{method:'POST',body:'{}'}),own=await db('medzo_leaderboard_members?user_id=eq.'+pathId+'&select=display_name,show_photo');return reply(200,{leaders,member:own.length?{name:own[0].display_name,showPhoto:own[0].show_photo}:null});}
-   if(body.action==='leaderboard-join'){if(typeof body.name!=='string'||typeof body.showPhoto!=='boolean')return reply(400,{error:'invalid_profile'});const name=body.name.trim().normalize('NFC');if(!name||name.length>48||/[\u0000-\u001f\u007f]/.test(name))return reply(400,{error:'invalid_profile'});await db('medzo_leaderboard_members?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({user_id:id,display_name:name,show_photo:body.showPhoto})});return reply(200,{ok:true});}
-   if(body.action==='leaderboard-leave'){await db('medzo_leaderboard_members?user_id=eq.'+pathId,{method:'DELETE',headers:{Prefer:'return=representation'}});return reply(200,{ok:true});}
-   if(body.action==='dev-stats'){
-     if(!isDev(id, env)) return reply(403,{error:'forbidden'});
-     const overview = await db('rpc/medzo_dev_overview',{method:'POST',body:'{}'});
-     const leaders = await db('rpc/medzo_leaderboard_top',{method:'POST',body:'{}'});
-     return reply(200,{overview, leaders, now:new Date().toISOString(), devId:id});
-   }
-   return reply(400,{error:'invalid_action'});
-  }catch(e){return e&&e.message==='database'?reply(503,{error:'unavailable'}):reply(401,{error:'request_failed'});}
+   const handled=await Sync.accountActions(body,id,db,env,reply);
+   return handled||reply(400,{error:'invalid_action'});
+  }catch(e){
+   if(e&&(e.message==='provider_unavailable'||e.message==='database_unavailable'))return reply(503,{error:'unavailable'});
+   return Sync.errorResponse(e,reply);
+  }
  };
 }
 const api={create};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MedzoPasswordEndpoint=api;
 })(typeof window!=='undefined'?window:globalThis);
 
-Deno.serve(MedzoPasswordEndpoint.create({Core:MedzoCredentialsCore,Database:MedzoCredentialsDatabase,GoTrue:MedzoGoTrue,PasswordSession:MedzoPasswordSession,CredentialHandler:MedzoCredentialsHandler,Sync:{hmac,signObject,verifyObject,validPhoto,validSnapshot}},Deno.env));
+Deno.serve(MedzoPasswordEndpoint.create({Core:MedzoCredentialsCore,Database:MedzoCredentialsDatabase,GoTrue:MedzoGoTrue,PasswordSession:MedzoPasswordSession,CredentialHandler:MedzoCredentialsHandler,Sync:MedzoSyncApi},Deno.env));

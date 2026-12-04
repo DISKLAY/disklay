@@ -1,14 +1,25 @@
 name: CI
 
+# push — только main (и ручной запуск); ветки проверяются через pull request,
+# чтобы один коммит не гонялся дважды.
 on:
   push:
-  pull_request:
     branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     name: Tests (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -18,4 +29,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Edge Functions собраны из supabase/functions/_shared и модулей
+        run: npm run check:functions
+      - name: Единая версия фронтенда (sw.js и ?v=)
+        run: npm run check:version
+      - name: Синтаксис всех JS (функции — как ES-модули)
+        run: npm run check:syntax
       - run: npm test
+      - name: Миграции на временном PostgreSQL 17
+        if: matrix.node == '22'
+        run: npm run test:sql
+
+  audits:
+    name: Browser audits
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Браузерные аудиты медленные; запускаются для PR в main и вручную.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run audit

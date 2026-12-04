@@ -303,3 +303,10 @@
 .histo-marker.histo-marker--extent.is-correct { background:#13794d; }
 .histo-marker.histo-marker--extent.is-correct::after { background:#13794d; }
 .histo-marker.histo-marker--extent.histo-marker--label-left { transform:translate(calc(-100% - 7px),-50%); }
+
+/* На телефоне вкладки гистологии — одна строка с прокруткой, как лента тренировки. */
+@media (max-width: 520px) {
+  .histo-nav { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .histo-nav::-webkit-scrollbar { display:none; }
+  .histo-nav a, .histo-nav button { flex:0 0 auto; white-space:nowrap; overflow-wrap:normal; }
+}

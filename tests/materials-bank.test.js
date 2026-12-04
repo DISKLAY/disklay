@@ -1,57 +1,136 @@
-/* Материалы по выбранной базе: «Теория» и лента тренировки показывают только
-   то, что есть у базы (1 коллоквиум → билеты и навыки 1, 2 → навыки 2,
-   зачёт ОстеоАртроМио → оба; базы без материалов — пустое состояние).
-   Стрелки навигации: «Назад» слева, «Далее» справа. */
+/* Тренировка — строго по выбранной базе (AT.baseMaterials в js/app.js):
+     1 коллоквиум → навыки и билеты 1-го коллоквиума;
+     2 коллоквиум → навыки 2-го — без билетов 1-го;
+     зачёт «Остеология и миология» → всё для 1 и 2;
+     остальные базы → только тесты.
+   Навыки чужой базы в тренировке не открываются даже по прямой ссылке.
+   «Теория» — справочник: от базы не зависит и всегда показывает всё. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const theory = fs.readFileSync(path.join(root, 'js/views-theory.js'), 'utf8');
-const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
-const study = fs.readFileSync(path.join(root, 'js/views-study.js'), 'utf8');
-const focus = fs.readFileSync(path.join(root, 'js/focus-mode.js'), 'utf8');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const app = read('js/app.js');
 
-test('база определяет материалы: 1 → остеология, 2 → миология, зачёт → оба', () => {
-  assert.match(theory, /if \(id === '1'\) return \['1'\];/);
-  assert.match(theory, /if \(id === '2'\) return \['2'\];/);
-  assert.match(theory, /if \(id === 'credit-1'\) return \['1', '2'\];/);
-  assert.match(theory, /return \[\];/);
-  // Карточки фильтруются по банку, а не выводятся списком целиком.
-  assert.match(theory, /GROUPS\[tab\]\.filter\(item => bank\.includes\(item\.id\)\)/);
+// MATERIALS и baseMaterials() вырезаются из app.js и исполняются как есть.
+function baseMaterialsFor(colloquium) {
+  const start = app.indexOf('  const MATERIALS = {');
+  const end = app.indexOf('  AT.baseMaterials = baseMaterials;');
+  assert.ok(start > -1 && end > start, 'MATERIALS и baseMaterials на месте');
+  const AT = { colloquium };
+  vm.runInNewContext(app.slice(start, end) + '\nAT.baseMaterials = baseMaterials;', { AT });
+  // Массивы из другого vm-контекста: сравниваем как данные.
+  return JSON.parse(JSON.stringify(AT.baseMaterials()));
+}
+
+function fakeAT(materials, extra) {
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  return Object.assign({
+    utils: { esc },
+    views: {},
+    baseMaterials: () => materials,
+    ui: { emptyState: (icon, title, text, actions) => '<div class="empty"><h3>' + title + '</h3><p>' + text + '</p>' + (actions || '') + '</div>', icon: () => '' },
+  }, extra || {});
+}
+
+test('база определяет материалы: 1 → остеология, 2 → миология, зачёт → оба, остальные — ничего', () => {
+  const one = baseMaterialsFor({ id: '1', examAvailable: true });
+  assert.deepEqual([one.notes, one.skills, one.cards, one.tickets, one.exam, one.theory], [['1'], ['1'], true, true, true, true]);
+  const two = baseMaterialsFor({ id: '2', examAvailable: true });
+  assert.deepEqual([two.notes, two.skills, two.cards, two.tickets], [['2'], ['2'], false, false]);
+  const credit = baseMaterialsFor({ id: 'credit-1', kind: 'credit', examAvailable: false });
+  assert.deepEqual([credit.notes, credit.skills, credit.cards, credit.tickets, credit.exam], [['1', '2'], ['1', '2'], true, true, false]);
+  const other = baseMaterialsFor({ id: '7', examAvailable: false });
+  assert.deepEqual([other.notes, other.skills, other.cards, other.tickets, other.theory], [[], [], false, false, false]);
 });
 
-test('у базы 2 коллока нет вкладки «Карточки и билеты», у баз без материалов — пустое состояние', () => {
-  // Вкладки строятся из доступных групп: пустая вкладка не выводится.
-  assert.match(theory, /const available = TABS\.filter\(\(\[id\]\) => GROUPS\[id\]\.some\(item => bank\.includes\(item\.id\)\)\);/);
-  assert.match(theory, /Материалов теории у этой базы нет/);
-  assert.match(theory, /К выбору базы/);
-  // Навыки 2 коллока ведут на общий хаб с явным банком.
-  assert.match(theory, /#\/anatomy-skills\?colloquium=2/);
+test('навыки базы «2 коллоквиум» — только миология: ни ?colloquium=1, ни память части не открывают 1-й', () => {
+  const store = { 'medzo-skills-part-v1': '1' };
+  const localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+  const AT = fakeAT({ skills: ['2'] });
+  vm.runInNewContext(read('js/views-skills-hub.js'), { window: { AT }, localStorage, location: { hash: '#/anatomy-skills' }, console });
+  const pick = AT.views.anatomySkillsAll.pickBank;
+  assert.equal(pick(['2'], { colloquium: '1' }), '2');
+  assert.equal(pick(['2'], {}), '2');
+  // В зачёте доступны обе части: ссылка выбирает, иначе — запомненная часть.
+  assert.equal(pick(['1', '2'], { colloquium: '2' }), '2');
+  assert.equal(pick(['1', '2'], {}), '1');
+  assert.equal(pick([], { colloquium: '1' }), null);
+  const html = AT.views.anatomySkillsAll({ colloquium: '1' }).html;
+  assert.doesNotMatch(html, /skills-parts/, 'у одной части переключателя нет');
 });
 
-test('лента тренировки: «Билеты» только у баз с билетами первого коллоквиума', () => {
-  assert.match(app, /function materialsBank\(\)/);
-  assert.doesNotMatch(app, /Number\(AT\.colloquium\.semester\) === 1/);
+test('переключатель частей навыков есть только у зачёта; база без навыков — пустое состояние', () => {
+  const run = (skills) => {
+    const AT = fakeAT({ skills });
+    vm.runInNewContext(read('js/views-skills-hub.js'), { window: { AT }, localStorage: { getItem: () => null, setItem() {} }, location: { hash: '' }, console });
+    return AT.views.anatomySkillsAll({}).html;
+  };
+  assert.match(run(['1', '2']), /data-skills-part="1"[\s\S]*data-skills-part="2"/);
+  const empty = run([]);
+  assert.match(empty, /Навыков в этой базе нет/);
+  assert.match(empty, /href="#\/tests"/);
 });
 
-test('стрелки логичны: «Назад» слева, «Далее» справа — в обеих ветках вопроса', () => {
-  // Ветка после ответа: сначала prev (Назад), затем next (Далее).
-  assert.match(study, /\} else \{\s*\n\s*html \+= '<button class="btn btn--ghost" data-action="prev"'/);
-  // В экзамене prev тоже раньше next/finish.
-  const examIdx = study.indexOf('question__actions--exam');
-  assert.ok(examIdx > -1);
-  const block = study.slice(examIdx, examIdx + 900);
-  const prevIdx = block.indexOf('data-action="prev"');
-  const nextIdx = block.indexOf('data-action="next"');
-  assert.ok(prevIdx > -1 && nextIdx > -1 && prevIdx < nextIdx, 'в экзамене Назад левее Далее');
+test('«Теория» не зависит от базы: всегда все конспекты, навыки обоих коллоквиумов, карточки и билеты', () => {
+  const src = read('js/views-theory.js');
+  assert.doesNotMatch(src, /baseMaterials|colloquiumSelect/, 'теория не читает базу');
+  const AT = fakeAT({ notes: [], skills: [], cards: false, tickets: false, theory: false });
+  vm.runInNewContext(src, { window: { AT }, console });
+  const notes = AT.views.theory({}).html;
+  assert.match(notes, /#\/anatomy-oral\?section=notes/);
+  assert.match(notes, /#\/myology\?section=questions/);
+  assert.match(notes, /section=skills[\s\S]*section=cards/, 'все три вкладки на месте');
+  const skills = AT.views.theory({ section: 'skills' }).html;
+  assert.match(skills, /#\/anatomy-skills\?colloquium=1&from=theory/);
+  assert.match(skills, /#\/anatomy-skills\?colloquium=2&from=theory/);
+  const cards = AT.views.theory({ section: 'cards' }).html;
+  assert.match(cards, /#\/anatomy-oral\?section=cards/);
+  assert.match(cards, /#\/anatomy-oral\?section=tickets/);
 });
 
-test('фокус-режим гистологии: тренировочные разделы в фокусе, атлас и статистика — нет', () => {
-  assert.match(focus, /const HISTO_TRAINING = \['setup', 'structures', 'theory', 'errors'\];/);
-  assert.match(focus, /if \(viewName === 'histology'\) return HISTO_TRAINING\.indexOf\(section \|\| 'setup'\) !== -1;/);
-  // В фокусе скрыты вкладки разделов гистологии.
-  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
-  assert.match(css, /html\.focus-mode:not\(\.ui-revealed\) \.histo-nav/);
+test('навыки из теории открывают запрошенный коллоквиум при любой базе', () => {
+  const AT = fakeAT({ skills: [] });
+  vm.runInNewContext(read('js/views-skills-hub.js'), { window: { AT }, localStorage: { getItem: () => null, setItem() {} }, location: { hash: '' }, console });
+  const one = AT.views.anatomySkillsAll({ colloquium: '1', from: 'theory' }).html;
+  assert.doesNotMatch(one, /Навыков в этой базе нет/);
+  assert.match(one, /data-skills-host/);
+  assert.match(one, /href="#\/theory\?section=skills"/);
+  assert.doesNotMatch(one, /skills-parts/);
+  assert.equal(AT.views.anatomySkillsAll.fromTheory({ colloquium: '3', from: 'theory' }), false);
+  // Без from=theory база по-прежнему решает.
+  assert.match(AT.views.anatomySkillsAll({ colloquium: '1' }).html, /Навыков в этой базе нет/);
+});
+
+test('прямая ссылка на навыки чужой базы в тренировке закрыта; теория открывается всегда', () => {
+  assert.match(app, /function isTheoryRoute\(route\)/);
+  assert.match(app, /route\.name === 'anatomy-skills' && route\.params\.from === 'theory'/);
+  assert.match(app, /function materialGuard\(route\) \{\n    if \(isTheoryRoute\(route\)\) return null;/);
+  assert.match(app, /route\.name === 'anatomy-skills' && !m\.skills\.length/);
+  assert.doesNotMatch(app, /section === 'tickets' && !m\.tickets/, 'билеты в теории не закрываются');
+  assert.match(app, /const guard = materialGuard\(route\);/);
+  assert.match(app, /if \(isTheoryRoute\(route\)\) return false;/, 'навыки из теории — не тренировка');
+});
+
+test('лента тренировки: только разделы, которые есть у базы', () => {
+  assert.match(app, /if \(m\.exam\) \{/);
+  assert.match(app, /if \(m\.skills\.length\) \{/);
+  assert.match(app, /if \(m\.tickets\) \{/);
+  assert.match(app, /--mobile-nav-count/);
+  // «Теория» в меню есть всегда — она от базы не зависит.
+  assert.doesNotMatch(app, /item\.key !== 'theory' \|\| baseMaterials\(\)\.theory/);
+  assert.doesNotMatch(app, /link\.hidden = !baseMaterials\(\)\.theory/);
+});
+
+test('база выбирается только в «Базах»: портфель и теория базу не меняют', () => {
+  const pages = read('js/views-pages.js');
+  assert.doesNotMatch(pages, /open-favorite-base|Выбрать эту базу/);
+  assert.doesNotMatch(read('js/views-theory.js'), /colloquiumSelect|anatomy-colloquium-selected/);
+  assert.doesNotMatch(read('js/views-skills-hub.js'), /colloquiumSelect|anatomy-colloquium-selected/);
+  // Переключение базы — только кнопками раздела «Базы».
+  const study = read('js/views-study.js');
+  assert.match(study, /data-test-base/);
 });

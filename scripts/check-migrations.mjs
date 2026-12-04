@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+/* Прогон всех миграций supabase/migrations на временном PostgreSQL и проверки
+ * функций базы: права, лимиты входа, удаление данных, подсчёт рейтинга.
+ *   npm run test:sql
+ * Нужен devDependency embedded-postgres (npm ci). Сеть не нужна, кроме
+ * первой установки пакета. Не трогает реальный проект Supabase. */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { default: EmbeddedPostgres } = await import('embedded-postgres').catch(() => {
+  console.error('Нет пакета embedded-postgres. Выполните: npm ci');
+  process.exit(2);
+});
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medzo-pg-'));
+const port = 55000 + Math.floor(Math.random() * 1000);
+const pg = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', password: 'postgres', port, persistent: false, onLog: () => {}, onError: () => {} });
+
+const results = [];
+async function check(name, fn) {
+  try { await fn(); results.push(['ok', name]); }
+  catch (error) { results.push(['FAIL', name, error]); }
+}
+
+try {
+  await pg.initialise();
+  await pg.start();
+  const db = pg.getPgClient();
+  await db.connect();
+  const q = (sql, params) => db.query(sql, params);
+  // Роли, которые создаёт Supabase.
+  await q(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;`);
+
+  const files = fs.readdirSync(path.join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort();
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(root, 'supabase/migrations', file), 'utf8');
+    try { await q('begin'); await q(sql); await q('commit'); }
+    catch (error) { await q('rollback'); throw new Error(`${file}: ${error.message}`); }
+  }
+  results.push(['ok', `применены ${files.length} миграций`]);
+
+  const asRole = async (role, sql, params) => { await q('set role ' + role); try { return await q(sql, params); } finally { await q('reset role'); } };
+
+  await check('anon и authenticated не видят таблицы и не вызывают функции', async () => {
+    for (const role of ['anon', 'authenticated']) {
+      await assert.rejects(() => asRole(role, 'select * from public.medzo_study_sync'), /permission denied/);
+      await assert.rejects(() => asRole(role, `select public.medzo_delete_account_data('1')`), /permission denied/);
+      await assert.rejects(() => asRole(role, `select public.medzo_password_allow('login','student','${'a'.repeat(32)}')`), /permission denied/);
+    }
+  });
+
+  const allow = async (user, client, action = 'login') => (await asRole('service_role', 'select public.medzo_password_allow($1,$2,$3) as ok', [action, user, client])).rows[0].ok;
+  const A = 'a'.repeat(32), B = 'b'.repeat(32), C = 'c'.repeat(32);
+
+  await check('лимит по паре клиент+логин: 10 попыток, другой клиент не заблокирован', async () => {
+    for (let i = 0; i < 10; i++) assert.equal(await allow('victim', A), true, 'попытка ' + (i + 1));
+    assert.equal(await allow('victim', A), false);
+    assert.equal(await allow('victim', B), true, 'владелец с другого адреса входит');
+  });
+
+  await check('успешный вход сбрасывает счётчик пары', async () => {
+    await asRole('service_role', `select public.medzo_password_succeeded('login','victim',$1)`, [A]);
+    assert.equal(await allow('victim', A), true);
+  });
+
+  await check('лимит по клиенту на все логины: 60 входов', async () => {
+    let allowed = 0;
+    for (let i = 0; i < 70; i++) if (await allow('user' + String(i).padStart(3, '0'), C)) allowed++;
+    assert.equal(allowed, 60);
+  });
+
+  await check('общий счётчик * больше не блокирует', async () => {
+    await q(`update public.medzo_password_attempts set attempts=100000 where bucket='*'`);
+    assert.equal(await allow('fresh_user', 'd'.repeat(32)), true);
+  });
+
+  await check('регистрация: 3 на пару, некорректный клиент отклоняется', async () => {
+    const E = 'e'.repeat(32);
+    for (let i = 0; i < 3; i++) assert.equal(await allow('newbie', E, 'register'), true);
+    assert.equal(await allow('newbie', E, 'register'), false);
+    assert.equal(await allow('newbie2', 'not-a-hash', 'register'), false);
+  });
+
+  await check('старая сигнатура medzo_password_allow(text,text) сохранена для старых функций', async () => {
+    await q(`delete from public.medzo_password_attempts where bucket='*'`);
+    assert.equal((await asRole('service_role', `select public.medzo_password_allow('login','legacy_user') as ok`)).rows[0].ok, true);
+  });
+
+  const snapshot = (rating, correct) => ({ schema: 2, records: { 'anatomy-colloquium-v1': { progress: { q1: { attempts: correct, correct } }, game: { rating } } } });
+  const put = (id, snap) => asRole('service_role', 'select public.medzo_study_sync_put($1,0,$2)', [id, JSON.stringify(snap)]);
+
+  await check('рейтинг в таблице ограничен 30 × верных ответов', async () => {
+    await put('111', snapshot(99999999, 1));
+    await put('222', snapshot(40, 10));
+    await asRole('service_role', `insert into public.medzo_leaderboard_members(user_id,display_name) values('111','Читер'),('222','Честный')`);
+    const rows = (await asRole('service_role', 'select display_name, score from public.medzo_leaderboard_top()')).rows;
+    assert.deepEqual(rows.map((r) => [r.display_name, Number(r.score)]), [['Честный', 40], ['Читер', 30]]);
+  });
+
+  await check('режим разработчика не получает Telegram ID', async () => {
+    await put('333', snapshot(5, 1));
+    const rows = (await asRole('service_role', 'select * from public.medzo_dev_all_ratings()')).rows;
+    assert.equal(rows.length, 3);
+    for (const row of rows) {
+      assert.equal('user_id' in row, false);
+      assert.match(row.account_ref, /^u_[0-9a-f]{10}$/);
+      assert.ok(!['111', '222', '333'].some((id) => row.account_ref.includes(id)));
+    }
+    assert.equal(rows.find((r) => Number(r.score) === 5).display_name, null, 'имя только у участников рейтинга');
+  });
+
+  await check('удаление данных стирает всё по пользователю и не трогает других', async () => {
+    const pid = 'p_12345678-1234-4234-8234-123456789abc';
+    await q(`insert into public.medzo_password_accounts(username,account_id,internal_email,display_name,provider_id,state,telegram_id)
+             values('student','12345678-1234-4234-8234-123456789abc','x@accounts.medzo.invalid','S',gen_random_uuid(),'active','111')`);
+    await put(pid, snapshot(1, 1));
+    await asRole('service_role', `select public.medzo_study_sync_put('111',1,$1)`, [JSON.stringify(snapshot(1, 1))]);
+    await asRole('service_role', `insert into public.medzo_study_sessions(session_hash,user_id,expires_at) values(repeat('a',64),'111',now()+interval '1 day'),(repeat('b',64),'222',now()+interval '1 day'),(repeat('c',64),$1,now()+interval '1 day')`, [pid]);
+    await asRole('service_role', `insert into public.medzo_profile_photos(user_id,jpeg_base64) values('111','AAAA')`);
+    await asRole('service_role', `select public.medzo_oral_sync_put('111',0,'{"schema":1,"tickets":{},"cards":{}}')`);
+    await asRole('service_role', `select public.medzo_myology_sync_put('111',0,'{"schema":1,"skills":{},"questions":{}}')`);
+    await asRole('service_role', `select public.medzo_delete_account_data('111')`);
+    const count = async (sql) => Number((await q(sql)).rows[0].n);
+    assert.equal(await count(`select count(*) n from public.medzo_study_sync where user_id='111'`), 0);
+    assert.equal(await count(`select count(*) n from public.medzo_study_sync_history where user_id='111'`), 0);
+    assert.equal(await count(`select count(*) n from public.medzo_oral_sync where user_id='111'`), 0);
+    assert.equal(await count(`select count(*) n from public.medzo_myology_sync where user_id='111'`), 0);
+    assert.equal(await count(`select count(*) n from public.medzo_profile_photos where user_id='111'`), 0);
+    assert.equal(await count(`select count(*) n from public.medzo_leaderboard_members where user_id='111'`), 0);
+    assert.equal(await count(`select count(*) n from public.medzo_study_sessions where user_id='111'`), 0);
+    assert.equal(await count(`select count(*) n from public.medzo_password_accounts where telegram_id='111'`), 0, 'привязка Telegram снята');
+    assert.equal(await count(`select count(*) n from public.medzo_study_sessions where user_id='222'`), 1);
+    await asRole('service_role', 'select public.medzo_delete_account_data($1)', [pid]);
+    assert.equal(await count(`select count(*) n from public.medzo_password_accounts`), 0);
+    assert.equal(await count(`select count(*) n from public.medzo_study_sync where user_id='${pid}'`), 0);
+    await assert.rejects(() => asRole('service_role', `select public.medzo_delete_account_data('drop table')`), /Invalid user/);
+  });
+
+  await db.end();
+} catch (error) {
+  results.push(['FAIL', 'подготовка базы', error]);
+} finally {
+  try { await pg.stop(); } catch (_) {}
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+let failed = 0;
+for (const [status, name, error] of results) {
+  console.log(`${status === 'ok' ? 'ok  ' : 'FAIL'} ${name}${error ? '\n     ' + (error.message || error) : ''}`);
+  if (status !== 'ok') failed++;
+}
+console.log(failed ? `\n${failed} проверок не прошли` : `\nВсе ${results.length} проверок прошли`);
+process.exitCode = failed ? 1 : 0;

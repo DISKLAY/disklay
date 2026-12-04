@@ -1,0 +1,50 @@
+# Supabase CLI: проект Medzo (pgkimwwxoxizlmncdevq, регион ЕС).
+# Порядок выкладки и список секретов — docs/DEPLOY.md.
+project_id = "medzo"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[studio]
+enabled = false
+
+[auth]
+# Парольные аккаунты создаются только сервером через admin API (medzo-credentials);
+# публичная регистрация Supabase Auth не используется.
+enable_signup = false
+
+[auth.email]
+enable_signup = false
+
+# Все функции проверяют свои подписи сами (Telegram, сессии Medzo), поэтому
+# JWT Supabase на входе не требуется. Совпадает с продом.
+[functions.medzo-study-sync]
+verify_jwt = false
+
+[functions.medzo-credentials]
+verify_jwt = false
+# В прод выкладывается собранный bundle.js (npm run build:functions).
+entrypoint = "./functions/medzo-credentials/bundle.js"
+
+[functions.medzo-oral-sync]
+verify_jwt = false
+
+[functions.medzo-myology-sync]
+verify_jwt = false
+
+[functions.medzo-promo]
+verify_jwt = false
+
+[functions.medzo-bot]
+verify_jwt = false

@@ -8,6 +8,12 @@
   const data = () => window.MedzoTeacherReviews || { teachers: [], sources: [] };
   const state = { search: '', department: 'all', limit: 30 };
 
+  // esc() экранирует кавычки, но не схему: «javascript:…» в href остался бы
+  // исполняемым. Пропускаем только абсолютные http(s)-ссылки.
+  function safeUrl(value) {
+    if (typeof value !== 'string' || value.length > 2000) return '';
+    return /^https?:\/\/[^\s"'<>\\]+$/i.test(value) ? value : '';
+  }
   const plural = (n, one, few, many) => AT.utils.plural(n, one, few, many);
   function matches(teacher, query) {
     if (!query) return true;
@@ -40,7 +46,7 @@
       (review.date ? '<span class="tr-review__date">' + esc(review.date) + '</span>' : '') + '</header>' +
       partsHtml(review) +
       '<footer class="tr-review__foot">' + (review.source ? '<span>' + esc(review.source) + '</span>' : '') +
-      (review.url ? '<a href="' + esc(review.url) + '" target="_blank" rel="noopener">Источник ↗</a>' : '') + '</footer>' +
+      (safeUrl(review.url) ? '<a href="' + esc(safeUrl(review.url)) + '" target="_blank" rel="noopener">Источник ↗</a>' : '') + '</footer>' +
       '</article>';
   }
   function bodyHtml(teacher) {
@@ -163,7 +169,7 @@
     if (!teachers.length) {
       html += '<section class="tr-empty"><h2>Список отзывов пока пуст</h2>' +
         '<p>Раздел готов принимать отзывы, но ни одного отзыва ещё не перенесено. Мы не заполняем его догадками и не берём оценки из воздуха — поэтому здесь честно сказано: отзывов нет.</p>' +
-        (sources.length ? '<p class="tr-sources">Где мы собираем отзывы: ' + sources.map(s => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + ' ↗</a>').join(', ') + '</p>' : '') +
+        (sources.length ? '<p class="tr-sources">Где мы собираем отзывы: ' + sources.filter(s => safeUrl(s.url)).map(s => '<a href="' + esc(safeUrl(s.url)) + '" target="_blank" rel="noopener">' + esc(s.label) + ' ↗</a>').join(', ') + '</p>' : '') +
         '</section></div>';
       return { title: 'Отзывы о преподавателях', html, mount() {} };
     }
@@ -181,7 +187,7 @@
 
     if (sources.length) {
       html += '<section class="tr-sources-block"><h2>Откуда отзывы</h2><p>Отзывы переносятся без правок смысла и лексики, с указанием источника и даты. Если по преподавателю отзывов нет, раздел прямо об этом предупреждает.</p><ul>' +
-        sources.map(s => '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + ' ↗</a></li>').join('') +
+        sources.filter(s => safeUrl(s.url)).map(s => '<li><a href="' + esc(safeUrl(s.url)) + '" target="_blank" rel="noopener">' + esc(s.label) + ' ↗</a></li>').join('') +
         '</ul><p class="tr-updated">Обновлено: ' + esc(model.updated || '—') + '</p></section>';
     }
     html += '</div>';

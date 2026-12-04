@@ -1,128 +1,300 @@
-/* Единое увеличениe картинок по всему сайту: клик по любому рисунку в контенте
-   открывает простой просмотр на весь экран. Закрытие — кликом, крестиком или Esc.
-   Колесо мыши приближает и отдаляет, захватом мыши картинку можно двигать.
-   Гистология со своими метками и своим просмотрщиком не затрагивается. */
+/* Единый просмотрщик картинок по всему сайту (по образцу гистологического):
+   клик по любому рисунку в контенте открывает его на весь экран.
+
+   • колесо мыши приближает к точке под курсором, захват мыши двигает;
+   • на телефоне — щипок двумя пальцами, перетаскивание, двойное касание;
+   • кнопки −/+/«Вписать», счётчик и листание, если рисунков на странице
+     несколько (стрелки на экране, клавиши ← →, свайп при 100 %);
+   • закрытие — крестик, Esc или клик по фону.
+
+   Гистология со своими метками и своим просмотрщиком не затрагивается,
+   как и служебные картинки (шапка, аватары) и картинки внутри ссылок. */
 (function () {
   'use strict';
-  // Картинки, которые лайтбокс не открывает: служебные (шапка, аватары),
-  // гистология (свой просмотрщик с метками), ссылки (переход важнее),
-  // кнопки (у них свой обработчик) и явно помеченные data-zoom-skip.
-  const SKIP = '.topbar, .mobile-nav, .topbar-profile, dialog, .histo-view, .histo-image-dialog, a[href], button, [data-zoom-skip]';
-  const MIN_SCALE = 1, MAX_SCALE = 8, STEP = 1.2, DRAG_THRESHOLD = 4;
+  const SKIP = '.topbar, .mobile-nav, .topbar-profile, .leaderboard, dialog, .histo-view, .histo-image-dialog, a[href], [data-zoom-skip]';
+  const SCOPE = '#app';
+  const MIN = 1, MAX = 6, STEP = 1.25;
 
-  let dlg = null, img = null;
-  let scale = 1, tx = 0, ty = 0;
-  let dragging = false, dragId = null, startX = 0, startY = 0, baseTx = 0, baseTy = 0, moved = false;
+  const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
-  function apply() {
-    if (!img) return;
-    img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
-    if (dlg) dlg.classList.toggle('is-zoomed', scale > 1);
+  /* Масштаб относительно «вписанного» размера; точка (x, y) экрана
+     остаётся на месте. Возвращает новые размеры сцены и прокрутку. */
+  function zoomAround(input) {
+    const scale = clamp(input.next, MIN, MAX);
+    const width = input.fitWidth * scale, height = input.fitHeight * scale;
+    const rx = input.stageWidth ? clamp((input.x - input.stageLeft) / input.stageWidth, 0, 1) : 0.5;
+    const ry = input.stageHeight ? clamp((input.y - input.stageTop) / input.stageHeight, 0, 1) : 0.5;
+    // Сцена центрируется, пока меньше окна; дальше — прокрутка.
+    const offsetX = Math.max(0, (input.viewWidth - width) / 2), offsetY = Math.max(0, (input.viewHeight - height) / 2);
+    const left = rx * width + offsetX - (input.x - input.viewLeft);
+    const top = ry * height + offsetY - (input.y - input.viewTop);
+    return {
+      scale, width, height,
+      scrollLeft: clamp(left, 0, Math.max(0, width - input.viewWidth)),
+      scrollTop: clamp(top, 0, Math.max(0, height - input.viewHeight))
+    };
   }
 
-  function reset() {
-    scale = 1; tx = 0; ty = 0;
-    apply();
+  /* Какие картинки листать вместе: группа [data-zoom-group] или весь экран. */
+  function collect(img) {
+    const group = img.closest('[data-zoom-group]') || img.closest('.view') || img.closest(SCOPE);
+    const list = group ? Array.from(group.querySelectorAll('img')).filter(zoomable) : [img];
+    return list.indexOf(img) === -1 ? [img] : list;
   }
 
-  function clampScale(value) {
-    return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
+  function zoomable(img) {
+    if (!img || img.hidden || !img.closest || img.closest(SKIP)) return false;
+    if (!img.closest(SCOPE)) return false;
+    return !!(img.currentSrc || img.src || img.getAttribute('src'));
   }
 
-  /* Зум колесом: точка под курсором остаётся на месте (курсор «ведёт» картинку). */
-  function onWheel(e) {
-    if (!dlg) return;
-    e.preventDefault();
-    const rect = dlg.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-    const px = e.clientX - cx, py = e.clientY - cy;
-    const next = clampScale(scale * (e.deltaY < 0 ? STEP : 1 / STEP));
-    if (next === scale) return;
-    const k = next / scale;
-    tx = px - k * (px - tx);
-    ty = py - k * (py - ty);
-    scale = next;
-    if (scale <= 1) { tx = 0; ty = 0; }
-    apply();
+  function captionOf(img) {
+    const figure = img.closest('figure');
+    const caption = figure && figure.querySelector('figcaption');
+    return (caption && caption.textContent.trim()) || img.alt || '';
   }
 
-  /* Панорамирование: захват мыши двигает увеличенную картинку.
-     Смещение больше порога помечается как перенос — клик после перетаскивания
-     не закрывает просмотр. */
-  function onPointerDown(e) {
-    if (!dlg || scale <= 1) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    dragging = true; moved = false; dragId = e.pointerId;
-    startX = e.clientX; startY = e.clientY;
-    baseTx = tx; baseTy = ty;
-    if (img.setPointerCapture) { try { img.setPointerCapture(e.pointerId); } catch (err) { /* не критично */ } }
-    e.preventDefault();
+  function itemOf(img) {
+    return { src: img.currentSrc || img.src || img.getAttribute('src'), alt: img.alt || '', caption: captionOf(img), opener: img };
   }
 
-  function onPointerMove(e) {
-    if (!dragging) return;
-    const dx = e.clientX - startX, dy = e.clientY - startY;
-    if (!moved && Math.sqrt(dx * dx + dy * dy) > DRAG_THRESHOLD) moved = true;
-    tx = baseTx + dx;
-    ty = baseTy + dy;
-    apply();
+  let viewer = null;
+
+  function build() {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'img-viewer';
+    dialog.setAttribute('aria-label', 'Просмотр изображения');
+    dialog.innerHTML =
+      '<div class="img-viewer__bar">' +
+        '<span class="img-viewer__count" data-iv-count></span>' +
+        '<div class="img-viewer__tools">' +
+          '<button type="button" data-iv="out" aria-label="Уменьшить">−</button>' +
+          '<span class="img-viewer__level" data-iv-level aria-live="polite">100%</span>' +
+          '<button type="button" data-iv="in" aria-label="Увеличить">+</button>' +
+          '<button type="button" data-iv="fit" aria-label="Вписать в экран">Вписать</button>' +
+          '<button type="button" class="img-viewer__close" data-iv="close" aria-label="Закрыть">✕</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="img-viewer__viewport" tabindex="0" aria-label="Изображение: колесо или щипок — масштаб, перетаскивание — сдвиг">' +
+        '<div class="img-viewer__stage"><img alt="" draggable="false"></div>' +
+      '</div>' +
+      '<button type="button" class="img-viewer__nav img-viewer__nav--prev" data-iv="prev" aria-label="Предыдущее изображение">‹</button>' +
+      '<button type="button" class="img-viewer__nav img-viewer__nav--next" data-iv="next" aria-label="Следующее изображение">›</button>' +
+      '<p class="img-viewer__caption" data-iv-caption></p>' +
+      '<p class="img-viewer__error" data-iv-error hidden>Изображение не загрузилось.</p>';
+    return dialog;
   }
 
-  function onPointerUp(e) {
-    if (!dragging) return;
-    dragging = false; dragId = null;
-    if (img.releasePointerCapture) { try { img.releasePointerCapture(e.pointerId); } catch (err) { /* не критично */ } }
-  }
-
-  function onActivate() {
-    // После перетаскивания клик не закрывает просмотр.
-    if (moved) { moved = false; return; }
+  function open(items, initial) {
+    // Короткая форма open(src, alt) — одна картинка с подписью.
+    if (typeof items === 'string') {
+      const alt = typeof initial === 'string' ? initial : '';
+      items = [{ src: items, alt, caption: alt }];
+      initial = 0;
+    }
+    items = (items || []).filter(item => item && item.src);
+    if (!items.length) return;
     close();
-  }
+    const dialog = build();
+    const viewport = dialog.querySelector('.img-viewer__viewport');
+    const stage = dialog.querySelector('.img-viewer__stage');
+    const image = stage.querySelector('img');
+    const level = dialog.querySelector('[data-iv-level]');
+    const zoomIn = dialog.querySelector('[data-iv="in"]'), zoomOut = dialog.querySelector('[data-iv="out"]');
+    const prev = dialog.querySelector('[data-iv="prev"]'), next = dialog.querySelector('[data-iv="next"]');
+    let index = clamp(Number(initial) || 0, 0, items.length - 1);
+    let scale = 1, fitWidth = 0, fitHeight = 0, loaded = false;
+    const pointers = new Map();
+    let drag = null, pinch = null, moved = false, lastTap = 0, swipe = null;
 
-  function open(src, alt) {
-    if (!src) return;
-    if (dlg) dlg.remove();
-    dlg = document.createElement('dialog');
-    dlg.className = 'img-lightbox';
-    dlg.setAttribute('aria-label', 'Просмотр изображения');
-    img = document.createElement('img');
-    img.src = src;
-    img.alt = alt || '';
-    img.draggable = false;
-    const caption = document.createElement('p');
-    caption.className = 'img-lightbox__caption';
-    caption.hidden = !alt;
-    caption.textContent = alt || '';
-    dlg.append(img, caption);
-    dlg.addEventListener('wheel', onWheel, { passive: false });
-    dlg.addEventListener('click', onActivate);
-    img.addEventListener('pointerdown', onPointerDown);
-    img.addEventListener('pointermove', onPointerMove);
-    img.addEventListener('pointerup', onPointerUp);
-    img.addEventListener('pointercancel', onPointerUp);
-    dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
-    document.body.appendChild(dlg);
-    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
-    reset();
+    function geometry() {
+      if (!loaded || !image.naturalWidth || !viewport.clientWidth || !viewport.clientHeight) return;
+      const fit = Math.min(viewport.clientWidth / image.naturalWidth, viewport.clientHeight / image.naturalHeight, 1.5);
+      fitWidth = image.naturalWidth * fit;
+      fitHeight = image.naturalHeight * fit;
+      stage.style.width = (fitWidth * scale) + 'px';
+      stage.style.height = (fitHeight * scale) + 'px';
+      level.textContent = Math.round(scale * 100) + '%';
+      zoomOut.disabled = scale <= MIN;
+      zoomIn.disabled = scale >= MAX;
+      dialog.classList.toggle('is-zoomed', scale > 1);
+    }
+
+    function setZoom(target, clientX, clientY) {
+      if (!loaded) return;
+      const s = stage.getBoundingClientRect(), v = viewport.getBoundingClientRect();
+      const result = zoomAround({
+        next: target, fitWidth, fitHeight,
+        x: clientX == null ? v.left + v.width / 2 : clientX,
+        y: clientY == null ? v.top + v.height / 2 : clientY,
+        stageLeft: s.left, stageTop: s.top, stageWidth: s.width, stageHeight: s.height,
+        viewLeft: v.left, viewTop: v.top, viewWidth: viewport.clientWidth, viewHeight: viewport.clientHeight
+      });
+      scale = result.scale;
+      geometry();
+      viewport.scrollLeft = result.scrollLeft;
+      viewport.scrollTop = result.scrollTop;
+    }
+
+    function show(i) {
+      if (i < 0 || i >= items.length) return;
+      index = i;
+      const item = items[index];
+      scale = 1; loaded = false; drag = null; pinch = null; pointers.clear();
+      stage.style.width = '0px'; stage.style.height = '0px';
+      dialog.querySelector('[data-iv-error]').hidden = true;
+      const count = dialog.querySelector('[data-iv-count]');
+      count.textContent = items.length > 1 ? (index + 1) + ' / ' + items.length : '';
+      prev.hidden = next.hidden = items.length < 2;
+      prev.disabled = index === 0;
+      next.disabled = index === items.length - 1;
+      const caption = dialog.querySelector('[data-iv-caption]');
+      caption.textContent = item.caption || '';
+      caption.hidden = !item.caption;
+      image.alt = item.alt || item.caption || 'Увеличенное изображение';
+      image.src = item.src;
+      if (image.complete && image.naturalWidth) onLoad();
+    }
+
+    function onLoad() {
+      loaded = true; scale = 1; geometry();
+      viewport.scrollLeft = 0; viewport.scrollTop = 0;
+    }
+
+    image.addEventListener('load', onLoad);
+    image.addEventListener('error', () => { loaded = false; dialog.querySelector('[data-iv-error]').hidden = false; });
+
+    dialog.addEventListener('click', event => {
+      const button = event.target.closest('[data-iv]');
+      if (button) {
+        const action = button.dataset.iv;
+        if (action === 'close') close();
+        else if (action === 'in') setZoom(scale * STEP * STEP);
+        else if (action === 'out') setZoom(scale / (STEP * STEP));
+        else if (action === 'fit') setZoom(1);
+        else if (action === 'prev') show(index - 1);
+        else if (action === 'next') show(index + 1);
+        return;
+      }
+      // Клик по фону (не по картинке и не после перетаскивания) закрывает.
+      if (moved) { moved = false; return; }
+      if (event.target === dialog || (event.target === viewport && scale <= 1)) close();
+    });
+    dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    dialog.addEventListener('keydown', event => {
+      if (event.key === '+' || event.key === '=') { event.preventDefault(); setZoom(scale * STEP * STEP); }
+      else if (event.key === '-') { event.preventDefault(); setZoom(scale / (STEP * STEP)); }
+      else if (event.key === '0') { event.preventDefault(); setZoom(1); }
+      else if (scale <= 1 && event.key === 'ArrowLeft') { event.preventDefault(); show(index - 1); }
+      else if (scale <= 1 && event.key === 'ArrowRight') { event.preventDefault(); show(index + 1); }
+    });
+
+    viewport.addEventListener('wheel', event => {
+      event.preventDefault();
+      setZoom(scale * (event.deltaY < 0 ? STEP : 1 / STEP), event.clientX, event.clientY);
+    }, { passive: false });
+    viewport.addEventListener('dblclick', event => {
+      event.preventDefault();
+      setZoom(scale > 1 ? 1 : 2.5, event.clientX, event.clientY);
+    });
+
+    viewport.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      try { viewport.setPointerCapture(event.pointerId); } catch (e) { /* не критично */ }
+      moved = false;
+      if (pointers.size === 1) {
+        drag = { x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
+        swipe = scale <= 1 ? { x: event.clientX, y: event.clientY, t: Date.now() } : null;
+      }
+      if (pointers.size === 2) {
+        const [a, b] = Array.from(pointers.values());
+        pinch = { distance: Math.hypot(a.x - b.x, a.y - b.y), scale };
+        drag = null; swipe = null;
+      }
+      if (event.pointerType !== 'mouse' || scale > 1) event.preventDefault();
+    });
+    viewport.addEventListener('pointermove', event => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointers.size === 2 && pinch) {
+        const [a, b] = Array.from(pointers.values());
+        const distance = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch.distance > 0) setZoom(pinch.scale * distance / pinch.distance, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        moved = true;
+      } else if (pointers.size === 1 && drag) {
+        const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+        if (scale > 1) {
+          viewport.scrollLeft = drag.left - dx;
+          viewport.scrollTop = drag.top - dy;
+        }
+      }
+    });
+    function endPointer(event) {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.delete(event.pointerId);
+      // Свайп при 100 %: листание; двойное касание: масштаб.
+      if (swipe && event.type === 'pointerup' && pointers.size === 0) {
+        const dx = event.clientX - swipe.x, dy = event.clientY - swipe.y;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - swipe.t < 600) show(index + (dx < 0 ? 1 : -1));
+        else if (event.pointerType !== 'mouse' && !moved) {
+          const now = Date.now();
+          if (now - lastTap < 320) { setZoom(2.5, event.clientX, event.clientY); lastTap = 0; } else lastTap = now;
+        }
+      } else if (event.type === 'pointerup' && event.pointerType !== 'mouse' && !moved && scale > 1 && pointers.size === 0) {
+        const now = Date.now();
+        if (now - lastTap < 320) { setZoom(1); lastTap = 0; } else lastTap = now;
+      }
+      pinch = null; swipe = null;
+      const rest = Array.from(pointers.values())[0];
+      drag = rest ? { x: rest.x, y: rest.y, left: viewport.scrollLeft, top: viewport.scrollTop } : null;
+    }
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => viewport.addEventListener(type, endPointer));
+
+    const onResize = () => geometry();
+    window.addEventListener('resize', onResize);
+    const opener = items[index].opener || document.activeElement;
+    viewer = {
+      dialog,
+      dispose() {
+        window.removeEventListener('resize', onResize);
+        if (typeof dialog.close === 'function' && dialog.open) { try { dialog.close(); } catch (e) { /* уже закрыт */ } }
+        dialog.remove();
+        if (opener && opener.isConnected && typeof opener.focus === 'function') { try { opener.focus({ preventScroll: true }); } catch (e) { /* не критично */ } }
+      }
+    };
+    document.body.appendChild(dialog);
+    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+    show(index);
+    viewport.focus({ preventScroll: true });
   }
 
   function close() {
-    if (!dlg) return;
-    const current = dlg;
-    dlg = null; img = null; dragging = false; dragId = null;
-    if (typeof current.close === 'function') { try { current.close(); } catch (e) { /* уже закрыт */ } }
-    current.remove();
+    if (!viewer) return;
+    const current = viewer;
+    viewer = null;
+    current.dispose();
   }
 
-  document.addEventListener('click', (e) => {
-    const img = e.target.closest('img');
-    if (!img || img.closest(SKIP)) return;
-    // Увеличиваем только содержательные картинки: внутри основного контента.
-    if (!img.closest('#app, .app-layout')) return;
-    e.preventDefault();
-    open(img.currentSrc || img.src, img.alt);
+  document.addEventListener('click', event => {
+    const img = event.target && event.target.closest ? event.target.closest('img') : null;
+    if (!img || !zoomable(img)) return;
+    // Картинка-кнопка (например, в заданиях) решает сама.
+    if (img.closest('button')) return;
+    event.preventDefault();
+    const list = collect(img);
+    open(list.map(itemOf), list.indexOf(img));
   });
 
-  window.MedzoImageZoom = { open, close };
+  // Переход на другой экран закрывает просмотр: картинка ему уже не принадлежит.
+  window.addEventListener('hashchange', close);
+
+  window.MedzoImageZoom = {
+    open, close,
+    /** Открыть конкретную картинку страницы вместе с соседними. */
+    openFrom(img) { if (!img) return; const list = collect(img); open(list.map(itemOf), list.indexOf(img)); },
+    isOpen: () => !!viewer,
+    zoomAround, collect, zoomable
+  };
 })();

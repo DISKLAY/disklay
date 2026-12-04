@@ -23,3 +23,21 @@ Thumbs.db
 
 # временные файлы
 *.tmp
+
+# секреты и локальные переменные окружения
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Supabase CLI: локальное состояние
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+supabase/functions/.env
+
+# браузерные аудиты и Playwright
+test-results/
+playwright-report/
+audit-*.png

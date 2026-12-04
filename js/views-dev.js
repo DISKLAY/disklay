@@ -7,16 +7,10 @@
   function esc(s) { return AT.utils.esc(s); }
   function icon(name) { return AT.ui && AT.ui.icon ? AT.ui.icon(name) : ''; }
 
+  // Права выдаёт сервер (MEDZO_DEV_IDS); здесь только скрываем интерфейс.
   function isDev() {
-    const ids = window.MEDZO_DEV_IDS || ['7381851473'];
     const sync = window.MedzoStudySync;
-    if (sync && typeof sync.isDev === 'function') return sync.isDev();
-    try {
-      const raw = localStorage.getItem('medzo-study-sync-session-v1');
-      if (!raw) return false;
-      const data = JSON.parse(raw);
-      return data && ids.map(String).includes(String(data.userId));
-    } catch (_) { return false; }
+    return !!(sync && typeof sync.isDev === 'function' && sync.isDev());
   }
 
   function fmt(n) { return Number.isFinite(n) ? n.toLocaleString('ru-RU') : '—'; }
@@ -36,13 +30,16 @@
     ).join('') + '</div>';
   }
 
+  const validPhoto = (p) => typeof p === 'string' && p.length <= 90000 && /^[A-Za-z0-9+/]*={0,2}$/.test(p);
+
   function leaderRow(row, i, withMeta){
-    const name = row.display_name ? esc(row.display_name) : (row.user_id ? esc('id:'+String(row.user_id).slice(0,6)+'…') : 'Участник');
-    const score = fmt(row.score);
+    // Сервер отдаёт только обезличенную ссылку account_ref; имя — если человек в рейтинге.
+    const name = row.display_name ? esc(row.display_name) : (row.account_ref ? esc(String(row.account_ref)) : 'Участник');
+    const score = fmt(Number(row.score));
     const badge = row.in_leaderboard===false ? ' <span class="badge badge--muted">не в рейтинге</span>' : (row.in_leaderboard? ' <span class="badge badge--ok">в рейтинге</span>' : '');
     const updated = withMeta && row.updated_at ? '<small class="muted"> · '+new Date(row.updated_at).toLocaleString('ru-RU')+'</small>' : '';
     return '<li><span class="leaderboard__place">' + (i + 1) + '</span>' +
-      (row.photo ? '<img class="leaderboard__avatar" alt="" src="data:image/jpeg;base64,' + row.photo + '">' : '') +
+      (validPhoto(row.photo) ? '<img class="leaderboard__avatar" alt="" src="data:image/jpeg;base64,' + row.photo + '">' : '') +
       '<strong>' + name + badge + '</strong>' +
       '<span class="leaderboard__score">' + score + '</span>'+updated+'</li>';
   }
@@ -56,7 +53,7 @@
     if (!isDev()) {
       return {
         title: 'Режим разработчика',
-        html: '<div class="view view--narrow"><div class="page-head"><h1>Режим разработчика</h1><p>Доступ только для указанных Telegram-аккаунтов.</p></div><div class="card card--pad"><p class="muted">Войдите через Telegram с разрешённым аккаунтом, чтобы увидеть панель.</p><a class="btn btn--ghost" href="#/profile">В профиль</a></div></div>',
+        html: '<div class="view view--narrow"><div class="page-head"><h1>Режим разработчика</h1><p>Доступ только для указанных Telegram-аккаунтов.</p></div><div class="card card--pad"><p class="muted">Войдите через Telegram с разрешённым аккаунтом, чтобы увидеть панель. Если доступ только что выдан, выйдите и войдите снова.</p><a class="btn btn--ghost" href="#/profile">В профиль</a></div></div>',
         mount() {}
       };
     }
@@ -111,7 +108,7 @@
           // фильтр
           let filtered = leaders;
           const q = (search?.value||'').trim().toLowerCase();
-          if(q) filtered = filtered.filter(r=> (r.display_name && r.display_name.toLowerCase().includes(q)) || (r.user_id && String(r.user_id).toLowerCase().includes(q)) );
+          if(q) filtered = filtered.filter(r=> (r.display_name && r.display_name.toLowerCase().includes(q)) || (r.account_ref && String(r.account_ref).toLowerCase().includes(q)) );
           if(onlyCb?.checked) filtered = filtered.filter(r=> r.in_leaderboard);
           if(leadersBox) leadersBox.innerHTML = sync.isDevLoading ? '<p class="muted">Загружаем…</p>' : leaderTable(filtered, true);
           if(optinBox) optinBox.innerHTML = sync.isDevLoading ? '<p class="muted">Загружаем…</p>' : leaderTable(optin, false);

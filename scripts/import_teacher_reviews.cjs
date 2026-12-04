@@ -68,7 +68,7 @@ function build(raw) {
     teacher.reviews.push({
       id: key + '-r' + (teacher.reviews.length + 1),
       date, discipline, semester: cell(row, COLUMNS.semester), parts,
-      source: 'Google Таблица · Отзывы (1-3 курс)', url: SHEET_URL
+      source: 'Google Таблица · Отзывы (1-3 курс)', url: httpsUrl(SHEET_URL)
     });
   }
   return [...teachers.values()]
@@ -79,15 +79,22 @@ function build(raw) {
     }));
 }
 
+/* В данные попадают только https-ссылки: href из отзывов отрисовывается в
+   браузере, и схема javascript:/data: там недопустима. */
+function httpsUrl(value) {
+  const url = new URL(value);
+  if (url.protocol !== 'https:') throw new Error('Разрешены только https-ссылки: ' + value);
+  return url.href;
+}
 const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1kMh1xSj6hw-dad0QiuNvJPbXd0WsayzRw5UaY1yVtGY/edit?gid=11830504';
 const output = {
   updated: new Date().toISOString().slice(0, 10),
   sources: [
-    { label: 'Google Таблица · Отзывы (1-3 курс)', url: SHEET_URL },
-    { label: 'VK · Отзывы о преподавателях', url: 'https://vk.com/club61162587' }
+    { label: 'Google Таблица · Отзывы (1-3 курс)', url: httpsUrl(SHEET_URL) },
+    { label: 'VK · Отзывы о преподавателях', url: httpsUrl('https://vk.com/club61162587') }
   ]
 };
-const api = { parseCsv, build, clean, output, SHEET_URL };
+const api = { parseCsv, build, clean, output, SHEET_URL, httpsUrl };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
 if (require.main === module) {
