@@ -174,8 +174,11 @@ test('кнопка полного экрана в полоске — тольк�
 
 test('роутер собирает фокус за одну отрисовку и помнит последнюю обычную страницу', () => {
   const app = read('js/app.js');
-  assert.match(app, /if \(focus\) focus\.begin\(\);\s*try \{ renderRoute\(\); \} finally \{/);
-  assert.match(app, /focus\.commit\(\);\s*if \(!focus\.isRequested\(\)\) lastPlainHash = location\.hash \|\| '#\/';/);
+  assert.match(app, /if \(focus\) focus\.begin\(\);\s*let shown = true;\s*try \{ shown = renderRoute\(\) !== false; \} finally \{/);
+  assert.match(app, /if \(shown && !focus\.isRequested\(\)\) lastPlainHash = location\.hash \|\| '#\/';/);
+  // Заглушки ленивой загрузки и редиректы — не «обычная страница» для «Назад».
+  const body = app.slice(app.indexOf('function renderRoute()'), app.indexOf('function updateNav('));
+  assert.equal((body.match(/return false;/g) || []).length, 7);
   assert.match(app, /AT\.lastPlainHash = \(\) => lastPlainHash;/);
 });
 
@@ -189,6 +192,7 @@ test('фокус просят все экраны упражнений и чте
   assert.match(myo, /section === 'questions'\) window\.MedzoFocusMode\.enter/);
   const oral = read('js/views-anatomy-oral.js');
   assert.match(oral, /window\.MedzoFocusMode\.enter\(\{label:'Назад'/);
+  assert.match(oral, /last\.indexOf\('#\/anatomy-oral'\)!==0/, 'выход не ведёт обратно в тот же раздел');
   const histo = read('js/views-histology.js');
   assert.match(histo, /\['run','structure-run','theory-run'\]\.includes\(screen\)&&window\.MedzoFocusMode\)window\.MedzoFocusMode\.enter/);
 });

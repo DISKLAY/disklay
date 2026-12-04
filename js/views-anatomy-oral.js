@@ -68,7 +68,8 @@
     const html='<div class="view oral-view"><header class="oral-head"><span class="overline">1 коллоквиум</span><h1>'+(section==='notes'?'Остеология · конспект':section==='cards'?'Карточки':'Билеты')+'</h1></header>'+(section==='notes'?notes():section==='cards'?cardView():ticketView())+'</div>';
     return {title:'Устная подготовка',html,mount(root){const view=root.querySelector('.oral-view');
       // Чтение конспекта, карточки и билеты — фокус-режим; выход — туда, откуда пришли.
-      if(window.MedzoFocusMode)window.MedzoFocusMode.enter({label:'Назад',exit:(AT.lastPlainHash&&AT.lastPlainHash())||(section==='notes'?'#/theory?section=notes':'#/theory?section=cards')});
+      // Адрес считается в момент нажатия и никогда не ведёт обратно в этот же раздел.
+      if(window.MedzoFocusMode)window.MedzoFocusMode.enter({label:'Назад',exit:()=>{const last=AT.lastPlainHash&&AT.lastPlainHash();AT.go(last&&last.indexOf('#/anatomy-oral')!==0?last:(section==='notes'?'#/theory?section=notes':'#/theory?section=cards'));}});
       view.addEventListener('input',e=>{if(!e.target.matches('[data-oral-search]'))return;const q=e.target.value.trim().toLowerCase();let count=0;view.querySelectorAll('[data-oral-note]').forEach(item=>{item.hidden=!!q&&!item.dataset.search.includes(q);if(!item.hidden)count++;});view.querySelector('[data-oral-empty]').hidden=count>0;});
       view.addEventListener('change',e=>{if(e.target.id==='oral-ticket'){selectedTicket=Number(e.target.value);AT.rerender();}if(e.target.id==='oral-card'){card=Number(e.target.value);showAnswer=false;AT.rerender();}});
       view.addEventListener('click',e=>{
