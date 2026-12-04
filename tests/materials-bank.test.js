@@ -1,10 +1,10 @@
-/* Материалы строго по выбранной базе (AT.baseMaterials в js/app.js):
-     1 коллоквиум → конспект, навыки, карточки и билеты 1-го коллоквиума;
-     2 коллоквиум → конспект и навыки 2-го — без билетов 1-го;
+/* Тренировка — строго по выбранной базе (AT.baseMaterials в js/app.js):
+     1 коллоквиум → навыки и билеты 1-го коллоквиума;
+     2 коллоквиум → навыки 2-го — без билетов 1-го;
      зачёт «Остеология и миология» → всё для 1 и 2;
      остальные базы → только тесты.
-   «Теория», навыки и лента тренировки читают только этот источник; чужие
-   материалы не открываются даже по прямой ссылке. */
+   Навыки чужой базы в тренировке не открываются даже по прямой ссылке.
+   «Теория» — справочник: от базы не зависит и всегда показывает всё. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -75,40 +75,54 @@ test('переключатель частей навыков есть тольк
   assert.match(empty, /href="#\/tests"/);
 });
 
-test('«Теория» показывает только материалы базы: у 2 коллоквиума нет билетов и конспекта 1-го', () => {
-  const render = (m, params) => {
-    const AT = fakeAT(m);
-    vm.runInNewContext(read('js/views-theory.js'), { window: { AT }, console });
-    return AT.views.theory(params || {}).html;
-  };
-  const two = render({ notes: ['2'], skills: ['2'], cards: false, tickets: false, theory: true });
-  assert.match(two, /#\/myology\?section=questions/);
-  assert.doesNotMatch(two, /#\/anatomy-oral/);
-  assert.doesNotMatch(two, /Карточки и билеты/);
-  assert.doesNotMatch(two, /colloquium=/, 'база не передаётся в адресе — её знает AT.baseMaterials');
-  const credit = render({ notes: ['1', '2'], skills: ['1', '2'], cards: true, tickets: true, theory: true }, { section: 'cards' });
-  assert.match(credit, /#\/anatomy-oral\?section=tickets/);
-  const none = render({ notes: [], skills: [], cards: false, tickets: false, theory: false });
-  assert.match(none, /В этой базе только тесты/);
-  assert.match(none, /href="#\/tests"/);
+test('«Теория» не зависит от базы: всегда все конспекты, навыки обоих коллоквиумов, карточки и билеты', () => {
+  const src = read('js/views-theory.js');
+  assert.doesNotMatch(src, /baseMaterials|colloquiumSelect/, 'теория не читает базу');
+  const AT = fakeAT({ notes: [], skills: [], cards: false, tickets: false, theory: false });
+  vm.runInNewContext(src, { window: { AT }, console });
+  const notes = AT.views.theory({}).html;
+  assert.match(notes, /#\/anatomy-oral\?section=notes/);
+  assert.match(notes, /#\/myology\?section=questions/);
+  assert.match(notes, /section=skills[\s\S]*section=cards/, 'все три вкладки на месте');
+  const skills = AT.views.theory({ section: 'skills' }).html;
+  assert.match(skills, /#\/anatomy-skills\?colloquium=1&from=theory/);
+  assert.match(skills, /#\/anatomy-skills\?colloquium=2&from=theory/);
+  const cards = AT.views.theory({ section: 'cards' }).html;
+  assert.match(cards, /#\/anatomy-oral\?section=cards/);
+  assert.match(cards, /#\/anatomy-oral\?section=tickets/);
 });
 
-test('прямая ссылка на чужой материал закрыта: «Нет в выбранной базе» и путь в «Базы»', () => {
-  assert.match(app, /function materialGuard\(route\)/);
+test('навыки из теории открывают запрошенный коллоквиум при любой базе', () => {
+  const AT = fakeAT({ skills: [] });
+  vm.runInNewContext(read('js/views-skills-hub.js'), { window: { AT }, localStorage: { getItem: () => null, setItem() {} }, location: { hash: '' }, console });
+  const one = AT.views.anatomySkillsAll({ colloquium: '1', from: 'theory' }).html;
+  assert.doesNotMatch(one, /Навыков в этой базе нет/);
+  assert.match(one, /data-skills-host/);
+  assert.match(one, /href="#\/theory\?section=skills"/);
+  assert.doesNotMatch(one, /skills-parts/);
+  assert.equal(AT.views.anatomySkillsAll.fromTheory({ colloquium: '3', from: 'theory' }), false);
+  // Без from=theory база по-прежнему решает.
+  assert.match(AT.views.anatomySkillsAll({ colloquium: '1' }).html, /Навыков в этой базе нет/);
+});
+
+test('прямая ссылка на навыки чужой базы в тренировке закрыта; теория открывается всегда', () => {
+  assert.match(app, /function isTheoryRoute\(route\)/);
+  assert.match(app, /route\.name === 'anatomy-skills' && route\.params\.from === 'theory'/);
+  assert.match(app, /function materialGuard\(route\) \{\n    if \(isTheoryRoute\(route\)\) return null;/);
   assert.match(app, /route\.name === 'anatomy-skills' && !m\.skills\.length/);
-  assert.match(app, /section === 'tickets' && !m\.tickets/);
-  assert.match(app, /route\.name === 'myology' && m\.notes\.indexOf\('2'\) === -1/);
+  assert.doesNotMatch(app, /section === 'tickets' && !m\.tickets/, 'билеты в теории не закрываются');
   assert.match(app, /const guard = materialGuard\(route\);/);
-  // Старый адрес навыков миологии ведёт в общий хаб навыков базы.
-  assert.match(app, /myology\?section=skills|section === 'skills'/);
+  assert.match(app, /if \(isTheoryRoute\(route\)\) return false;/, 'навыки из теории — не тренировка');
 });
 
-test('лента тренировки и мобильное меню: только разделы, которые есть у базы', () => {
+test('лента тренировки: только разделы, которые есть у базы', () => {
   assert.match(app, /if \(m\.exam\) \{/);
   assert.match(app, /if \(m\.skills\.length\) \{/);
   assert.match(app, /if \(m\.tickets\) \{/);
   assert.match(app, /--mobile-nav-count/);
-  assert.match(app, /\[data-sidebar-route="theory"\][\s\S]{0,80}link\.hidden = !baseMaterials\(\)\.theory/);
+  // «Теория» в меню есть всегда — она от базы не зависит.
+  assert.doesNotMatch(app, /item\.key !== 'theory' \|\| baseMaterials\(\)\.theory/);
+  assert.doesNotMatch(app, /link\.hidden = !baseMaterials\(\)\.theory/);
 });
 
 test('база выбирается только в «Базах»: портфель и теория базу не меняют', () => {

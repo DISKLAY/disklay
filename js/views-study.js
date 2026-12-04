@@ -164,7 +164,7 @@
       '<div class="section__head"><h2>Режимы</h2></div>' +
       '<div class="mode-grid">' +
       modeCard('Тренировка', 'Тесты и ошибки' + (materials.exam ? ', экзамен' : '') + (materials.skills.length ? ', навыки' : '') + (materials.tickets ? ', билеты' : ''), 'train', '#/train', 'primary') +
-      (materials.theory ? modeCard('Теория', 'Конспекты и материалы выбранной базы', 'book', '#/theory', 'violet') : '') +
+      modeCard('Теория', 'Конспекты, навыки, карточки и билеты обоих коллоквиумов', 'book', '#/theory', 'violet') +
       (materials.skills.length ? modeCard('Практические навыки', 'Навыки выбранной базы', 'anatomy', '#/anatomy-skills', 'violet') : '') +
       modeCard('Статистика', 'Прогресс по темам', 'stats', '#/stats', 'teal') +
       modeCard('Портфель избранного', 'Отмеченные вопросы из всех баз', 'star', '#/portfolio', 'primary') +

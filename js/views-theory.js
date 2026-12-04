@@ -1,10 +1,7 @@
-/* Раздел «Теория» — единственная точка входа в материалы по коллоквиумам.
-   Здесь нет дублей из тренировки: конспекты, навыки, карточки и билеты
-   сгруппированы по коллоквиумам, а сами материалы открываются на своих
-   страницах (они же используются в тренировке для навыков и билетов).
-   Показываются только материалы выбранной базы (AT.baseMaterials): у базы
-   без карточек и билетов вкладки нет, у базы без материалов — пустое
-   состояние. Чужие материалы по прямой ссылке тоже не открываются. */
+/* Раздел «Теория» — справочник по анатомии: конспекты, практические навыки,
+   карточки и билеты обоих коллоквиумов. Выбор базы на теорию не влияет —
+   здесь всегда видно всё. К базе привязана только тренировка (лента
+   «Тесты · Навыки · Билеты», главная): там материалы строго по базе. */
 (function () {
   'use strict';
   const AT = window.AT, esc = AT.utils.esc;
@@ -15,45 +12,45 @@
     ['cards', 'Карточки и билеты']
   ];
 
-  // Каждая карточка — ссылка на готовую страницу материала; available(m)
-  // решает по материалам выбранной базы (AT.baseMaterials), есть ли она.
+  // Каждая карточка — ссылка на готовую страницу материала.
   const GROUPS = {
     notes: [
       {
         badge: '1', title: 'Остеология и артрология', subtitle: '1 коллоквиум',
         text: 'Кости и их соединения: конспект по 72 темам с рисунками исходника.',
-        href: '#/anatomy-oral?section=notes', available: m => m.notes.includes('1')
+        href: '#/anatomy-oral?section=notes'
       },
       {
         badge: '2', title: 'Миология', subtitle: '2 коллоквиум',
         text: 'Мышцы, фасции и топография: 66 вопросов с рисунками.',
-        href: '#/myology?section=questions', available: m => m.notes.includes('2')
+        href: '#/myology?section=questions'
       }
     ],
     skills: [
       {
-        badge: '✦', title: 'Практические навыки', subtitle: 'Выбранная база',
-        text: 'Латинские названия структур: подсказки, избранное и самооценка.',
-        href: '#/anatomy-skills', available: m => m.skills.length > 0
+        badge: '1', title: 'Навыки остеологии', subtitle: '1 коллоквиум',
+        text: 'Латинские названия костей и их частей: подсказки, избранное и самооценка.',
+        href: '#/anatomy-skills?colloquium=1&from=theory'
+      },
+      {
+        badge: '2', title: 'Навыки миологии', subtitle: '2 коллоквиум',
+        text: 'Мышцы, фасции и топография: подсказки, избранное и самооценка.',
+        href: '#/anatomy-skills?colloquium=2&from=theory'
       }
     ],
     cards: [
       {
         badge: '1', title: 'Карточки', subtitle: '1 коллоквиум',
         text: '72 темы: вопрос, ответ и самооценка.',
-        href: '#/anatomy-oral?section=cards', available: m => m.cards
+        href: '#/anatomy-oral?section=cards'
       },
       {
         badge: '1', title: 'Билеты', subtitle: '1 коллоквиум',
         text: '35 билетов: 10 навыков и 3 вопроса с фотографией оригинала.',
-        href: '#/anatomy-oral?section=tickets', available: m => m.tickets
+        href: '#/anatomy-oral?section=tickets'
       }
     ]
   };
-
-  function materials() {
-    return AT.baseMaterials ? AT.baseMaterials() : { notes: [], skills: [], cards: false, tickets: false, theory: false };
-  }
 
   const currentTab = value => (TABS.some(([id]) => id === value) ? value : 'notes');
 
@@ -70,29 +67,14 @@
   }
 
   AT.views.theory = function (params) {
-    const m = materials();
-    const available = TABS.filter(([id]) => GROUPS[id].some(item => item.available(m)));
-    if (!available.length) {
-      const html = '<div class="view theory-view">' +
-        '<header class="theory-head"><span class="theory-eyebrow">АНАТОМИЯ</span><h1>Теория</h1></header>' +
-        AT.ui.emptyState('book', 'В этой базе только тесты',
-          'Конспекты, навыки, карточки и билеты есть у баз 1 и 2 коллоквиума и у зачёта «Остеология и миология». Сменить базу можно в разделе «Базы».',
-          '<a class="btn btn--primary" href="#/tests">Открыть «Базы»</a>') +
-        '</div>';
-      return { title: 'Теория', html };
-    }
-    const requested = currentTab(params.section);
-    const tab = available.some(([id]) => id === requested) ? requested : available[0][0];
-    const tabs = available.length > 1
-      ? '<nav class="theory-tabs" aria-label="Материалы теории">' + available.map(([id, label]) =>
-          '<a href="#/theory?section=' + id + '"' + (id === tab ? ' class="is-active" aria-current="page"' : '') + '>' + label + '</a>'
-        ).join('') + '</nav>'
-      : '';
-    const items = GROUPS[tab].filter(item => item.available(m));
+    const tab = currentTab(params && params.section);
+    const tabs = '<nav class="theory-tabs" aria-label="Материалы теории">' + TABS.map(([id, label]) =>
+      '<a href="#/theory?section=' + id + '"' + (id === tab ? ' class="is-active" aria-current="page"' : '') + '>' + label + '</a>'
+    ).join('') + '</nav>';
     const html = '<div class="view theory-view">' +
       '<header class="theory-head"><span class="theory-eyebrow">АНАТОМИЯ</span><h1>Теория</h1></header>' +
       tabs +
-      '<div class="theory-grid">' + items.map(card).join('') + '</div>' +
+      '<div class="theory-grid">' + GROUPS[tab].map(card).join('') + '</div>' +
       '</div>';
     return { title: 'Теория', html };
   };

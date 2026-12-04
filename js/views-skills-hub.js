@@ -1,10 +1,11 @@
-/* Общая страница практических навыков. Какие навыки открыть, решает только
-   база, выбранная в разделе «Базы» (AT.baseMaterials): 1 коллоквиум → навыки
-   остеологии, 2 → миологии, зачёт «Остеология и миология» → обе части с
-   переключателем частей внутри страницы. Старые ссылки с ?colloquium=
-   учитываются, только если эта часть входит в базу, — навыки чужой базы
-   не открываются никогда. Движок, разметка и горячие клавиши общие,
-   состояния раздельные. */
+/* Общая страница практических навыков. Два входа:
+   • Тренировка (#/anatomy-skills) — навыки выбранной базы (AT.baseMaterials):
+     1 коллоквиум → остеология, 2 → миология, зачёт «Остеология и миология» →
+     обе части с переключателем. ?colloquium= учитывается, только если эта
+     часть входит в базу, — навыки чужой базы в тренировке не открываются.
+   • Теория (#/anatomy-skills?colloquium=1|2&from=theory) — справочник, от базы
+     не зависит: открывается именно запрошенный коллоквиум.
+   Движок, разметка и горячие клавиши общие, состояния раздельные. */
 (function () {
   'use strict';
   const AT = window.AT, esc = AT.utils.esc;
@@ -39,9 +40,14 @@
     return available[0] || null;
   }
 
+  function fromTheory(params) {
+    return !!(params && params.from === 'theory' && banks[params.colloquium]);
+  }
+
   AT.views.anatomySkillsAll = function (params) {
-    const available = (AT.baseMaterials ? AT.baseMaterials().skills : []).filter(id => banks[id]);
-    const id = pickBank(available, params);
+    const theory = fromTheory(params);
+    const available = theory ? [params.colloquium] : (AT.baseMaterials ? AT.baseMaterials().skills : []).filter(id => banks[id]);
+    const id = theory ? params.colloquium : pickBank(available, params);
     if (!id) {
       const html = '<div class="view skills-hub-view">' + AT.ui.emptyState('skills', 'Навыков в этой базе нет',
         'Практические навыки есть у баз 1 и 2 коллоквиума и у зачёта «Остеология и миология». Сменить базу можно в разделе «Базы».',
@@ -55,7 +61,11 @@
           '<button type="button" class="skills-parts__item' + (part === id ? ' is-active' : '') + '" data-skills-part="' + esc(part) + '" aria-pressed="' + (part === id) + '">' + esc(banks[part].label) + '</button>'
         ).join('') + '</div>'
       : '';
-    const html = '<div class="view skills-hub-view">' + parts + '<div data-skills-host></div></div>';
+    // Из теории — заголовок с коллоквиумом и путь обратно в «Теорию».
+    const head = theory
+      ? '<header class="skills-hub-head"><a class="link" href="#/theory?section=skills">← Теория</a><span class="overline">' + esc(id) + ' коллоквиум</span><h1>Навыки · ' + esc(banks[id].label.toLowerCase()) + '</h1></header>'
+      : '';
+    const html = '<div class="view skills-hub-view">' + head + parts + '<div data-skills-host></div></div>';
     return {
       title: 'Практические навыки',
       html,
@@ -91,4 +101,5 @@
     };
   };
   AT.views.anatomySkillsAll.pickBank = pickBank;
+  AT.views.anatomySkillsAll.fromTheory = fromTheory;
 })();
