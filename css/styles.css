@@ -2443,3 +2443,6 @@ body { container: viewport-shell / inline-size; }
   .theory-grid { grid-template-columns: minmax(0, 1fr); }
   .theory-tabs a { flex: 1 1 auto; justify-content: center; }
 }
+
+/* Полоса «Доступна новая версия» (js/sw-register.js) */
+.sw-update { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: var(--r-md, 12px); background: var(--surface, #fff); color: var(--text); border: 1px solid var(--primary-border, rgba(0,0,0,.12)); box-shadow: 0 8px 28px rgba(0,0,0,.18); font-size: .9rem; font-weight: 600; }

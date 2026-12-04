@@ -20,9 +20,27 @@
         const rows=await request('medzo_password_accounts?username=eq.'+encodeURIComponent(username)+'&state=eq.active&select=provider_id,account_id,internal_email');
         if(!Array.isArray(rows))throw Error('database_unavailable');
         return rows.length?{id:rows[0].provider_id,accountId:rows[0].account_id,email:rows[0].internal_email}:null;
+      },
+      async providerFor(accountId){
+        if(typeof accountId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(accountId))throw Error('invalid_account');
+        const rows=await request('medzo_password_accounts?account_id=eq.'+accountId+'&select=provider_id');
+        if(!Array.isArray(rows))throw Error('database_unavailable');
+        return rows.length?rows[0].provider_id:null;
       }
     };
-    const limiter={async allow(action,username){return await rpc('medzo_password_allow',{p_action:action,p_username:username})===true;}};
+    // Лимиты считаются по паре «клиент + логин», по клиенту и по логину
+    // (см. миграцию medzo_password_rate_limit_v2). client — хэш IP из handler.js.
+    const client=context=>context&&typeof context.client==='string'&&/^[0-9a-f]{32}$/.test(context.client)?context.client:null;
+    const limiter={
+      async allow(action,username,context){
+        const key=client(context);
+        return await rpc('medzo_password_allow',key?{p_action:action,p_username:username,p_client:key}:{p_action:action,p_username:username})===true;
+      },
+      async succeeded(action,username,context){
+        const key=client(context);if(!key)return false;
+        return await rpc('medzo_password_succeeded',{p_action:action,p_username:username,p_client:key})===true;
+      }
+    };
     return {accounts,limiter};
   }
   const api={create};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MedzoCredentialsDatabase=api;

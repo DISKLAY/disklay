@@ -18,8 +18,9 @@
   let leaders=[], member=null, leaderStatus='', leaderVersion=0, leaderNeedsForm=true, leaderDirty=false, leaderMutating=false;
   // Режим разработчика: виден только указанным Telegram ID
   let devOverview=null, devLeaders=[], devAllRatings=[], devStatus='', devVersion=0, devLoading=false;
-  function isDev(){ const ids=(window.MEDZO_DEV_IDS||['7381851473']); return !!auth && ids.map(String).includes(String(auth.userId)); }
-  function getDevIds(){ return (window.MEDZO_DEV_IDS||['7381851473']).map(String); }
+  // Права разработчика сообщает сервер при входе (флаг dev); список ID хранится
+  // только в секрете MEDZO_DEV_IDS. Сервер всё равно проверяет каждое действие.
+  function isDev(){ return !!auth && auth.dev===true; }
   // Офлайн-режим: синхронизируемый прогресс не читается и не пишется (см. js/offline-mode.js),
   // автоматические и ручные операции с облаком блокируем целиком.
   const offlineScratch=()=>!!(window.MedzoOffline&&window.MedzoOffline.active);
@@ -68,18 +69,35 @@
     if(myoTimer!==null)clearTimeout(myoTimer);
     myoTimer=setTimeout(()=>{myoTimer=null;inspectMyo();},delay);
   }
+  // Коды ответа Edge Functions: 400 — запрос отклонён (ошибка клиента/данных),
+  // 401 — сессия недействительна (для входа — подпись не принята), 403 — нет прав,
+  // 409 — данные изменились, 413 — слишком большой запрос, 429 — лимит,
+  // 502/503 — сервис или Telegram временно недоступны. Без ответа — 'network'.
+  function failure(response,authenticated){
+    const status=response.status;
+    if(status===409)return Error('changed');
+    if(status===401)return Error(authenticated?'auth':'rejected');
+    if(status===400)return Error('invalid');
+    if(status===403)return Error('forbidden');
+    if(status===413)return Error('too_large');
+    if(status===429)return Error('rate_limited');
+    if(status===502||status===503||status===504)return Error('unavailable');
+    if(status>=500)return Error('server');
+    return Error('network');
+  }
+  const retryable=(e)=>['network','unavailable','server'].includes(String(e&&e.message));
   async function myoCall(body,expected){
     if(!expected||expected!==auth)throw Error('changed');
     const response=await fetch(myoEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+expected.session},body:JSON.stringify(body),cache:'no-store'});
     let result;try{result=await response.json();}catch(_){throw Error('network');}
-    if(!response.ok){if(response.status===409)throw Error('changed');if(response.status===401)throw Error('auth');throw Error('network');}
+    if(!response.ok)throw failure(response,true);
     return result;
   }
   async function oralCall(body,expected){
     if(!expected||expected!==auth)throw Error('changed');
     const response=await fetch(oralEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+expected.session},body:JSON.stringify(body),cache:'no-store'});
     let result;try{result=await response.json();}catch(_){throw Error('network');}
-    if(!response.ok){if(response.status===409)throw Error('changed');if(response.status===401)throw Error('auth');throw Error('network');}
+    if(!response.ok)throw failure(response,true);
     return result;
   }
   function loadScript(src) {
@@ -101,7 +119,7 @@
     if(authenticated) headers.Authorization='Bearer '+expected.session;
     const response=await fetch(authenticated && expected && String(expected.userId).startsWith('p_')?passwordEndpoint:endpoint,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});
     let result;try { result=await response.json(); } catch (_) { throw Error('network'); }
-    if(!response.ok) { if(response.status===409) throw Error('changed'); if(response.status===401&&authenticated) throw Error('auth'); throw Error('network'); }
+    if(!response.ok) throw failure(response,authenticated);
     return result;
   }
   function validAuth(data) {
@@ -279,6 +297,8 @@
       if(!stillCurrent())return;
       if(e.message==='changed'){syncAlert='Данные изменились во время синхронизации. Повторяем проверку.';schedule(1500);}
       else if(e.message==='local_save'||e.message==='metadata_storage'){syncAlert='Не удалось сохранить данные на устройстве. Синхронизация остановлена.';schedule(10000);}
+      else if(e.message==='invalid'||e.message==='too_large'){syncAlert='Сервер отклонил учебные данные. Они остаются на устройстве; сохраните резервную копию в профиле и сообщите разработчику.';schedule(300000);}
+      else if(e.message==='unavailable'||e.message==='server'){syncAlert='Облако временно недоступно. Данные остаются на устройстве; повторим синхронизацию.';schedule(retryDelay);retryDelay=Math.min(retryDelay*2,60000);}
       else {syncAlert=e.message==='auth'?'Не удалось подтвердить вход. Откройте профиль.':'Нет связи с облаком. Данные остаются на устройстве; повторим синхронизацию.';schedule(retryDelay);retryDelay=Math.min(retryDelay*2,60000);}
     } finally {busy=false;notify();}
   }
@@ -441,7 +461,7 @@
           }catch(e){
             message='Вход не удалось проверить. Попробуйте ещё раз.';
             // do not clear challenge on network error — allow retry with same nonce
-            if(String(e.message)==='network') {} else challenge=null;
+            if(!retryable(e)) challenge=null;
             prepareLogin();
           }finally{ busy=false; notify(); }
           if(engine){ await Promise.all([inspect(true),loadPhoto(),loadLeaderboard(),loadAccount()]); }
@@ -461,8 +481,8 @@
           // 401 -> likely nonce expired/invalid; clear challenge so next attempt fetches fresh one
           // network -> keep challenge for retry
           const msg=String(e.message);
-          if(msg==='network'){
-            message='Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.';
+          if(retryable(e)){
+            message=msg==='network'?'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.':'Сервер входа или Telegram временно недоступен. Попробуйте ещё раз через минуту.';
           } else {
             message='Вход не удалось проверить. Попробуйте ещё раз.';
             challenge=null;
@@ -535,6 +555,31 @@
     catch(_){if(auth===active&&version===photoVersion)photoStatus='Не удалось удалить фото. Проверьте интернет.';}
     finally{busy=false;notify();}
   }
+  // Самостоятельное удаление облачных данных (GDPR, ст. 17): снимки и история,
+  // оценки, фото, участие в рейтинге, все сессии; для логина с паролем — сам
+  // аккаунт. Данные на этом устройстве не трогаем.
+  async function deleteCloudData(){
+    if(!auth||busy||oralBusy||myoBusy||!window.AT?.ui?.confirmDialog)return;
+    const active=auth,password=String(active.userId).startsWith('p_');
+    const confirmed=await window.AT.ui.confirmDialog({title:'Удалить данные из облака?',
+      text:(password?'Аккаунт с паролем будет удалён без возможности восстановления. ':'')+'С сервера будут удалены прогресс, история версий, оценки карточек, билетов и миологии, фото и участие в рейтинге; все устройства выйдут из аккаунта. Данные на этом устройстве останутся — перед удалением можно скачать учебную копию.',
+      confirm:password?'Удалить аккаунт':'Удалить данные',danger:true});
+    if(!confirmed||auth!==active||busy)return;
+    busy=true;message='Удаляем данные из облака…';notify();
+    try{
+      await call({action:'account-delete'});
+      if(auth===active){
+        const id=String(active.userId);
+        for(const key of [E.META||'medzo-study-sync-meta-v1',ORAL_META,MYO_META]){try{const meta=JSON.parse(localStorage.getItem(key)||'null');if(meta&&String(meta.userId)===id)localStorage.removeItem(key);}catch(_){}}
+        for(const key of [ORAL_OWNER,MYO_OWNER]){try{if(localStorage.getItem(key)===id)localStorage.removeItem(key);}catch(_){}}
+        try{localStorage.removeItem('medzo-sync-bootstrap-v1-'+id);}catch(_){}
+        clearCurrentSession();
+        message=password?'Аккаунт и его облачные данные удалены. Учебные данные на устройстве не изменены.':'Облачные данные удалены, вы вышли из аккаунта. Учебные данные на устройстве не изменены.';
+      }
+    }catch(e){
+      if(auth===active)message=e.message==='auth'?'Сессия устарела. Войдите снова и повторите удаление.':'Не удалось удалить данные. Проверьте интернет и повторите — частично ничего не удаляется без подтверждения сервера.';
+    }finally{busy=false;notify();}
+  }
   async function loadAccount(){
     if(!auth||!String(auth.userId).startsWith('p_'))return;
     const active=auth;try{const data=await call({action:'account-get'});if(auth===active&&typeof data.displayName==='string'&&data.displayName.length<=48)accountName=data.displayName;}catch(_){}notify();
@@ -575,7 +620,7 @@
       }
     } catch(e){
       if(auth===active && version===devVersion){
-        devStatus = (e && e.message==='network') ? 'Не удалось загрузить. Проверьте интернет.' : 'Доступ только для разработчика.';
+        devStatus = retryable(e) ? 'Не удалось загрузить. Проверьте интернет или повторите позже.' : 'Доступ только для разработчика.';
       }
     } finally{
       if(auth===active && version===devVersion) devLoading=false;
@@ -624,7 +669,7 @@
       if(!text && auth && !plan)text='Синхронизация выполняется автоматически.';
       if(!text && plan)text=({equal:'Учебные данные совпадают.',initial:'Готовим первое сохранение в облако.', 'local-changed':'Сохраняем изменения с устройства.','remote-changed':'Загружаем обновления из облака.','conflict':'На устройстве и в облаке разные учебные данные. Выберите, какую версию сохранить; автоматической перезаписи не будет.'})[plan.state];
       status.textContent=text;
-      let html=auth?'<button type="button" class="btn btn--ghost" data-sync="check">Проверить</button><button type="button" class="btn btn--ghost" data-sync="logout">Выйти</button>':'<button type="button" class="btn btn--primary" data-sync="login">Войти через Telegram</button>';
+      let html=auth?'<button type="button" class="btn btn--ghost" data-sync="check">Проверить</button><button type="button" class="btn btn--ghost" data-sync="logout">Выйти</button><button type="button" class="btn btn--danger-ghost" data-sync="account-delete">Удалить данные из облака</button>':'<button type="button" class="btn btn--primary" data-sync="login">Войти через Telegram</button>';
       if(auth && plan && plan.state!=='equal') {
         html+='<button type="button" class="btn btn--ghost" data-sync="push">Сохранить данные устройства в облако</button>';
         if(plan.remote.revision>0)html+='<button type="button" class="btn btn--ghost" data-sync="pull">Загрузить данные из облака</button>';
@@ -633,7 +678,7 @@
       if(auth && M){html+='<div class="small muted" style="flex-basis:100%">'+(myoAlert||(myoBusy?'Синхронизируем оценки миологии…':'Оценки миологии синхронизируются отдельно.'))+'</div>';if(myoPlan && (myoPlan.state==='conflict'||myoPlan.state==='initial') && myoAlert){html+='<button type="button" class="btn btn--ghost" data-sync="myo-push">Сохранить оценки миологии устройства</button>';if(myoPlan.remote.revision>0)html+='<button type="button" class="btn btn--ghost" data-sync="myo-pull">Загрузить оценки миологии из облака</button>';}}
       actions.innerHTML=html;actions.querySelectorAll('button').forEach(b=>{b.disabled=busy||oralBusy||myoBusy;});
     };
-    node.addEventListener('click',e=>{const b=e.target.closest('[data-sync]');if(!b)return;const a=b.dataset.sync;if(a==='login')login();if(a==='logout')logout();if(a==='check'){inspect(true);inspectOral();inspectMyo();}if(a==='oral-push')chooseOral('push');if(a==='oral-pull')chooseOral('pull');if(a==='myo-push')chooseMyo('push');if(a==='myo-pull')chooseMyo('pull');if(a==='push'||a==='pull')choose(a);if(a==='backup')backup();if(a==='photo-delete')deletePhoto();if(a==='leaderboard-leave')leaveLeaderboard();});
+    node.addEventListener('click',e=>{const b=e.target.closest('[data-sync]');if(!b)return;const a=b.dataset.sync;if(a==='login')login();if(a==='logout')logout();if(a==='check'){inspect(true);inspectOral();inspectMyo();}if(a==='oral-push')chooseOral('push');if(a==='oral-pull')chooseOral('pull');if(a==='myo-push')chooseMyo('push');if(a==='myo-pull')chooseMyo('pull');if(a==='push'||a==='pull')choose(a);if(a==='backup')backup();if(a==='photo-delete')deletePhoto();if(a==='leaderboard-leave')leaveLeaderboard();if(a==='account-delete')deleteCloudData();});
     node.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('[data-leaderboard-form]'))leaderDirty=true;});
     node.addEventListener('submit',e=>{if(e.target.matches('[data-leaderboard-form]')){e.preventDefault();joinLeaderboard(e.target);}else if(e.target.matches('[data-password-login], [data-password-register]')){e.preventDefault();passwordSubmit(e.target,e.target.matches('[data-password-register]'));}});
     node.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('[data-leaderboard-form]'))leaderDirty=true;if(e.target.matches('[data-profile-file]')){const file=e.target.files[0];e.target.value='';changePhoto(file);}if(e.target.matches('[data-sync-remember]'))remember=e.target.checked;if(e.target.matches('[data-sync-file]')){const file=e.target.files[0];e.target.value='';restore(file);}});
@@ -710,7 +755,7 @@
     });
   }
   window.MedzoStudySync={mount,mountLeaderboard,mountVisibility,mountDev,changed:()=>schedule(),oralChanged:()=>scheduleOral(),myologyChanged:()=>scheduleMyo(),
-    isDev, getDevIds, getDevOverview:()=>devOverview, getDevLeaders:()=>devLeaders, getDevAllRatings:()=>devAllRatings, getDevStatus:()=>devStatus, loadDevStats, get isDevLoading(){return devLoading;}};
+    isDev, getDevOverview:()=>devOverview, getDevLeaders:()=>devLeaders, getDevAllRatings:()=>devAllRatings, getDevStatus:()=>devStatus, loadDevStats, get isDevLoading(){return devLoading;}};
   notify();
   if(auth){loadPhoto();schedule(0);}
 })();

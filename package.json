@@ -6,9 +6,22 @@
   "homepage": "https://disklay.github.io/disklay/",
   "scripts": {
     "test": "node --test",
-    "serve": "python3 -m http.server 8000"
+    "test:sql": "node scripts/check-migrations.mjs",
+    "build:functions": "node scripts/build-functions.cjs",
+    "check:functions": "node scripts/build-functions.cjs --check",
+    "check:syntax": "node scripts/check-syntax.cjs",
+    "version:bump": "node scripts/bump-version.cjs",
+    "check:version": "node scripts/bump-version.cjs --check",
+    "serve": "node scripts/serve.cjs",
+    "audit": "node scripts/run-audits.cjs",
+    "check": "npm run check:functions && npm run check:version && npm run check:syntax && npm test"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "embedded-postgres": "17.11.0-beta.19",
+    "pg": "8.23.1",
+    "playwright-core": "1.65.2"
   }
 }

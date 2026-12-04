@@ -1,0 +1,4 @@
+# Python-зависимости скриптов импорта и подготовки материалов (scripts/*.py).
+# Приложению и тестам не нужны.  python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+pymupdf>=1.24,<3
+Pillow>=10,<14

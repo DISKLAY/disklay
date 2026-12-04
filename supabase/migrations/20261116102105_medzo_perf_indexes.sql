@@ -1,6 +1,6 @@
 -- Производительность синхронизации: чистка мёртвых артефактов и индексы
 -- под самые частые запросы. Идемпотентно (if not exists / delete only expired).
--- Применено к продакшену 2026-11-15 через Supabase migration medzo_perf_indexes.
+-- Применено к продакшену как версия 20261116102105 (medzo_perf_indexes).
 delete from public.medzo_study_sessions where expires_at < now();
 delete from public.medzo_study_login_nonces where expires_at < now();
 delete from public.medzo_password_attempts where window_start < now() - interval '2 hours';

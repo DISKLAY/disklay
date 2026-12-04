@@ -1,91 +1,106 @@
 /* Medzo — service worker: офлайн-оболочка + кэш посещённых ресурсов.
    Только same-origin GET; запросы к Supabase и Telegram всегда идут в сеть.
-   Навигация — network-first (свежесть важнее), статика — stale-while-revalidate.
-   Тяжёлые ленивые модули (данные отзывов, правки гистологии) не предзагружаются:
-   они попадают в кэш при первом посещении своего раздела. */
-const CACHE = 'medzo-pwa-20261202g';
+   HTML-навигация — network-first с запасным index.html; навигация к PDF и прочим
+   файлам не перехватывается. Статика — stale-while-revalidate в отдельном
+   ограниченном кэше. Тяжёлые ленивые модули не предзагружаются.
+
+   Обновление: новая версия ставится целиком (если хоть один файл PRECACHE не
+   скачался, установка отменяется и остаётся старая) и ждёт. Страница показывает
+   «Доступна новая версия» и по нажатию шлёт SKIP_WAITING (js/sw-register.js),
+   поэтому старый код и новые файлы не смешиваются в одной вкладке.
+   VERSION и все метки ?v= меняет только скрипт: npm run version:bump */
+const VERSION = '20261203-1';
+const CACHE = 'medzo-pwa-' + VERSION;
+const RUNTIME = 'medzo-runtime-' + VERSION;
+const RUNTIME_LIMIT = 120;
 
 const PRECACHE = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/favicon.svg',
-  './js/telegram-boot.js?v=20261202-ui6',
-  './js/bank-loader.js?v=20261202-ui6',
-  './js/offline-mode.js?v=20261202-ui6',
-  './js/modules.js?v=20261202-ui6',
-  './js/core.js?v=20261202-ui6',
-  './js/game.js?v=20261202-ui6',
-  './js/ui.js?v=20261202-ui6',
-  './js/germ-squad.js?v=20261202-ui6',
-  './js/views-study.js?v=20261202-ui6',
-  './js/study-snapshot.js?v=20261202-ui6',
-  './js/study-sync-engine.js?v=20261202-ui6',
-  './js/oral-snapshot.js?v=20261202-ui6',
-  './js/myology-snapshot.js?v=20261202-ui6',
-  './js/dev-config.js?v=20261202-ui6',
-  './js/profile-photo.js?v=20261202-ui6',
-  './js/study-sync.js?v=20261202-ui6',
-  './js/promo-codes.js?v=20261202-ui6',
-  './js/views-pages.js?v=20261202-ui6',
-  './js/views-rewards.js?v=20261202-ui6',
-  './js/course-drawer.js?v=20261202-ui6',
-  './js/teacher-reviews.js?v=20261202-ui6',
-  './js/views-dev.js?v=20261202-ui6',
-  './js/focus-mode.js?v=20261202-ui6',
-  './js/image-zoom.js?v=20261202-ui6',
-  './js/histology-editor.js?v=20261202-ui6',
-  './js/views-histology.js?v=20261202-ui6',
-  './js/histology.js?v=20261202-ui6',
-  './js/myology-data.js?v=20261202-ui6',
-  './js/myology-source.js?v=20261202-ui6',
-  './js/myology-plates.js?v=20261202-ui6',
-  './js/myology-skills.js?v=20261202-ui6',
-  './js/views-myology.js?v=20261202-ui6',
-  './js/views-anatomy-oral.js?v=20261202-ui6',
-  './js/views-anatomy-skills.js?v=20261202-ui6',
-  './js/views-theory.js?v=20261202-ui6',
-  './js/views-skills-hub.js?v=20261202-ui6',
-  './css/myology.css?v=20261202-ui6',
-  './css/teacher-reviews.css?v=20261202-ui6',
-  './css/anatomy-skills.css?v=20261202-ui6',
-  './css/anatomy-oral.css?v=20261202-ui6',
-  './js/app.js?v=20261202-ui6',
-  './js/onboarding.js?v=20261202-ui6',
-  './css/styles.css?v=20261202-ui6',
-  './js/data/questions.js?v=20261202-ui6',
-  './js/data/answers.js?v=20261202-ui6',
-  './js/data/exam.js?v=20261202-ui6',
-  './js/data/colloquium-2.js?v=20261202-ui6',
-  './js/data/colloquium-3.js?v=20261202-ui6',
-  './js/data/colloquium-4.js?v=20261202-ui6',
-  './js/data/colloquium-5.js?v=20261202-ui6',
-  './js/data/colloquium-6.js?v=20261202-ui6',
-  './js/data/colloquium-7.js?v=20261202-ui6',
-  './js/data/credit-1.js?v=20261202-ui6',
-  './js/data/credit-2.js?v=20261202-ui6',
-  './js/data/dental-2.js?v=20261202-ui6',
-  './js/data/dental-3.js?v=20261202-ui6',
+  './js/telegram-boot.js?v=20261203-1',
+  './js/bank-loader.js?v=20261203-1',
+  './js/offline-mode.js?v=20261203-1',
+  './js/modules.js?v=20261203-1',
+  './js/core.js?v=20261203-1',
+  './js/game.js?v=20261203-1',
+  './js/ui.js?v=20261203-1',
+  './js/germ-squad.js?v=20261203-1',
+  './js/views-study.js?v=20261203-1',
+  './js/study-snapshot.js?v=20261203-1',
+  './js/study-sync-engine.js?v=20261203-1',
+  './js/oral-snapshot.js?v=20261203-1',
+  './js/myology-snapshot.js?v=20261203-1',
+  './js/profile-photo.js?v=20261203-1',
+  './js/study-sync.js?v=20261203-1',
+  './js/promo-codes.js?v=20261203-1',
+  './js/views-pages.js?v=20261203-1',
+  './js/views-rewards.js?v=20261203-1',
+  './js/course-drawer.js?v=20261203-1',
+  './js/teacher-reviews.js?v=20261203-1',
+  './js/views-dev.js?v=20261203-1',
+  './js/focus-mode.js?v=20261203-1',
+  './js/image-zoom.js?v=20261203-1',
+  './js/histology-editor.js?v=20261203-1',
+  './js/views-histology.js?v=20261203-1',
+  './js/histology.js?v=20261203-1',
+  './js/myology-data.js?v=20261203-1',
+  './js/myology-source.js?v=20261203-1',
+  './js/myology-plates.js?v=20261203-1',
+  './js/myology-skills.js?v=20261203-1',
+  './js/views-myology.js?v=20261203-1',
+  './js/views-anatomy-oral.js?v=20261203-1',
+  './js/views-anatomy-skills.js?v=20261203-1',
+  './js/views-theory.js?v=20261203-1',
+  './js/views-skills-hub.js?v=20261203-1',
+  './css/myology.css?v=20261203-1',
+  './css/teacher-reviews.css?v=20261203-1',
+  './css/anatomy-skills.css?v=20261203-1',
+  './css/anatomy-oral.css?v=20261203-1',
+  './js/app.js?v=20261203-1',
+  './js/onboarding.js?v=20261203-1',
+  './js/sw-register.js?v=20261203-1',
+  './css/styles.css?v=20261203-1',
+  './js/data/questions.js?v=20261203-1',
+  './js/data/answers.js?v=20261203-1',
+  './js/data/exam.js?v=20261203-1',
+  './js/data/colloquium-2.js?v=20261203-1',
+  './js/data/colloquium-3.js?v=20261203-1',
+  './js/data/colloquium-4.js?v=20261203-1',
+  './js/data/colloquium-5.js?v=20261203-1',
+  './js/data/colloquium-6.js?v=20261203-1',
+  './js/data/colloquium-7.js?v=20261203-1',
+  './js/data/credit-1.js?v=20261203-1',
+  './js/data/credit-2.js?v=20261203-1',
+  './js/data/dental-2.js?v=20261203-1',
+  './js/data/dental-3.js?v=20261203-1',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-192.png',
   './assets/icons/icon-maskable-512.png',
   './assets/icons/apple-touch-icon.png',
-  './assets/medzo-mark-transparent.png?v=20261202-ui6'
+  './assets/medzo-mark-transparent.png?v=20261203-1'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await Promise.allSettled(PRECACHE.map((url) => cache.add(url)));
-    await self.skipWaiting();
+    // addAll атомарен: битая версия не установится и не вытеснит рабочую.
+    await cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' })));
+    // Первая установка: ждать некого, страница ещё не под контролем SW.
+    if (!self.registration.active) await self.skipWaiting();
   })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)));
+    await Promise.all(keys.filter((key) => key !== CACHE && key !== RUNTIME).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -93,7 +108,22 @@ self.addEventListener('activate', (event) => {
 function cacheable(response) {
   /* Кладём в кэш только полные ответы; 206 (Range, типично для PDF) не кэшируем,
      иначе полный запрос потом получит обрезанный ответ. */
-  return response && response.status === 200;
+  return !!response && response.status === 200;
+}
+
+function isHtml(response) {
+  return /^text\/html\b/i.test(response.headers.get('content-type') || '');
+}
+
+/* Навигация к странице приложения: корень, *.html или путь без расширения. */
+function appNavigation(url) {
+  const last = url.pathname.split('/').pop();
+  return last === '' || /\.html?$/i.test(last) || !last.includes('.');
+}
+
+async function trim(cache) {
+  const keys = await cache.keys();
+  for (let i = 0; i < keys.length - RUNTIME_LIMIT; i++) await cache.delete(keys[i]);
 }
 
 self.addEventListener('fetch', (event) => {
@@ -101,12 +131,15 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Range-запросы (просмотр PDF, медиа) идут мимо кэша целиком.
+  if (request.headers.has('range')) return;
 
   if (request.mode === 'navigate') {
+    if (!appNavigation(url)) return;
     event.respondWith((async () => {
       try {
         const fresh = await fetch(request);
-        if (cacheable(fresh)) {
+        if (cacheable(fresh) && isHtml(fresh) && !url.search) {
           const cache = await caches.open(CACHE);
           await cache.put('./index.html', fresh.clone());
         }
@@ -121,10 +154,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   const refresh = fetch(request).then(async (response) => {
-    if (cacheable(response) && !request.headers.has('range')) {
+    if (cacheable(response)) {
       try {
-        const cache = await caches.open(CACHE);
+        const cache = await caches.open(RUNTIME);
         await cache.put(request, response.clone());
+        await trim(cache);
       } catch (error) { /* кэш переполнен — не критично */ }
     }
     return response;

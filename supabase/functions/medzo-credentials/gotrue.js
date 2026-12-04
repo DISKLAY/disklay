@@ -13,6 +13,13 @@
       return {ok:response.ok,status:response.status,data};
     }
     return {
+      // Удаление пользователя Supabase Auth при удалении аккаунта Medzo; 404 — уже удалён.
+      async remove(id){
+        if(typeof id!=='string'||!/^[0-9a-f-]{36}$/.test(id))throw Error('invalid_identity');
+        const response=await fetchFn(base.replace(/\/$/,'')+'/auth/v1/admin/users/'+id,{method:'DELETE',headers:{apikey:serviceKey,Authorization:'Bearer '+serviceKey}});
+        if(!response.ok&&response.status!==404)throw Error('provider_unavailable');
+        return true;
+      },
       async create({password,nickname,email:reservedEmail}){
         // The address is a random internal identifier, not a deliverable email.
         // No username or personal data is used as the address.
