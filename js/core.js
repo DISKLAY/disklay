@@ -529,10 +529,16 @@
     return state.progress[qid] || { attempts: 0, correct: 0, wrong: 0, streak: 0, last: null, lastAt: 0 };
   }
 
+  // Интервальное повторение (js/review-schedule.js); без модуля прогресс пишется как раньше.
+  const review = () => (typeof window !== 'undefined' && window.MedzoReview) || null;
+
   function recordAttempt(q, isCorrect, selected) {
     const p = progressOf(q.id);
+    const now = Date.now();
+    // Срок следующего повтора считается по состоянию ДО этого ответа.
+    if (review()) p.srs = review().next(p, !!isCorrect, now);
     p.attempts += 1;
-    p.lastAt = Date.now();
+    p.lastAt = now;
     p.lastSelected = Array.isArray(selected) ? selected.slice() : [];
     if (isCorrect) {
       p.correct += 1;
@@ -614,6 +620,13 @@
         return p.wrong > 0 && p.streak < 2;
       });
     },
+    // «На сегодня»: вопросы текущей базы, чей срок повторения наступил.
+    due(now) {
+      return review() ? review().dueList(QUESTIONS, (q) => progressOf(q.id), now) : [];
+    },
+    reviewSummary(now) {
+      return review() ? review().summary(state.progress, now) : { due: 0, tomorrow: 0, studied: 0 };
+    },
     weakestTopics(limit) {
       return analytics
         .byTopic()
@@ -665,6 +678,24 @@
       });
       return groups;
     },
+    // Очередь повторения по всем базам: сколько вопросов пора повторить в каждой.
+    reviewByModule(now) {
+      const R = review();
+      if (!R) return [];
+      // Список баз берём из выбора базы: банки других баз подгружаются позже,
+      // а для подсчёта достаточно сохранённого прогресса.
+      const select = document.getElementById('colloquiumSelect');
+      const options = select ? Array.from(select.options).map((o) => ({ id: o.value, text: o.textContent })) : [{ id: COLLOQUIUM.id, text: COLLOQUIUM.name || '' }];
+      return options.map(({ id, text }) => {
+        let saved;
+        try { saved = id === COLLOQUIUM.id ? state : JSON.parse(localStorage.getItem(id === '1' ? 'anatomy-colloquium-v1' : 'anatomy-colloquium-v1-' + id) || '{}'); }
+        catch (e) { return null; }
+        const s = R.summary(saved && saved.progress, now);
+        const clean = String(text).replace(/^Стом\s*·\s*/, '');
+        const label = (id.startsWith('stom-') ? 'Стом. ' : '') + (id.startsWith('credit-') ? 'Зачёт ' + clean.replace(/^Зачёт\s*·\s*/, '') : 'Коллоквиум ' + clean.split(' · ')[0]);
+        return s.studied ? { id, label, current: id === COLLOQUIUM.id, ...s } : null;
+      }).filter(Boolean);
+    },
     removeFavorite(id, qid) {
       const modules = window.COLLOQUIUM_MODULES || { [COLLOQUIUM.id]: COLLOQUIUM };
       const module = modules[id];
@@ -706,6 +737,9 @@
       pool = pool.filter((q) => progressOf(q.id).attempts === 0);
     } else if (scope === 'learning') {
       pool = pool.filter((q) => progressOf(q.id).streak < 2);
+    } else if (scope === 'due') {
+      const R = review();
+      pool = R ? R.dueList(pool, (q) => progressOf(q.id), Date.now()) : [];
     }
 
     if (opts.shuffle) pool = utils.shuffle(pool);
@@ -714,8 +748,11 @@
       pool = utils.shuffle(pool).sort((a, b) => {
         const pa = progressOf(a.id);
         const pb = progressOf(b.id);
-        const wa = pa.last === 'wrong' ? 0 : pa.attempts === 0 ? 1 : pa.streak >= 2 ? 3 : 2;
-        const wb = pb.last === 'wrong' ? 0 : pb.attempts === 0 ? 1 : pb.streak >= 2 ? 3 : 2;
+        // Ошибки → пора повторить → новые → в работе → закреплённые.
+        const R = review(), now = Date.now();
+        const weight = (p) => p.last === 'wrong' ? 0 : R && p.attempts && R.isDue(p, now) ? 1 : p.attempts === 0 ? 2 : p.streak >= 2 ? 4 : 3;
+        const wa = weight(pa);
+        const wb = weight(pb);
         if (wa !== wb) return wa - wb;
         return pa.attempts - pb.attempts;
       });

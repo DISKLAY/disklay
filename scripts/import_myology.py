@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """Extract the supplied myology lists and page references, preserving originals.
-Requires PyMuPDF and Pillow. Run from repository root.
+Requires PyMuPDF and Pillow. Run from repository root:
+    python3 scripts/import_myology.py /путь/к/папке/с/pdf
+The folder must contain skills-list.pdf, skills-variant-1.pdf, skills-variant-2.pdf,
+questions-list.pdf and questions-source.pdf. The PDFs are not stored in the
+repository (removed in December 2026); get them from the material owner.
+Page previews are still written to assets/anatomy/myology/.
 """
 from pathlib import Path
-import json,re
+import json,re,sys
 import pymupdf as fitz
 ROOT=Path(__file__).resolve().parents[1]
-base=ROOT/'assets/anatomy/myology'
+assets=ROOT/'assets/anatomy/myology'
+base=Path(sys.argv[1]) if len(sys.argv)>1 else assets
+if not (base/'skills-list.pdf').exists():sys.exit(f'Нет {base}/skills-list.pdf. Исходные PDF в репозитории не хранятся (удалены в декабре 2026): получите их у владельца материалов.')
 
 def clean(s): return re.sub(r'\s+',' ',s).strip()
 def norm(s): return re.sub(r'[^a-z0-9]+',' ',s.lower()).strip()
@@ -76,13 +83,13 @@ for variant,doc in enumerate(variant_docs,1):
  rows=[]
  for p in doc:
   rows.append({'page':p.number+1,'text':clean(p.get_text())})
-  out=base/f'variant-{variant}-pages'/f'{p.number+1:02}.webp';out.parent.mkdir(exist_ok=True)
+  out=assets/f'variant-{variant}-pages'/f'{p.number+1:02}.webp';out.parent.mkdir(exist_ok=True)
   pix=p.get_pixmap(matrix=fitz.Matrix(1.35,1.35),alpha=False)
   from PIL import Image
   Image.frombytes('RGB',[pix.width,pix.height],pix.samples).save(out,format='WEBP',quality=78,method=5)
  variant_pages.append(rows)
 for p in source:
- out=base/'question-pages'/f'{p.number+1:02}.webp';out.parent.mkdir(exist_ok=True)
+ out=assets/'question-pages'/f'{p.number+1:02}.webp';out.parent.mkdir(exist_ok=True)
  pix=p.get_pixmap(matrix=fitz.Matrix(1.35,1.35),alpha=False)
  from PIL import Image
  Image.frombytes('RGB',[pix.width,pix.height],pix.samples).save(out,format='WEBP',quality=80,method=5)

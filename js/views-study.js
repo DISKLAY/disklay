@@ -59,7 +59,8 @@
 
   function scopeCards(selected) {
     const items = [
-      { id: 'smart', title: 'Умная очередь', text: 'Сначала ошибки и новые вопросы', icon: 'sparkles' },
+      { id: 'due', title: 'На сегодня', text: 'Интервальное повторение: то, что пора вспомнить', icon: 'clock' },
+      { id: 'smart', title: 'Умная очередь', text: 'Ошибки, затем «пора повторить» и новые', icon: 'sparkles' },
       { id: 'learning', title: 'Не освоено', text: 'Всё, что ещё не закреплено', icon: 'target' },
       { id: 'favorites', title: 'Избранные', text: 'Отмеченные вопросы выбранных тем', icon: 'star' },
       { id: 'wrong', title: 'Только ошибки', text: 'Вопросы с неверными ответами', icon: 'mistakes' },
@@ -131,8 +132,9 @@
       '</div>' +
       '</section>';
 
-    // Незаконченный тест — первое, что видно после шапки.
+    // Незаконченный тест — первое, что видно после шапки, затем повторение на сегодня.
     html += resumeBanner();
+    html += reviewBanner(true);
 
     if (AT.leaderboardInviteMarkup) html += AT.leaderboardInviteMarkup('anatomy');
 
@@ -303,6 +305,28 @@
       '<span class="topic__go">' + icon('chevronRight') + '</span></a>';
   }
 
+  /* Повторение на сегодня: текущая база + сколько ждёт в других базах.
+     quiet — показывать «всё повторено», когда очередь пуста (на главной). */
+  function reviewBanner(quiet) {
+    const summary = analytics.reviewSummary ? analytics.reviewSummary() : { due: 0, studied: 0, tomorrow: 0 };
+    const others = AT.portfolio && AT.portfolio.reviewByModule ? AT.portfolio.reviewByModule().filter((r) => !r.current && r.due) : [];
+    const elsewhere = others.length
+      ? '<span class="review-elsewhere">В других базах: ' + others.map((r) => esc(r.label) + ' — ' + r.due).join(', ') + ' · переключить в <a href="#/tests">Базах</a></span>'
+      : '';
+    if (summary.due) {
+      const minutes = Math.max(1, Math.round(summary.due * 0.4));
+      return '<div class="banner banner--review" data-review-banner>' +
+        '<span class="banner__icon">' + icon('clock') + '</span>' +
+        '<span class="banner__body"><strong>Повторение на сегодня: ' + summary.due + ' ' + utils.plural(summary.due, 'вопрос', 'вопроса', 'вопросов') + '</strong>' +
+        '<span>Около ' + minutes + ' мин. Верные ответы возвращаются через 1, 3, 7… дней, ошибки — в тот же день.</span>' + elsewhere + '</span>' +
+        '<a class="banner__cta" href="#/train?scope=due" data-review-start>Повторить' + icon('chevronRight') + '</a></div>';
+    }
+    if (!quiet || !summary.studied) return others.length ? '<div class="banner banner--review banner--quiet" data-review-banner><span class="banner__icon">' + icon('clock') + '</span><span class="banner__body"><strong>В этой базе на сегодня всё повторено</strong>' + elsewhere + '</span></div>' : '';
+    return '<div class="banner banner--review banner--quiet" data-review-banner><span class="banner__icon">' + icon('check') + '</span>' +
+      '<span class="banner__body"><strong>На сегодня всё повторено</strong><span>' +
+      (summary.tomorrow ? 'Завтра вернутся ' + summary.tomorrow + ' ' + utils.plural(summary.tomorrow, 'вопрос', 'вопроса', 'вопросов') + '.' : 'Можно взять новые вопросы.') + '</span>' + elsewhere + '</span></div>';
+  }
+
   function resumeBanner(cta) {
     const active = AT.currentSession();
     if (active) {
@@ -330,12 +354,14 @@
     const intro = onboarding
       ? '<div class="banner banner--onboarding" role="status"><span class="banner__icon">' + icon(next === 'skills' ? 'anatomy' : 'tests') + '</span><span class="banner__body"><strong>Сначала выберите базу</strong><span>Тесты, экзамен и навыки привязаны к базе. После выбора сразу откроются ' + (next === 'skills' ? 'практические навыки' : 'тесты') + '.</span></span></div>'
       : '';
+    const reviewDue = {};
+    if (AT.portfolio && AT.portfolio.reviewByModule) AT.portfolio.reviewByModule().forEach((r) => { if (r.due) reviewDue[r.id] = r.due; });
     const html = '<div class="view tests-view"><header class="tests-head"><div><span class="tests-head__eyebrow">АНАТОМИЯ</span><h1>Базы</h1></div><div class="tests-head__mark" aria-hidden="true">'+icon('book')+'</div></header>' + intro + (onboarding ? '' : resumeBanner()) + '<div class="test-groups">' + groups.map((group, index) =>
       '<details class="test-group"'+(group.contains(select.selectedOptions[0])?' open':'')+'><summary><span class="test-group__number" aria-hidden="true">'+utils.pad(index+1)+'</span><span class="test-group__heading"><strong>'+esc(group.label)+'</strong><small>'+group.children.length+' '+utils.plural(group.children.length,'раздел','раздела','разделов')+'</small></span><span class="test-group__chevron" aria-hidden="true">⌄</span></summary><div class="test-group__items">'+Array.from(group.children).map(option => {
         const module=window.COLLOQUIUM_MODULES && window.COLLOQUIUM_MODULES[option.value];
         const credit=option.value.startsWith('credit-'),parts=option.textContent.replace(/^Стом\s*·\s*/,'').split(' · ');
         const label=credit?'Зачёт':'Коллоквиум '+parts[0],title=parts.slice(1).join(' · '),total=module&&module.questions?module.questions.length:0;
-        return '<button type="button" class="test-base'+(option.value===select.value&&!onboarding?' is-current':'')+(credit?' test-base--credit':'')+'" data-test-base="'+esc(option.value)+'"><span class="test-base__badge" aria-hidden="true">'+(credit?'✓':esc(parts[0]))+'</span><span class="test-base__text"><span class="test-base__label">'+esc(label)+'</span><strong>'+esc(title)+'</strong>'+(total?'<small>'+total+' '+utils.plural(total,'вопрос','вопроса','вопросов')+(onboarding&&next==='skills'&&AT.materialsFor(option.value).skills.length?' · есть навыки':'')+'</small>':'')+'</span><span class="test-base__arrow" aria-hidden="true">→</span></button>';
+        return '<button type="button" class="test-base'+(option.value===select.value&&!onboarding?' is-current':'')+(credit?' test-base--credit':'')+'" data-test-base="'+esc(option.value)+'"><span class="test-base__badge" aria-hidden="true">'+(credit?'✓':esc(parts[0]))+'</span><span class="test-base__text"><span class="test-base__label">'+esc(label)+'</span><strong>'+esc(title)+'</strong>'+(total?'<small>'+total+' '+utils.plural(total,'вопрос','вопроса','вопросов')+(onboarding&&next==='skills'&&AT.materialsFor(option.value).skills.length?' · есть навыки':'')+(reviewDue[option.value]?' · <span class="test-base__due">повторить: '+reviewDue[option.value]+'</span>':'')+'</small>':'')+'</span><span class="test-base__arrow" aria-hidden="true">→</span></button>';
       }).join('')+'</div></details>'
     ).join('')+'</div></div>';
     return {title:'Базы',html,mount(root){root.querySelectorAll('[data-test-base]').forEach(button=>button.addEventListener('click',()=>{
@@ -357,6 +383,7 @@
     const active = AT.currentSession();
     html += pageHead('Тесты', AT.keyApi.count() === 0 ? 'Ключа у этой базы нет — работайте с самооценкой.' : '');
     html += resumeBanner('Продолжить тест');
+    if (s.scope !== 'due') html += reviewBanner(false);
     html += '<div class="panel">' +
       '<div class="panel__block"><div class="panel__label">Темы</div>' +
       topicChips(s.topics, 'toggle-topic-train') +
@@ -483,7 +510,7 @@
       ids,
       scope,
       topicIds: s.topics,
-      label: (scope === 'favorites' ? 'Избранное · ' : '') + sessionLabel(s.topics),
+      label: (scope === 'favorites' ? 'Избранное · ' : scope === 'due' ? 'Повторение на сегодня · ' : '') + sessionLabel(s.topics),
     });
     AT.go('#/run');
   }
@@ -598,6 +625,12 @@
       '</div></div>';
   }
 
+  // «Сообщить об ошибке»: окно открывает js/feedback.js по data-feedback.
+  function reportButton(q) {
+    return '<button type="button" class="favorite-button report-button" data-feedback="question" data-qid="' + esc(q.id) + '" aria-label="Сообщить об ошибке в вопросе" title="Сообщить об ошибке в вопросе">' +
+      icon('flag') + '</button>';
+  }
+
   function favoriteButton(q) {
     const selected = AT.annotations.isFavorite(q.id);
     const text = selected ? 'Убрать из избранного' : 'В избранное';
@@ -653,7 +686,7 @@
       (q.sourcePage ? '<span class="badge">PDF: стр. ' + esc(q.sourcePage) + ', № ' + esc(q.sourceNumber) + '</span>' : '') +
       '<span class="badge badge--soft">' + esc(section || topic.title) + '</span>' +
       (hint ? '<span class="badge badge--accent">верных: ' + answer.answers.length + '</span>' : '') +
-      keyWarningBadge(q) + favoriteButton(q) + '</div>' +
+      keyWarningBadge(q) + favoriteButton(q) + reportButton(q) + '</div>' +
       '<h2 class="question__text">' + esc(q.text) + '</h2>' +
       '<div class="options">';
 
@@ -1099,7 +1132,7 @@
         '</summary>' +
         '<div class="review__body">' +
         '<div class="review__meta"><span class="badge badge--soft">' + esc((session.sectionOf && session.sectionOf[q.id]) || topic.title) + '</span>' +
-        '<span class="badge">№ ' + esc(q.num) + '</span>' + keyWarningBadge(q) + favoriteButton(q) + '</div>' +
+        '<span class="badge">№ ' + esc(q.num) + '</span>' + keyWarningBadge(q) + favoriteButton(q) + reportButton(q) + '</div>' +
         '<div class="review__cols">' +
         '<div><span class="feedback__label">Правильный ответ</span>' +
         (answer

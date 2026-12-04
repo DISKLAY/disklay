@@ -4,13 +4,16 @@
 Requires PyMuPDF. It preserves the source wording, emphasis, lists and examples;
 only physical line wrapping is normalized. Illustrations remain available on the
 original-page previews. Review the source rather than treating this as medical editing.
+Usage: python3 scripts/extract_oral_theory.py /path/to/colloquium-1-oral-theory.pdf
+The PDF is not stored in the repository (removed in December 2026).
 """
-import json, re
+import json, re, sys
 from pathlib import Path
 import pymupdf as fitz
 
 ROOT=Path(__file__).resolve().parents[1]
-PDF=ROOT/'assets/anatomy/colloquium-1-oral-theory.pdf'
+PDF=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'assets/anatomy/colloquium-1-oral-theory.pdf'
+if not PDF.exists():sys.exit(f'Нет {PDF}. Исходные PDF в репозитории не хранятся (удалены в декабре 2026): получите их у владельца материалов.')
 DATA=ROOT/'js/anatomy-oral-data.js'
 OUT=ROOT/'js/anatomy-oral-source.js'
 PREVIEWS=ROOT/'assets/anatomy/oral-source-pages'

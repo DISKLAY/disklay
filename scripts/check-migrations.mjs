@@ -49,6 +49,8 @@ try {
     for (const role of ['anon', 'authenticated']) {
       await assert.rejects(() => asRole(role, 'select * from public.medzo_study_sync'), /permission denied/);
       await assert.rejects(() => asRole(role, `select public.medzo_delete_account_data('1')`), /permission denied/);
+      await assert.rejects(() => asRole(role, 'select * from public.medzo_feedback'), /permission denied/);
+      await assert.rejects(() => asRole(role, `select public.medzo_feedback_submit('bug','текст','{}',null,'${'a'.repeat(32)}')`), /permission denied/);
       await assert.rejects(() => asRole(role, `select public.medzo_password_allow('login','student','${'a'.repeat(32)}')`), /permission denied/);
     }
   });
@@ -138,6 +140,58 @@ try {
     assert.equal(await count(`select count(*) n from public.medzo_password_accounts`), 0);
     assert.equal(await count(`select count(*) n from public.medzo_study_sync where user_id='${pid}'`), 0);
     await assert.rejects(() => asRole('service_role', `select public.medzo_delete_account_data('drop table')`), /Invalid user/);
+  });
+
+  const submit = async (client, { kind = 'question', message = 'Неверный ключ', context = '{}', user = null } = {}) =>
+    (await asRole('service_role', 'select public.medzo_feedback_submit($1,$2,$3,$4,$5) as id', [kind, message, context, user, client])).rows[0].id;
+
+  await check('обратная связь: приём, лимит 5 за 10 минут на клиента, другой клиент не задет', async () => {
+    const F = 'f'.repeat(32), E = 'e'.repeat(32);
+    for (let i = 0; i < 5; i++) assert.ok(await submit(F), 'сообщение ' + (i + 1));
+    assert.equal(await submit(F), null, 'шестое за 10 минут отклонено');
+    assert.ok(await submit(E, { kind: 'idea', message: 'Добавьте тёмную тему', user: '111', context: '{"route":"#/run","base":"1"}' }));
+    const row = (await q(`select kind,message,context,user_id,status from public.medzo_feedback where client=$1`, [E])).rows[0];
+    assert.equal(row.kind, 'idea');
+    assert.equal(row.status, 'new');
+    assert.equal(row.user_id, '111');
+    assert.equal(row.context.base, '1');
+    // Суточный лимит: 20 сообщений, считая старые.
+    await q(`update public.medzo_feedback set created_at=now()-interval '2 hours' where client=$1`, [F]);
+    for (let i = 0; i < 5; i++) assert.ok(await submit(F));
+    await q(`update public.medzo_feedback set created_at=now()-interval '3 hours' where client=$1`, [F]);
+    for (let i = 0; i < 5; i++) assert.ok(await submit(F));
+    await q(`update public.medzo_feedback set created_at=now()-interval '4 hours' where client=$1`, [F]);
+    for (let i = 0; i < 5; i++) assert.ok(await submit(F));
+    await q(`update public.medzo_feedback set created_at=now()-interval '5 hours' where client=$1`, [F]);
+    assert.equal(await submit(F), null, '21-е за сутки отклонено');
+  });
+
+  await check('обратная связь: проверки таблицы отклоняют мусор', async () => {
+    const D = 'd'.repeat(32);
+    await assert.rejects(() => submit(D, { kind: 'spam' }), /check constraint/);
+    await assert.rejects(() => submit(D, { message: 'a' }), /check constraint/);
+    await assert.rejects(() => submit(D, { message: 'я'.repeat(2001) }), /check constraint/);
+    await assert.rejects(() => submit(D, { context: '[]' }), /check constraint/);
+    await assert.rejects(() => submit(D, { user: 'admin' }), /check constraint/);
+    await assert.rejects(() => submit('not-a-hash'), /Invalid client/);
+  });
+
+  await check('обратная связь: общий лимит 300 в час', async () => {
+    await q(`delete from public.medzo_feedback`);
+    await q(`insert into public.medzo_feedback(kind,message,client) select 'bug','Массовая рассылка',lpad(to_hex(g),32,'0') from generate_series(1,300) g`);
+    assert.equal(await submit('9'.repeat(32)), null);
+    await q(`update public.medzo_feedback set created_at=now()-interval '2 hours'`);
+    assert.ok(await submit('9'.repeat(32)));
+  });
+
+  await check('удаление аккаунта обезличивает его обратную связь', async () => {
+    await q(`delete from public.medzo_feedback`);
+    await submit('7'.repeat(32), { user: '444' });
+    await submit('8'.repeat(32), { user: '555' });
+    await asRole('service_role', `select public.medzo_delete_account_data('444')`);
+    const rows = (await q(`select user_id,message from public.medzo_feedback order by client`)).rows;
+    assert.deepEqual(rows.map((r) => r.user_id), [null, '555']);
+    assert.equal(rows[0].message, 'Неверный ключ', 'текст сохранён');
   });
 
   await db.end();

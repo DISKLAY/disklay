@@ -3,7 +3,7 @@ const { chromium } = require('./audit-browser.cjs');
 const BASE_URL = process.env.AUDIT_BASE_URL || 'http://127.0.0.1:8001/';
 const cases = process.env.AUDIT_ZOOM_ONLY ? [{width:390, zoom:2}] : [195, 240, 320, 375, 768, 1001, 1024, 1100, 1101, 1280, 1600].map(width => ({ width, zoom: 1 }));
 if (!process.env.AUDIT_ZOOM_ONLY) cases.push({ width: 390, zoom: 2 });
-const routes = ['', 'train', 'exam', 'mistakes', 'portfolio', 'stats', 'rewards', 'key', 'settings', 'dungeon', 'histology'];
+const routes = ['', 'tests', 'train', 'exam', 'mistakes', 'theory', 'portfolio', 'stats', 'rewards', 'profile', 'settings?section=key', 'settings', 'histology'];
 
 (async () => {
   const browser = await chromium.launch({
@@ -22,9 +22,14 @@ const routes = ['', 'train', 'exam', 'mistakes', 'portfolio', 'stats', 'rewards'
       await page.goto(BASE_URL);
       async function route(name) {
         await page.evaluate(name => { location.hash = '#/' + name; }, name);
-        await page.waitForFunction(name => window.AT && AT.route() === (name || 'dashboard'), name);
-        if (name === 'dungeon') await page.waitForSelector('.dg-tabs');
+        await page.waitForFunction(name => window.AT && AT.route() === (name.split('?')[0] || 'dashboard'), name);
         if (name === 'histology') await page.waitForSelector('.histo-setup');
+      }
+      // Restarting over an unfinished histology session asks for confirmation.
+      async function startHisto(selector) {
+        await page.locator(selector).click();
+        const ok = page.locator('.modal [data-modal="ok"]');
+        await ok.waitFor({ timeout: 700 }).then(() => ok.click(), () => {});
       }
       async function scan(label) {
         await page.waitForTimeout(100);
@@ -32,15 +37,20 @@ const routes = ['', 'train', 'exam', 'mistakes', 'portfolio', 'stats', 'rewards'
           const viewport = document.documentElement.clientWidth, found = [], seen = new Set();
           if (document.documentElement.scrollWidth > viewport + 1) found.push('страница шире окна');
           for (const el of document.querySelectorAll('body *')) {
-            if (el.closest('svg, .germ-squad-flight, .skip-link, .dg-path-line')) continue;
+            if (el.closest('svg, .germ-squad-flight, .skip-link')) continue;
             const horizontalRail = el.closest('.course-sidebar:not(.is-expanded) #courseSidebarContents');
             if (horizontalRail && getComputedStyle(horizontalRail).overflowX === 'auto') continue;
+            // Screen-reader-only text is 1×1 px with clipped overflow by design.
+            if (el.closest('.visually-hidden')) continue;
+            // Tab strips (training strip, histology tabs) scroll horizontally on
+            // phones: items past the edge are reachable by scrolling the strip.
+            let rail = el.parentElement, inRail = false;
+            while (rail && rail !== document.body) { const ox = getComputedStyle(rail).overflowX; if (ox === 'auto' || ox === 'scroll') { inRail = true; break; } rail = rail.parentElement; }
+            if (inRail) continue;
             const style = getComputedStyle(el), rect = el.getBoundingClientRect();
             if (style.display === 'none' || style.visibility === 'hidden' || rect.width < 1 || rect.height < 1) continue;
             // These are deliberately scrollable, or use ellipsis/native input rendering.
-            const helpPanel = el.closest('.dg-info-panel');
-            if (helpPanel && !helpPanel.closest('details').open) continue;
-            if ((helpPanel && el !== helpPanel) || el.closest('.code-hint, .course-toggle__current') || el.tagName === 'INPUT') continue;
+            if (el.closest('.code-hint, .course-toggle__current') || el.tagName === 'INPUT') continue;
             const name = `${el.tagName}.${String(el.className).replace(/\s+/g, '.')}`;
             const sidebar = el.closest('.course-sidebar');
             const sidebarRect = sidebar && sidebar.getBoundingClientRect();
@@ -65,7 +75,7 @@ const routes = ['', 'train', 'exam', 'mistakes', 'portfolio', 'stats', 'rewards'
       for (const name of routes) {
         await route(name);
         await scan(name || 'dashboard');
-        if (name === 'key') {
+        if (name === 'settings?section=key') {
           await page.locator('.key-advanced').evaluate(el => { el.open = true; });
           await scan('key-import');
         }
@@ -73,7 +83,7 @@ const routes = ['', 'train', 'exam', 'mistakes', 'portfolio', 'stats', 'rewards'
           await page.locator('#courseToggle').click();
           await scan('histology-sidebar');
           await page.locator('#courseToggle').click();
-          await page.locator('[data-histo="start"]').click();
+          await startHisto('[data-histo="start"]');
           await page.waitForSelector('.histo-image img');
           await scan('histology-choice');
           await page.locator('.histo-image__open').click();
@@ -89,14 +99,14 @@ const routes = ['', 'train', 'exam', 'mistakes', 'portfolio', 'stats', 'rewards'
             await page.locator('.histo-review summary').click();
             await scan('histology-annotated');
           }
-          await page.locator('[data-histo="setup"]').click();
+          await page.locator('[data-histo="setup"]:visible, #focusExit:visible').first().click();
           await page.locator('[data-histo="mode"][data-value="text"]').click();
-          await page.locator('[data-histo="start"]').click();
+          await startHisto('[data-histo="start"]');
           await scan('histology-input');
           await page.locator('#histoAnswer').fill('Неоднозначный ответ');
           await page.locator('[data-histo-form] button[type="submit"]').click();
           await scan('histology-self-check');
-          await page.locator('[data-histo="setup"]').click();
+          await page.locator('[data-histo="setup"]:visible, #focusExit:visible').first().click();
           for (const tab of ['errors', 'stats', 'atlas', 'structures']) {
             await page.locator(`[data-histo="section"][data-value="${tab}"]`).click();
             await scan('histology-' + tab);
@@ -111,7 +121,7 @@ const routes = ['', 'train', 'exam', 'mistakes', 'portfolio', 'stats', 'rewards'
               await page.waitForSelector('.histo-image-dialog', {state: 'detached'});
             }
           }
-          await page.locator('[data-histo="structure-start"]').click();
+          await startHisto('[data-histo="structure-start"]');
           await page.waitForSelector('.histo-structure-image img');
           await scan('histology-structure-point');
           await page.locator('[data-histo="structure-zoom"]').click();
@@ -122,38 +132,23 @@ const routes = ['', 'train', 'exam', 'mistakes', 'portfolio', 'stats', 'rewards'
           await page.locator('.histo-marker-choice').first().click();
           await page.locator('[data-histo="structure-check"]').click();
           await scan('histology-structure-feedback');
-          await page.locator('[data-histo="structure-setup"]').click();
+          await page.locator('[data-histo="structure-setup"]:visible, #focusExit:visible').first().click();
           await page.locator('[data-histo="structure-mode"][data-value="name"]').click();
-          await page.locator('[data-histo="structure-start"]').click();
+          await startHisto('[data-histo="structure-start"]');
           await scan('histology-structure-name');
           await page.locator('[data-histo="structure-option"]').first().click();
           await page.locator('[data-histo="structure-check"]').click();
           await scan('histology-structure-name-feedback');
+          // The run is a focus screen on phones: leave it before switching sections.
+          await page.locator('[data-histo="structure-setup"]:visible, #focusExit:visible').first().click();
           await page.locator('[data-histo="section"][data-value="theory"]').click();
           await page.waitForSelector('[data-theory-filter]');
           await scan('histology-theory-setup');
-          await page.locator('[data-histo="theory-start"]').click();
+          await startHisto('[data-histo="theory-start"]');
           await scan('histology-theory-question');
           await page.locator('[data-histo="theory-select"]').first().click();
           await page.locator('[data-histo="theory-check"]').click();
           await scan('histology-theory-feedback');
-        }
-        if (name === 'dungeon') {
-          for (const tab of ['shop', 'bestiary', 'camp']) {
-            await page.locator(`[data-dg="section"][data-id="${tab}"]`).click();
-            await scan('dungeon-' + tab);
-          }
-          await page.locator('.dg-map-heading summary').click();
-          await scan('dungeon-map-help');
-          await page.locator('.dg-map-heading summary').click();
-          await page.locator('[data-dg="start"]').click();
-          await page.waitForSelector('.dg-option');
-          await scan('dungeon-battle');
-          await page.locator('.dg-arsenal-heading summary').click();
-          await scan('dungeon-battle-help');
-          await page.locator('.dg-arsenal-heading summary').click();
-          await page.locator('.dg-monster-trait--compact summary').click();
-          await scan('dungeon-monster-help');
         }
       }
       await page.evaluate(() => {
@@ -186,7 +181,7 @@ const routes = ['', 'train', 'exam', 'mistakes', 'portfolio', 'stats', 'rewards'
       if (!sidebarFits) failures.push(`${width}px (zoom ${zoom}): боковая панель или её кнопка закрытия за экраном`);
       await page.locator('#courseToggle').click();
       if (width === 1024 && zoom === 1) {
-        for (const destination of ['dungeon', 'key', 'settings']) {
+        for (const destination of ['theory', 'portfolio', 'stats']) {
           await page.locator('#courseToggle').click();
           await page.locator(`#anatomySidebar [data-sidebar-route="${destination}"]`).click();
           await page.waitForFunction(name => AT.route() === name, destination);

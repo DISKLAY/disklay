@@ -1,24 +1,5 @@
-# Аудиты, которые падают и на main (декабрь 2026): написаны под прежнюю
-# разметку/навигацию. npm run audit их пропускает, npm run audit -- --all
-# запускает всё. Починили аудит — удалите строку, CI начнёт его проверять.
-audit-anatomy-oral.cjs
-audit-anatomy-skills.cjs
-audit-anatomy-training-nav.cjs
-audit-auto-sync.cjs
-audit-histology-hero-icon.cjs
-audit-histology-return.cjs
-audit-leaderboard.cjs
-audit-mobile-layout.cjs
-audit-mobile-nav-courses.cjs
-audit-myology-sync.cjs
-audit-myology.cjs
-audit-nav-themes.cjs
-audit-navigation.cjs
-audit-oral-sync.cjs
-audit-password-login.cjs
-audit-patriotic-intro.cjs
-audit-profile-photo.cjs
-audit-profile.cjs
-audit-telegram-auto-sync.cjs
-audit-tests-skills.cjs
-audit-topbar-profile.cjs
+# Аудиты, которые временно не проходят и пропускаются в npm run audit
+# (npm run audit -- --all запускает всё). По одному имени файла на строку.
+# Декабрь 2026: все прежние 21 поломки починены, список пуст — CI проверяет
+# каждый аудит. Если аудит пришлось временно отключить, добавьте его сюда
+# вместе с причиной в комментарии и issue на починку.

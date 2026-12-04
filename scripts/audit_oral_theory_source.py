@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Character coverage check against the supplied PDF (requires PyMuPDF)."""
-import collections,json,re,unicodedata
+"""Character coverage check against the supplied PDF (requires PyMuPDF).
+Usage: python3 scripts/audit_oral_theory_source.py /path/to/colloquium-1-oral-theory.pdf
+The PDF is not stored in the repository (removed in December 2026)."""
+import collections,json,re,sys,unicodedata
 from pathlib import Path
 import pymupdf
 root=Path(__file__).resolve().parents[1]
 raw=(root/'js/anatomy-oral-source.js').read_text(encoding='utf8').split('=',1)[1].strip().removesuffix(';')
-sections=json.loads(raw);pdf=pymupdf.open(root/'assets/anatomy/colloquium-1-oral-theory.pdf')
+pdf_path=Path(sys.argv[1]) if len(sys.argv)>1 else root/'assets/anatomy/colloquium-1-oral-theory.pdf'
+if not pdf_path.exists():sys.exit(f'Нет {pdf_path}. Исходные PDF в репозитории не хранятся (удалены в декабре 2026): получите их у владельца материалов.')
+sections=json.loads(raw);pdf=pymupdf.open(pdf_path)
 def chars(s):
  return collections.Counter(c for c in unicodedata.normalize('NFC',s).lower() if c.isalnum())
 original=''.join(page.get_text() for page in pdf[3:]);out=[]

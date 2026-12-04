@@ -48,3 +48,6 @@ verify_jwt = false
 
 [functions.medzo-bot]
 verify_jwt = false
+
+[functions.medzo-feedback]
+verify_jwt = false

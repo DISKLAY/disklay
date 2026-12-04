@@ -1,0 +1,102 @@
+/* Behavioural tests: the real app in jsdom (tests/helpers/app-dom.cjs).
+   They check what the user sees after navigating, not how the source looks. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { bootApp } = require('./helpers/app-dom.cjs');
+
+const strip = (app) => app.$$('.anatomy-training-nav a').map((a) => a.textContent);
+const current = (app, selector) => app.$$(selector + '[aria-current="page"]').map((a) => a.getAttribute('data-sidebar-route') || a.textContent);
+
+test('выбор базы в «Базах» сохраняется, ведёт к тестам и меняет ленту тренировки', async () => {
+  let app = await bootApp({ hash: '#/tests' });
+  try {
+    assert.deepEqual(strip(app), ['Базы', 'Тесты', 'Экзамен', 'Навыки', 'Билеты', 'Ошибки']);
+    app.click('[data-test-base="2"]');
+    // Другой банк вопросов подключается перезагрузкой страницы.
+    await app.waitFor(() => app.reloadRequested, { message: 'перезагрузка' });
+    assert.equal(app.window.localStorage.getItem('anatomy-colloquium-selected'), '2');
+    assert.equal(app.window.location.hash, '#/train');
+    app = await app.reloaded();
+    await app.waitFor(() => app.$('[data-topic-picker]'), { message: 'экран тестов' });
+    assert.equal(app.window.AT.colloquium.id, '2');
+    // У второй базы нет билетов и пробного экзамена — в ленте их тоже нет.
+    assert.deepEqual(strip(app), ['Базы', 'Тесты', 'Навыки', 'Ошибки']);
+    assert.deepEqual(current(app, '.anatomy-training-nav a'), ['Тесты']);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('билеты из ленты тренировки остаются тренировкой, а из «Теории» — теорией', async () => {
+  const app = await bootApp({ hash: '#/tests' });
+  try {
+    app.click(app.$$('.anatomy-training-nav a').find((a) => a.textContent === 'Билеты'));
+    await app.waitFor(() => app.$('#oral-ticket'), { message: 'экран билетов' });
+    assert.equal(app.window.location.hash, '#/anatomy-oral?section=tickets');
+    assert.deepEqual(current(app, '.anatomy-training-nav a'), ['Билеты'], 'лента на месте, «Билеты» отмечены');
+    assert.deepEqual(current(app, '#anatomySidebar [data-sidebar-route]'), ['tests']);
+
+    await app.go('#/theory?section=cards');
+    const link = app.$$('.theory-card').find((a) => /Билеты/.test(a.textContent));
+    assert.equal(link.getAttribute('href'), '#/anatomy-oral?section=tickets&from=theory');
+    await app.go(link.getAttribute('href'));
+    await app.waitFor(() => app.$('#oral-ticket'));
+    assert.equal(app.$$('.anatomy-training-nav').length, 0, 'в теории нет ленты тренировки');
+    assert.deepEqual(current(app, '#anatomySidebar [data-sidebar-route]'), ['theory']);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('«Теория» показывает все материалы при любой выбранной базе', async () => {
+  const seen = {};
+  for (const base of ['1', '2', 'credit-1', '7']) {
+    const app = await bootApp({ hash: '#/theory', storage: { 'anatomy-colloquium-selected': base } });
+    try {
+      seen[base] = {};
+      for (const tab of ['notes', 'skills', 'cards']) {
+        await app.go('#/theory?section=' + tab);
+        seen[base][tab] = app.$$('.theory-card').map((a) => a.getAttribute('href'));
+      }
+      assert.deepEqual(app.errors, []);
+    } finally { app.close(); }
+  }
+  assert.equal(seen['1'].notes.length, 2);
+  assert.equal(seen['1'].skills.length, 2);
+  assert.equal(seen['1'].cards.length, 2);
+  for (const base of ['2', 'credit-1', '7']) assert.deepEqual(seen[base], seen['1'], 'база ' + base);
+});
+
+test('навыки тренировки зависят от базы, навыки из «Теории» открываются всегда', async () => {
+  const app = await bootApp({ hash: '#/anatomy-skills', storage: { 'anatomy-colloquium-selected': '7' } });
+  try {
+    assert.match(app.text('#app'), /Практических навыков нет в базе/);
+    assert.ok(app.$('#app a[href="#/theory?section=skills"]'), 'есть путь к навыкам в теории');
+    assert.ok(!app.$$('.anatomy-training-nav a').some((a) => a.textContent === 'Навыки'), 'у базы без навыков нет вкладки');
+    await app.go('#/anatomy-skills?colloquium=2&from=theory');
+    await app.waitFor(() => app.$('[data-ps="start"], .ps-builder, .myo-view'), { message: 'навыки миологии' });
+    assert.doesNotMatch(app.text('#app'), /нет в базе/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('старая ссылка #/key ведёт в настройки ключа', async () => {
+  const app = await bootApp({ hash: '#/key' });
+  try {
+    await app.waitFor(() => app.window.location.hash === '#/settings?section=key', { message: 'редирект' });
+    await app.waitFor(() => app.$('.key-item'), { message: 'ключ в настройках' });
+    assert.equal(app.$$('#anatomySidebar [data-sidebar-route].is-active').length, 0);
+  } finally { app.close(); }
+});
+
+test('на телефоне чтение конспекта — фокус-режим с выходом в «Теорию»', async () => {
+  const app = await bootApp({ hash: '#/theory?section=notes', phone: true });
+  try {
+    await app.go('#/anatomy-oral?section=notes');
+    await app.waitFor(() => app.$('#focusExit'), { message: 'кнопка выхода' });
+    assert.ok(app.document.documentElement.classList.contains('focus-mode'));
+    app.click('#focusExit');
+    await app.waitFor(() => app.window.location.hash.startsWith('#/theory'), { message: 'выход в теорию' });
+    await app.settle();
+    assert.equal(app.document.documentElement.classList.contains('focus-mode'), false);
+    assert.equal(app.$('#focusExit'), null);
+  } finally { app.close(); }
+});

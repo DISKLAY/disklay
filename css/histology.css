@@ -275,10 +275,6 @@
 .histo-extent line { stroke:#fff; stroke-width:2.4; vector-effect:non-scaling-stroke; filter:drop-shadow(0 0 2px var(--histo-marker)); }
 .histo-extent circle { fill:#fff; stroke:var(--histo-marker); stroke-width:.25; }
 
-.histo-atlas-sources { margin:16px 0; padding:12px 16px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); }
-.histo-atlas-sources summary { cursor:pointer; font-weight:700; }
-.histo-atlas-sources ul { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:8px 18px; padding-left:20px; }
-.histo-atlas-sources a { color:var(--primary); overflow-wrap:anywhere; }
 
 /* Компактные тематические списки тестов. */
 .histo-picker { position:relative; min-width:0; width:min(100%,320px); z-index:2; }

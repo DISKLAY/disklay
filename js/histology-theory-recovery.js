@@ -78,5 +78,5 @@
     ['h05','Нервная ткань','В каком слое коры мозжечка лежат тела клеток Пуркинье?','В ганглионарном слое','В белом веществе','В сосудистой оболочке','В слое эпидермиса','Тела клеток Пуркинье образуют ганглионарный слой между молекулярным и зернистым слоями.',3],
     ['p85','Нервная ткань','Какие клетки окружают тела нейронов спинномозгового узла?','Мантийные глиоциты','Остеобласты','Адипоциты','Хондроциты','Тела нейронов чувствительного узла окружены клетками-сателлитами, или мантийными глиоцитами.',3]
   ];
-  window.HistologyRecoveryTheory=rows.map(([slideId,topic,question,correct,b,c,d,explanation,col],i)=>({id:'rx'+String(i+1).padStart(3,'0'),slideId,topic,question,answers:[correct,b,c,d],explanation,source:'Контрольные вопросы по общей гистологии · '+col+'-й коллоквиум',sourceUrl:'assets/histology/sources/questions-'+col+'.pdf'}));
+  window.HistologyRecoveryTheory=rows.map(([slideId,topic,question,correct,b,c,d,explanation,col],i)=>({id:'rx'+String(i+1).padStart(3,'0'),slideId,topic,question,answers:[correct,b,c,d],explanation,source:'Контрольные вопросы по общей гистологии · '+col+'-й коллоквиум'}));
 })();

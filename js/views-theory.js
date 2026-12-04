@@ -47,7 +47,7 @@
       {
         badge: '1', title: 'Билеты', subtitle: '1 коллоквиум',
         text: '35 билетов: 10 навыков и 3 вопроса с фотографией оригинала.',
-        href: '#/anatomy-oral?section=tickets'
+        href: '#/anatomy-oral?section=tickets&from=theory'
       }
     ]
   };

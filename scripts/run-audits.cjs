@@ -4,6 +4,8 @@
  *   npm run audit -- profile leaderboard   — только с этими словами в имени
  *   npm run audit -- --all             — включая scripts/audits-known-broken.txt
  * Поднимает scripts/serve.cjs на свободном порту и передаёт AUDIT_BASE_URL.
+ * Лимит на один аудит — 6 минут (AUDIT_TIMEOUT_MS): mobile-layout обходит
+ * 12 ширин × 15 экранов и идёт около 4 минут.
  * Нужен Chromium: CHROMIUM_PATH=/путь/к/chrome или `npx playwright install chromium`
  * (тогда playwright-core найдёт его сам). */
 const { spawn } = require('node:child_process');
@@ -29,7 +31,7 @@ function run(file, env) {
     let output = '';
     child.stdout.on('data', (d) => { output += d; });
     child.stderr.on('data', (d) => { output += d; });
-    const timer = setTimeout(() => child.kill('SIGKILL'), Number(process.env.AUDIT_TIMEOUT_MS || 180000));
+    const timer = setTimeout(() => child.kill('SIGKILL'), Number(process.env.AUDIT_TIMEOUT_MS || 360000));
     child.on('close', (code) => { clearTimeout(timer); resolve({ file, code, output, ms: Date.now() - started }); });
   });
 }

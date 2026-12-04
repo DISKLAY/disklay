@@ -728,6 +728,11 @@
       '<button class="btn btn--ghost btn--danger" data-action="reset-all">' + icon('trash') + 'Сбросить прогресс</button>' +
       '</div></section>';
 
+    html += '<section class="card card--pad" id="feedbackSection"><h2 class="card__title">Обратная связь</h2>' +
+      '<p class="muted small">Нашли ошибку в вопросе или на сайте, хотите что-то предложить? Напишите — сообщение сразу получит автор Medzo. ' +
+      'Об ошибке в конкретном вопросе удобнее сообщать флажком рядом с его номером.</p>' +
+      '<div class="card__actions"><button type="button" class="btn btn--ghost" data-feedback="general">' + icon('flag') + 'Сообщить об ошибке или идее</button></div></section>';
+
     html += '<section class="card card--pad"><h2 class="card__title">Знакомство с Medzo</h2>' +
       '<p class="muted small">Краткая экскурсия по основным возможностям приложения.</p>' +
       '<div class="card__actions"><button type="button" class="btn btn--ghost" data-action="open-tour">Посмотреть экскурсию</button></div></section>';
