@@ -1921,8 +1921,11 @@ kbd {
 @media (max-width: 560px) {
   .exam-plan__row { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
-/* Совсем узкий экран: бейдж с числом вопросов — под названием раздела. */
-@media (max-width: 360px) {
+/* Узкий список (маленький экран или крупный масштаб страницы): бейдж с числом
+ * вопросов — под названием раздела. Контейнерный запрос, а не @media: при
+ * zoom страницы ширина окна та же, а места под текст вдвое меньше. */
+.exam-plan { container-type: inline-size; }
+@container (max-width: 340px) {
   .exam-plan__row { grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; padding: 10px 12px; }
   .exam-plan__row > .badge { grid-column: 2; justify-self: start; }
 }
