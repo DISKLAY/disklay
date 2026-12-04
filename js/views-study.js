@@ -107,6 +107,9 @@
     const topics = analytics.byTopic();
     const lastSessions = AT.getState().sessions.slice(0, 3);
     const materials = AT.baseMaterials ? AT.baseMaterials() : { exam: false, skills: [], tickets: false, theory: false };
+    // Новичок ещё не выбирал базу: «Тесты» и «Навыки» ведут сначала в «Базы»,
+    // а после выбора — сразу в нужный раздел.
+    const chosen = !AT.baseChosen || AT.baseChosen();
 
     let html = '<div class="view view--dashboard">';
 
@@ -163,9 +166,9 @@
       '<section class="section">' +
       '<div class="section__head"><h2>Режимы</h2></div>' +
       '<div class="mode-grid">' +
-      modeCard('Тренировка', 'Тесты и ошибки' + (materials.exam ? ', экзамен' : '') + (materials.skills.length ? ', навыки' : '') + (materials.tickets ? ', билеты' : ''), 'train', '#/train', 'primary') +
+      modeCard('Тесты', chosen ? 'Темы, ошибки' + (materials.exam ? ', пробный экзамен' : '') : 'Сначала выберите базу', 'tests', chosen ? '#/train' : '#/tests?next=train', 'primary') +
       modeCard('Теория', 'Конспекты, навыки, карточки и билеты обоих коллоквиумов', 'book', '#/theory', 'violet') +
-      (materials.skills.length ? modeCard('Практические навыки', 'Навыки выбранной базы', 'anatomy', '#/anatomy-skills', 'violet') : '') +
+      (!chosen || materials.skills.length ? modeCard('Навыки', chosen ? 'Практические навыки выбранной базы' : 'Сначала выберите базу', 'anatomy', chosen ? '#/anatomy-skills' : '#/tests?next=skills', 'violet') : '') +
       modeCard('Статистика', 'Прогресс по темам', 'stats', '#/stats', 'teal') +
       modeCard('Портфель избранного', 'Отмеченные вопросы из всех баз', 'star', '#/portfolio', 'primary') +
       '</div></section>';
@@ -318,21 +321,28 @@
   }
 
   /* Единый вход в тесты: показываем только выбранную группу баз. */
-  views.tests = function () {
+  views.tests = function (params) {
     const select = document.getElementById('colloquiumSelect');
     const groups = Array.from(select.querySelectorAll('optgroup'));
-    const html = '<div class="view tests-view"><header class="tests-head"><div><span class="tests-head__eyebrow">АНАТОМИЯ</span><h1>Базы</h1></div><div class="tests-head__mark" aria-hidden="true">'+icon('book')+'</div></header>' + resumeBanner() + '<div class="test-groups">' + groups.map((group, index) =>
+    // Куда вести после выбора: ?next=skills — в навыки, иначе — в тесты.
+    const next = params && params.next === 'skills' ? 'skills' : 'train';
+    const onboarding = !!(params && AT.nextRoute(params.next));
+    const intro = onboarding
+      ? '<div class="banner banner--onboarding" role="status"><span class="banner__icon">' + icon(next === 'skills' ? 'anatomy' : 'tests') + '</span><span class="banner__body"><strong>Сначала выберите базу</strong><span>Тесты, экзамен и навыки привязаны к базе. После выбора сразу откроются ' + (next === 'skills' ? 'практические навыки' : 'тесты') + '.</span></span></div>'
+      : '';
+    const html = '<div class="view tests-view"><header class="tests-head"><div><span class="tests-head__eyebrow">АНАТОМИЯ</span><h1>Базы</h1></div><div class="tests-head__mark" aria-hidden="true">'+icon('book')+'</div></header>' + intro + (onboarding ? '' : resumeBanner()) + '<div class="test-groups">' + groups.map((group, index) =>
       '<details class="test-group"'+(group.contains(select.selectedOptions[0])?' open':'')+'><summary><span class="test-group__number" aria-hidden="true">'+utils.pad(index+1)+'</span><span class="test-group__heading"><strong>'+esc(group.label)+'</strong><small>'+group.children.length+' '+utils.plural(group.children.length,'раздел','раздела','разделов')+'</small></span><span class="test-group__chevron" aria-hidden="true">⌄</span></summary><div class="test-group__items">'+Array.from(group.children).map(option => {
         const module=window.COLLOQUIUM_MODULES && window.COLLOQUIUM_MODULES[option.value];
         const credit=option.value.startsWith('credit-'),parts=option.textContent.replace(/^Стом\s*·\s*/,'').split(' · ');
         const label=credit?'Зачёт':'Коллоквиум '+parts[0],title=parts.slice(1).join(' · '),total=module&&module.questions?module.questions.length:0;
-        return '<button type="button" class="test-base'+(option.value===select.value?' is-current':'')+(credit?' test-base--credit':'')+'" data-test-base="'+esc(option.value)+'"><span class="test-base__badge" aria-hidden="true">'+(credit?'✓':esc(parts[0]))+'</span><span class="test-base__text"><span class="test-base__label">'+esc(label)+'</span><strong>'+esc(title)+'</strong>'+(total?'<small>'+total+' '+utils.plural(total,'вопрос','вопроса','вопросов')+'</small>':'')+'</span><span class="test-base__arrow" aria-hidden="true">→</span></button>';
+        return '<button type="button" class="test-base'+(option.value===select.value&&!onboarding?' is-current':'')+(credit?' test-base--credit':'')+'" data-test-base="'+esc(option.value)+'"><span class="test-base__badge" aria-hidden="true">'+(credit?'✓':esc(parts[0]))+'</span><span class="test-base__text"><span class="test-base__label">'+esc(label)+'</span><strong>'+esc(title)+'</strong>'+(total?'<small>'+total+' '+utils.plural(total,'вопрос','вопроса','вопросов')+(onboarding&&next==='skills'&&AT.materialsFor(option.value).skills.length?' · есть навыки':'')+'</small>':'')+'</span><span class="test-base__arrow" aria-hidden="true">→</span></button>';
       }).join('')+'</div></details>'
     ).join('')+'</div></div>';
     return {title:'Базы',html,mount(root){root.querySelectorAll('[data-test-base]').forEach(button=>button.addEventListener('click',()=>{
       const id=button.dataset.testBase;
-      if(id===select.value){AT.go('#/train');return;}
-      select.dataset.nextRoute='train';select.value=id;select.dispatchEvent(new Event('change',{bubbles:true}));
+      // Та же база: запоминаем осознанный выбор и сразу ведём дальше.
+      if(id===select.value){if(AT.markBaseChosen)AT.markBaseChosen(id);AT.go(AT.nextRoute(next));return;}
+      select.dataset.nextRoute=next;select.value=id;select.dispatchEvent(new Event('change',{bubbles:true}));
     }));}};
   };
 

@@ -691,6 +691,9 @@ img, svg { display: block; }
 .banner__cta .icon { width: 16px; height: 16px; }
 .banner--info { border-color: var(--primary-border); background: var(--primary-soft); }
 .banner--resume { border-color: var(--ok-border); background: var(--ok-soft); }
+/* Онбординг в «Базах»: почему человек здесь и что будет после выбора. */
+.banner--onboarding { border-color: var(--primary-border, var(--primary)); background: var(--primary-soft); margin-bottom: 14px; }
+.banner--onboarding .banner__icon { color: var(--primary); }
 .banner--resume .banner__icon { color: var(--ok); }
 .banner--resume .banner__cta { color: var(--ok); }
 .banner--resume + .banner { margin-top: 12px; }
