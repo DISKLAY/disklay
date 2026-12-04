@@ -1,0 +1,31 @@
+name: Prod Edge Functions smoke
+
+# Дымовая проверка развёрнутых функций в проде (scripts/smoke-functions.mjs):
+# только безопасные запросы без записи в базу. Запускается вручную после
+# выкладки и в PR, которые меняют функции или саму проверку.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'scripts/smoke-functions.mjs'
+      - '.github/workflows/smoke-functions.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-functions-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Smoke (prod)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/smoke-functions.mjs
