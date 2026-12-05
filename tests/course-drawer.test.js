@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 
 function makeDrawer(isMobile) {
-  const document = {activeElement:null, body:{style:{overflow:'auto'}}, documentElement:{style:{setProperty(){}}}, listeners:{}, addEventListener(k,fn){this.listeners[k]=fn;}, querySelector(){return {offsetHeight:72};}};
+  const document = {activeElement:null, body:{style:{overflow:'auto'}}, documentElement:{style:{overflow:'auto',setProperty(){}}}, listeners:{}, addEventListener(k,fn){this.listeners[k]=fn;}, querySelector(){return {offsetHeight:72};}};
   class Element {
     constructor(){this.hidden=true;this.attrs={};this.listeners={};this.classes=new Set();this.classList={toggle:(name,on)=>on?this.classes.add(name):this.classes.delete(name)};}
     setAttribute(k,v){this.attrs[k]=v;}
@@ -28,18 +28,18 @@ function makeDrawer(isMobile) {
 
 test('панель на ПК раскрывается в потоке, не блокируя страницу',()=>{
  const {document,panel,toggle,backdrop,key}=makeDrawer(false);
- toggle.click();assert.equal(panel.classes.has('is-expanded'),true);assert.equal(backdrop.hidden,true);assert.equal(document.body.style.overflow,'auto');assert.equal(toggle.attrs['aria-expanded'],'true');
+ toggle.click();assert.equal(panel.classes.has('is-expanded'),true);assert.equal(backdrop.hidden,true);assert.equal(document.documentElement.style.overflow,'auto');assert.equal(toggle.attrs['aria-expanded'],'true');
  assert.equal(key('Tab'),false);assert.equal(key('Escape'),true);assert.equal(panel.classes.has('is-expanded'),false);assert.equal(document.activeElement,toggle);
 });
 test('мобильная панель удерживает фокус и закрывается по фону',()=>{
  const {document,panel,toggle,backdrop,link,key}=makeDrawer(true);toggle.focus();toggle.click();
- assert.equal(panel.classes.has('is-expanded'),true);assert.equal(backdrop.hidden,false);assert.equal(document.body.style.overflow,'hidden');assert.equal(panel.attrs['aria-modal'],'true');
+ assert.equal(panel.classes.has('is-expanded'),true);assert.equal(backdrop.hidden,false);assert.equal(document.documentElement.style.overflow,'hidden');assert.equal(panel.attrs['aria-modal'],'true');
  assert.equal(key('Tab',true),true);assert.equal(document.activeElement,link);assert.equal(key('Tab'),true);assert.equal(document.activeElement,toggle);
- backdrop.click();assert.equal(backdrop.hidden,true);assert.equal(document.body.style.overflow,'auto');assert.equal(document.activeElement,toggle);assert.equal(panel.attrs['aria-modal'],undefined);
+ backdrop.click();assert.equal(backdrop.hidden,true);assert.equal(document.documentElement.style.overflow,'auto');assert.equal(document.activeElement,toggle);assert.equal(panel.attrs['aria-modal'],undefined);
 });
 test('выбор пункта сворачивает панель только на телефоне',()=>{
  for(const mobile of [false,true]) {const {panel,toggle}=makeDrawer(mobile);toggle.click();panel.click({closest:selector=>selector==='a[href^="#/"]'?{}:null});assert.equal(panel.classes.has('is-expanded'),!mobile);}
 });
 test('при смене размера возвращается прокрутка и панель сворачивается',()=>{
- const {document,panel,toggle,media}=makeDrawer(true);toggle.click();media.matches=false;media.change();assert.equal(panel.classes.has('is-expanded'),false);assert.equal(document.body.style.overflow,'auto');
+ const {document,panel,toggle,media}=makeDrawer(true);toggle.click();media.matches=false;media.change();assert.equal(panel.classes.has('is-expanded'),false);assert.equal(document.documentElement.style.overflow,'auto');
 });
