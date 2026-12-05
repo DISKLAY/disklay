@@ -8,6 +8,8 @@
   const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   const data = window.MedzoMyologyData;
   const source = window.MedzoMyologySource || [];
+  // Дополнения из лекций там, где в конспекте пробел (см. js/myology-supplement.js).
+  const supplement = window.MedzoMyologySupplement || { questions: {} };
   const skills = window.MedzoMyologySkills;
   const matches = (text, query) => query.split(/\s+/).filter(Boolean).every(word => text.toLowerCase().includes(word));
   const skillCount = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'навык' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'навыка' : 'навыков');
@@ -97,6 +99,7 @@
     return '<div class="myo-rate" aria-label="Самооценка"><button type="button" data-myo-rate="' + id + '" data-value="again" aria-pressed="' + (v === 'again') + '">Повторить</button><button type="button" data-myo-rate="' + id + '" data-value="known" aria-pressed="' + (v === 'known') + '">Знаю</button></div>';
   }
   function statusHint(q) {
+    if (supplement.questions[q.id]) return q.sourceStatus === 'partial' ? 'В конспекте материал частичный — ниже дополнение из лекции' : 'В конспекте был пробел — ниже материал из лекции';
     return ({ 'heading-only': 'В источнике только заголовок', diagram: 'В источнике — схема', external: 'В источнике — отсылка к meduniver', partial: 'В источнике материал частичный' })[q.sourceStatus] || '';
   }
   // Собираем секции по вопросам: от заголовка-вопроса до следующего заголовка-вопроса.
@@ -153,14 +156,18 @@
     return '<section class="myo-panel"><div class="myo-title-row"><div><h2>Вопросы по миологии</h2></div></div><label class="myo-search"><span>Найти вопрос</span><input type="search" data-myo-question-search placeholder="Название или номер"></label><div class="myo-list">' + data.questions.map(q => {
       const blocks = sourceSections.get(q.id) || [];
       const inner = blocks.filter(b => !isOwnHeading(b, q.id));
-      const sourceHtmlInline = inner.length
+      const extra = supplement.questions[q.id];
+      const extraHtml = extra ? '<section class="myo-supplement" aria-label="Дополнение из лекции"><p class="myo-supplement__source">' + esc(supplement.source) + '</p>' + extra.map(blockHtml).join('') + '</section>' : '';
+      const sourceHtmlInline = (inner.length
         ? inner.map(blockHtml).join('')
-        : '<p class="muted">В конспекте для этого вопроса только заголовок.</p>';
+        : extra ? '' : '<p class="muted">В конспекте для этого вопроса только заголовок.</p>') + extraHtml;
       return '<details class="myo-question" data-question="' + q.id + '"><summary><span>№ ' + q.id + '</span> ' + esc(q.text) + '</summary><div class="myo-question-body">' + rateButtons(q.id) + '</div>' + (statusHint(q) ? '<p class="myo-question-note">' + statusHint(q) + '</p>' : '') + '<div class="myo-question-source">' + sourceHtmlInline + '</div></details>';
     }).join('') + '</div><p data-myo-question-empty hidden>Ничего не найдено.</p></section>';
   }
   function blockHtml(block) {
     if (block.type === 'heading') return '<h3 class="myo-q-heading">' + esc(block.text) + '</h3>';
+    if (block.type === 'sub') return '<h4 class="myo-sub">' + esc(block.text) + '</h4>';
+    if (block.type === 'list') return '<ul class="myo-list-items">' + block.items.map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>';
     if (block.type === 'banner') return '<h4 class="myo-banner">' + esc(block.text) + '</h4>';
     if (block.type === 'table') return '<div class="myo-table"><h4>' + esc(block.caption) + '</h4>' + block.rows.map(row => '<dl class="myo-table__row">' + row.map((cell, i) => cell ? '<div><dt>' + esc(block.headers[i] || '') + '</dt><dd>' + esc(cell) + '</dd></div>' : '').join('') + '</dl>').join('') + '</div>';
     if (block.type === 'figure') return '<figure class="myo-figure"><button type="button" class="myo-figure__btn" data-myo-zoom="' + esc(block.file) + '" data-myo-zoom-alt="' + esc(block.alt) + '" aria-label="Увеличить: ' + esc(block.alt) + '"><img src="' + esc(block.file) + '" alt="' + esc(block.alt) + '" loading="lazy" width="' + block.width + '" height="' + block.height + '"></button></figure>';

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Переносит расписанную теорию по миологии из PDF в js/myology-source.js.
 
-Источник: assets/anatomy/myology/questions-source.pdf (студенческий конспект).
+Источник: questions-source.pdf (студенческий конспект). Исходные PDF в репозитории не хранятся (удалены в декабре 2026): получите их у владельца материалов.
+Запуск: python3 scripts/extract_myology_source.py /путь/к/questions-source.pdf
 Страница 1 (обложка со «вторым номером коллоквиума») и страница 25 (личное фото
 и QR для донатов) не переносятся. Исключаются логотип и два QR-кода со ссылками
 на внешние сайты. Всё остальное переносится как есть, включая неформальные
@@ -12,7 +13,9 @@ from pathlib import Path
 import pymupdf
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / 'assets/anatomy/myology/questions-source.pdf'
+SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'assets/anatomy/myology/questions-source.pdf'
+if not SRC.exists():
+    sys.exit(f'Нет {SRC}. Исходные PDF в репозитории не хранятся (удалены в декабре 2026): получите их у владельца материалов.')
 OUT_JS = ROOT / 'js/myology-source.js'
 FIG_DIR = ROOT / 'assets/anatomy/myology/figures'
 SKIP_PAGES = {1, 25}          # обложка и финал с личным фото/QR

@@ -19,7 +19,7 @@ test('встроенный общий блок и bundle.js совпадают �
 });
 
 test('каждая функция загружается как ES-модуль в окружении Deno и отклоняет чужой origin', async () => {
-  const dirs = ['medzo-study-sync', 'medzo-oral-sync', 'medzo-myology-sync', 'medzo-promo', 'medzo-credentials'];
+  const dirs = ['medzo-study-sync', 'medzo-oral-sync', 'medzo-myology-sync', 'medzo-promo', 'medzo-credentials', 'medzo-feedback'];
   for (const name of dirs) {
     const file = name === 'medzo-credentials' ? 'bundle.js' : 'index.js';
     const source = fs.readFileSync(path.join(root, 'supabase/functions', name, file), 'utf8');

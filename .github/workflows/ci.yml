@@ -45,7 +45,7 @@ jobs:
   audits:
     name: Browser audits
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     # Браузерные аудиты медленные; запускаются для PR в main и вручную.
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     steps:

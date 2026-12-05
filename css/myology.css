@@ -22,6 +22,11 @@
 .myo-question-source p { margin: 10px 0; }
 .myo-question-source .myo-figure { margin: 14px auto; }
 .myo-question-source .myo-table { margin: 14px 0; }
+.myo-supplement { margin-top: 14px; padding: 4px 14px 6px; border-left: 3px solid var(--primary); border-radius: 0 12px 12px 0; background: var(--surface-2, rgba(127, 127, 127, .06)); }
+.myo-supplement__source { margin: 10px 0 4px; color: var(--muted); font-size: .8rem; }
+.myo-sub { margin: 14px 0 4px; color: var(--text); font-size: .95rem; }
+.myo-list-items { margin: 6px 0 10px; padding-left: 1.2em; }
+.myo-list-items li { margin: 4px 0; }
 .myo-figure__btn { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; background: transparent; cursor: zoom-in; }
 .myo-figure__btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .myo-figure__btn img { transition: opacity .15s; }

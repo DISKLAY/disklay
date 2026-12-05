@@ -78,6 +78,10 @@
       '<p class="muted small">Тот же что видят обычные пользователи.</p>' +
       '<div data-dev-optin-list>Загрузка…</div></section>';
 
+    html += '<section class="card card--pad" id="feedbackInbox"><h2 class="card__title">Обратная связь</h2>' +
+      '<p class="muted small">Сообщения «Сообщить об ошибке». Новые также приходят в Telegram администратору. Telegram ID отправителей не показываются.</p>' +
+      '<div data-feedback-inbox></div></section>';
+
     html += '<section class="card card--pad" id="histoEditorSection"><h2 class="card__title">Редактор меток гистологии</h2>' +
       '<p class="muted small">Выберите препарат, перетащите метку, правьте название/алиасы. Сохранение — в браузере (localStorage), экспорт — JSON для коммита.</p>' +
       '<div data-histo-editor>Загрузка редактора…</div>' +
@@ -125,6 +129,8 @@
         });
         if(search) search.addEventListener('input', render);
         if(onlyCb) onlyCb.addEventListener('change', render);
+
+        if (window.MedzoFeedback) window.MedzoFeedback.mountInbox(root.querySelector('[data-feedback-inbox]'));
 
         // монтируем редактор
         const editorHost=root.querySelector('[data-histo-editor]');

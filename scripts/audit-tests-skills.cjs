@@ -11,7 +11,7 @@ const assert=require('node:assert/strict');
   await page.locator('.hero a[href="#/tests"]').click();await page.waitForSelector('.test-groups');
   assert.equal(await page.locator('.test-group[open]').count(),1);
   await page.locator('[data-test-base="2"]').click();await page.waitForFunction(()=>localStorage.getItem('anatomy-colloquium-selected')==='2'&&location.hash==='#/train');await page.waitForSelector('[data-topic-picker]');
-  assert.equal(await page.locator('#contextBase').inputValue(),'2');
+  assert.equal(await page.evaluate(()=>AT.colloquium.id),'2');
   const picker=page.locator('[data-topic-picker]');await picker.locator('summary').click();
   const topics=picker.locator('[data-topic]:not([data-topic="all"])');
   await topics.nth(0).click();assert.equal(await page.locator('[data-topic-picker]').evaluate(el=>el.open),true);

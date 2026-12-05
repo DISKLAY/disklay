@@ -14,9 +14,10 @@ test('66 официальных вопросов и безопасное соп�
  for(const x of d.questions){assert.ok(x.text);assert.ok(x.pages.length);assert.ok(x.pages.every(p=>p>=2&&p<=25));}
  assert.equal(d.variantPages[0].length,30);assert.equal(d.variantPages[1].length,35);assert.equal(d.theoryPages.length,25);
 });
-test('оригиналы и все страницы предоставленных вариантов доступны',()=>{
+test('все страницы предоставленных вариантов доступны, исходные PDF в репозитории не хранятся',()=>{
  const base=path.join(root,'assets/anatomy/myology');
- for(const n of ['skills-list.pdf','skills-variant-1.pdf','skills-variant-2.pdf','questions-list.pdf','questions-source.pdf'])assert.ok(fs.statSync(path.join(base,n)).size>50000);
+ // PDF нигде не открывались в приложении и весили ~15 МБ; страницы уже извлечены в webp.
+ assert.deepEqual(fs.readdirSync(base).filter(n=>n.endsWith('.pdf')),[]);
  for(const [folder,count] of [['variant-1-pages',30],['variant-2-pages',35],['question-pages',25]])for(let i=1;i<=count;i++)assert.ok(fs.statSync(path.join(base,folder,String(i).padStart(2,'0')+'.webp')).size>0);
  const client=fs.readFileSync(path.join(root,'js/study-snapshot.js'),'utf8');assert.ok(!client.includes('medzo-myology-practice-v1')); // old clients cannot overwrite new local data
 });

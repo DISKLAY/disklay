@@ -27,8 +27,10 @@ const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
    await page.locator('#courseToggle').click();
    for(const link of await page.locator('#courseSidebar [data-nav-icon]:visible').all()) assert.equal(await link.locator('svg').count(),1);
    await page.locator('#courseToggle').click();
-   assert.equal(await page.locator('#anatomySidebar [data-sidebar-route="key"].is-active').count(),1);
-   assert.equal(await page.locator('#anatomySidebar [data-sidebar-route="key"] .course-nav-label').isVisible(),false);
+   // The answer key lives in settings now: old #/key links redirect there and
+   // no sidebar page pretends to be current.
+   assert.match(page.url(),/#\/settings\?section=key$/);
+   assert.equal(await page.locator('#anatomySidebar [data-sidebar-route].is-active').count(),0);
    if(width<=1100) await page.locator('#courseToggle').click();
    await page.locator('#anatomySidebar [data-sidebar-route="tests"]').click();await page.waitForSelector('.test-groups');
    assert.deepEqual(errors,[]);await page.close();console.log(`${width}px navigation and resume/reset OK`);

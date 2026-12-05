@@ -45,7 +45,7 @@ const check = (name, fn, run, expect) => checks.push({ name: `${fn}: ${name}`, f
 const status = (code, extra) => r => r.status === code && (!extra || extra(r));
 const cors = r => r.headers.get('access-control-allow-origin') === SITE;
 
-const SITE_FUNCTIONS = ['medzo-study-sync', 'medzo-credentials', 'medzo-oral-sync', 'medzo-myology-sync', 'medzo-promo'];
+const SITE_FUNCTIONS = ['medzo-study-sync', 'medzo-credentials', 'medzo-oral-sync', 'medzo-myology-sync', 'medzo-promo', 'medzo-feedback'];
 for (const fn of SITE_FUNCTIONS) {
   check('preflight с сайта → 204 + CORS', fn, () => call(fn, { method: 'OPTIONS' }), status(204, cors));
   check('POST с чужого Origin → 403', fn, () => call(fn, { origin: FOREIGN, body: {} }), status(403));
@@ -67,6 +67,13 @@ for (const fn of ['medzo-oral-sync', 'medzo-myology-sync']) {
   check('get без сессии → 401', fn, () => call(fn, { body: { action: 'get' } }), status(401));
   check('get с поддельной сессией → 401', fn, () => call(fn, { body: { action: 'get' }, auth: FAKE_SESSION }), status(401));
 }
+
+// medzo-feedback: только запросы, которые отсекаются до записи в базу.
+check('неизвестное действие → 400', 'medzo-feedback', () => call('medzo-feedback', { body: { action: 'nope' } }), status(400));
+check('submit со слишком коротким текстом → 400 (в базу не пишет)', 'medzo-feedback', () => call('medzo-feedback', { body: { action: 'submit', kind: 'bug', message: 'x' } }), status(400, r => r.json?.error === 'invalid_feedback'));
+check('submit с лишним полем контекста → 400', 'medzo-feedback', () => call('medzo-feedback', { body: { action: 'submit', kind: 'bug', message: 'Проверка', context: { evil: 1 } } }), status(400));
+check('list без сессии → 401', 'medzo-feedback', () => call('medzo-feedback', { body: { action: 'list' } }), status(401));
+check('resolve с поддельной сессией → 401', 'medzo-feedback', () => call('medzo-feedback', { body: { action: 'resolve', id: 1, status: 'done' }, auth: FAKE_SESSION }), status(401));
 
 check('неверный промокод → 404', 'medzo-promo', () => call('medzo-promo', { body: { code: 'AAAAA-AAAAA-AAAAA-AAAAA' } }), status(404));
 

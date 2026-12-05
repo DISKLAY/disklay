@@ -23,8 +23,8 @@ const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
   if(width<=700) await toggle.click();
   await page.locator('#courseSidebar [data-histo-sidebar="stats"]').click();await page.waitForSelector('[data-leaderboard]');
   assert.equal(await page.locator('[data-leaderboard-signed-out]').isVisible(),true);
-  if(width<=700) await toggle.click();
-  await page.locator('#courseSidebar [data-sidebar-route="profile"]').click();await page.waitForSelector('#studySync');
+  // Profile is opened from the avatar in the top bar (not from the sidebar).
+  await page.locator('#topbarProfile').click();await page.waitForSelector('#studySync');
   assert.equal(await page.locator('[data-leaderboard]').count(),0);
   await page.locator('.topbar-settings').click();await page.waitForSelector('#promoForm');
   if(await toggle.getAttribute('aria-expanded')==='true') await toggle.click();

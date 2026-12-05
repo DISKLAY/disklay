@@ -1,4 +1,4 @@
-/* Optional browser audit: menu, compact course selector, mobile bar, and PDFs. */
+/* Optional browser audit: menu, base choice, mobile bar, and the tickets PDF. */
 const {chromium}=require('./audit-browser.cjs');
 const assert=require('node:assert/strict');
 const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
@@ -18,12 +18,11 @@ const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
    await p.keyboard.press('Escape');assert.equal(await p.locator('#courseSidebarContents').isVisible(),false);
    await p.locator('[data-mobile-nav="tests"]').click();await p.waitForSelector('.test-groups');
   }else{await p.goto(base+'#/tests');await p.waitForSelector('.test-groups');}
-  await p.goto(base+'#/anatomy-oral?section=notes');await p.waitForSelector('.oral-list');
-  for(const link of ['colloquium-1-tickets.pdf','colloquium-1-oral-theory.pdf']){
-   const el=p.locator('.oral-materials a[href$="'+link+'"]');assert.equal(await el.count(),1);
-   const response=await p.request.get(new URL(await el.getAttribute('href'),base).href);assert.equal(response.status(),200);assert.match(response.headers()['content-type'],/pdf/);
-  }
-  await p.goto(base+'#/tests');await p.waitForSelector('.test-groups');await p.locator('#contextBase').selectOption('2');await p.waitForFunction(()=>localStorage.getItem('anatomy-colloquium-selected')==='2');await p.waitForSelector('.hero');assert.equal(await p.locator('#contextBase').inputValue(),'2');
+  // The only PDF left in the app: the original tickets, opened at the ticket's page.
+  await p.goto(base+'#/anatomy-oral?section=tickets');await p.waitForSelector('#oral-ticket');await p.locator('#oral-ticket').selectOption('3');
+  const pdf=p.locator('a.oral-source[href*="colloquium-1-tickets.pdf"]');assert.equal(await pdf.count(),1);assert.match(await pdf.getAttribute('href'),/#page=3$/);
+  const response=await p.request.get(new URL((await pdf.getAttribute('href')).split('#')[0],base).href);assert.equal(response.status(),200);assert.match(response.headers()['content-type'],/pdf/);
+  await p.goto(base+'#/tests');await p.waitForSelector('.test-groups');await p.locator('[data-test-base="2"]').click();await p.waitForFunction(()=>localStorage.getItem('anatomy-colloquium-selected')==='2');await p.waitForSelector('[data-topic-picker]');assert.equal(await p.evaluate(()=>AT.colloquium.id),'2');
   if(width<=700){await p.locator('#courseToggle').click();await p.locator('[data-subject-link="histology"]').click();await p.waitForSelector('.histo-setup');assert.equal(await p.locator('[data-mobile-nav="atlas"] span').innerText(),'Атлас');await p.locator('[data-mobile-nav="atlas"]').click();await p.waitForSelector('#atlasSearch');await p.locator('[data-mobile-nav="errors"]').click();await p.waitForSelector('[data-histo="section"][data-value="errors"]');}
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),`${width}/${theme} overflow`);
   assert.deepEqual(errors,[]);await p.close();console.log(`${width}/${theme}: OK`);

@@ -143,6 +143,8 @@
           const p = state.progress[qid] || { attempts: 0, correct: 0, wrong: 0, streak: 0 };
           p.streak = 2;
           p.last = 'correct';
+          // Иначе недавняя ошибка вернула бы вопрос в «На сегодня» через 10 минут.
+          if (window.MedzoReview && p.attempts) p.srs = window.MedzoReview.mastered(p, Date.now());
           state.progress[qid] = p;
           AT.save(true);
           AT.rerender();
@@ -727,6 +729,11 @@
       '<button class="btn btn--ghost" data-action="export-progress" data-if-signed-out>' + icon('download') + 'Скачать прогресс</button>' +
       '<button class="btn btn--ghost btn--danger" data-action="reset-all">' + icon('trash') + 'Сбросить прогресс</button>' +
       '</div></section>';
+
+    html += '<section class="card card--pad" id="feedbackSection"><h2 class="card__title">Обратная связь</h2>' +
+      '<p class="muted small">Нашли ошибку в вопросе или на сайте, хотите что-то предложить? Напишите — сообщение сразу получит автор Medzo. ' +
+      'Об ошибке в конкретном вопросе удобнее сообщать флажком рядом с его номером.</p>' +
+      '<div class="card__actions"><button type="button" class="btn btn--ghost" data-feedback="general">' + icon('flag') + 'Сообщить об ошибке или идее</button></div></section>';
 
     html += '<section class="card card--pad"><h2 class="card__title">Знакомство с Medzo</h2>' +
       '<p class="muted small">Краткая экскурсия по основным возможностям приложения.</p>' +

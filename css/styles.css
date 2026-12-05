@@ -291,6 +291,8 @@ img, svg { display: block; }
 .footer__contact { flex-basis: 100%; margin-top: 6px; overflow-wrap: anywhere; }
 .footer__contact a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 .footer__contact a:hover { color: var(--primary-strong); }
+.footer__report { padding: 0; border: 0; background: none; font: inherit; color: var(--primary); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.footer__report:hover { color: var(--primary-strong); }
 
 .view { max-width: 100%; }
 .view--narrow { max-width: 760px; }
@@ -696,6 +698,13 @@ img, svg { display: block; }
 .banner--onboarding .banner__icon { color: var(--primary); }
 .banner--resume .banner__icon { color: var(--ok); }
 .banner--resume .banner__cta { color: var(--ok); }
+.banner--review { border-color: var(--primary-border); background: var(--primary-soft); }
+.banner--review .banner__icon, .banner--review .banner__cta { color: var(--primary-strong); }
+.banner--review.banner--quiet { background: var(--surface); }
+.review-elsewhere { display: block; margin-top: 2px; }
+.review-elsewhere a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.test-base__due { color: var(--primary-strong); font-weight: 700; }
+.due-empty__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .banner--resume + .banner { margin-top: 12px; }
 .banner--info .banner__icon { color: var(--primary); }
 .banner--info .banner__body span { color: var(--text-2); }
@@ -1355,7 +1364,7 @@ kbd {
 }
 .exam-plan__row {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
@@ -1369,10 +1378,10 @@ kbd {
   color: var(--violet);
   font-variant-numeric: tabular-nums;
 }
-.exam-plan__title { font-size: .9rem; font-weight: 500; }
+.exam-plan__title { font-size: .9rem; font-weight: 500; min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
 .exam-plan__pool { font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 560px) {
-  .exam-plan__row { grid-template-columns: auto 1fr auto; }
+  .exam-plan__row { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
 
 .segmented {
@@ -1913,6 +1922,14 @@ kbd {
 @media (max-width: 560px) {
   .exam-plan__row { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
+/* Узкий список (маленький экран или крупный масштаб страницы): бейдж с числом
+ * вопросов — под названием раздела. Контейнерный запрос, а не @media: при
+ * zoom страницы ширина окна та же, а места под текст вдвое меньше. */
+.exam-plan { container-type: inline-size; }
+@container (max-width: 340px) {
+  .exam-plan__row { grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; padding: 10px 12px; }
+  .exam-plan__row > .badge { grid-column: 2; justify-self: start; }
+}
 @media (max-width: 520px) {
   .achievement-grid, .rules-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -2102,6 +2119,29 @@ html.tg-fullscreen.focus-mode body { padding-top: 0; }
 .question-comment[open] > summary { margin-bottom: 6px; }
 .question-comment__status:empty { display: none; }
 .favorite-button { min-width: 36px; justify-content: center; padding: 6px 8px; }
+
+/* «Сообщить об ошибке» (js/feedback.js) */
+.report-button:hover { border-color: var(--warn); color: var(--warn); }
+.feedback-modal .modal__card { width: min(520px, 100%); }
+.feedback-form__question { display: flex; gap: 8px; align-items: baseline; margin: 0 0 12px; }
+.feedback-form__question .badge { flex: none; }
+.feedback-form__kinds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; border-radius: var(--r-lg); margin-bottom: 14px; }
+.feedback-form__kinds .segmented__btn { justify-content: center; text-align: center; line-height: 1.2; padding: 8px 6px; border-radius: var(--r-md); }
+.modal__card .feedback-form__hint + p { margin-top: 8px; }
+.feedback-form__label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 6px; }
+.feedback-form__text { width: 100%; min-height: 120px; resize: vertical; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font: inherit; font-size: .95rem; }
+.feedback-form__text:focus { outline: 2px solid var(--primary-border); outline-offset: 1px; }
+.modal__card .feedback-form__hint { margin-top: 6px; }
+.modal__card .feedback-form__status { color: var(--text); font-weight: 600; margin-top: 8px; }
+.feedback-form__status:empty { display: none; }
+.feedback-inbox__filter { flex-wrap: wrap; margin-bottom: 10px; }
+.feedback-inbox__list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.feedback-inbox__item { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.feedback-inbox__item--done, .feedback-inbox__item--rejected { opacity: .72; }
+.feedback-inbox__head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.feedback-inbox__message { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
+.feedback-inbox__question { margin: 0 0 4px; }
+.feedback-inbox__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .mobile-nav a[hidden], [data-sidebar-route][hidden] { display: none !important; }
@@ -2544,6 +2584,10 @@ body { container: viewport-shell / inline-size; }
 .topic-picker > summary { list-style: none; display: flex; align-items: center; gap: 10px; }
 .topic-picker > summary::-webkit-details-marker { display: none; }
 .topic-picker > summary strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Когда строка узкая (телефон, крупный масштаб), «Изменить» уходит на
+   следующую строку, а не сжимает подпись до «…». */
+.topic-picker > summary { flex-wrap: wrap; }
+.topic-picker > summary strong { flex-basis: 7em; }
 .topic-picker__action { color: var(--primary); font-size: .85rem; font-weight: 700; }
 .topic-picker[open] .topic-picker__action { color: var(--muted); }
 

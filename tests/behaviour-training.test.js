@@ -1,0 +1,93 @@
+/* Behavioural tests for the main learning loop in the real app (jsdom). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { bootApp } = require('./helpers/app-dom.cjs');
+
+/** Indexes (1-based) of the correct options for the question on screen. */
+function correctOptions(app) {
+  const AT = app.window.AT, session = AT.currentSession();
+  const q = AT.dataset.questions.find((x) => x.id === session.ids[session.index]);
+  // Copy: arrays from the jsdom realm are not deepStrictEqual to Node arrays.
+  return Array.from(AT.keyApi.forQuestion(q).answers);
+}
+
+test('тренировка: ответ, проверка, разбор и переход дальше; прогресс сохраняется', async () => {
+  let app = await bootApp({ hash: '#/train' });
+  try {
+    app.click('[data-action="start-train"]');
+    await app.waitFor(() => app.$('.runner [data-action="toggle-option"]'), { message: 'первый вопрос' });
+    assert.equal(app.window.location.hash, '#/run');
+    const check = () => app.$('[data-action="check"]');
+    assert.equal(check().disabled, true, 'без выбора проверить нельзя');
+
+    const right = correctOptions(app);
+    for (const index of right) app.click(`[data-action="toggle-option"][data-index="${index}"]`);
+    assert.equal(check().disabled, false);
+    // Options are shuffled on screen: compare as sets.
+    const byNumber = (a, b) => a - b;
+    assert.deepEqual(app.$$('[data-action="toggle-option"][aria-pressed="true"]').map((b) => Number(b.dataset.index)).sort(byNumber), right.slice().sort(byNumber));
+    app.click('[data-action="check"]');
+    await app.waitFor(() => app.$('[data-action="next"]'), { message: 'разбор ответа' });
+    for (const index of right) assert.match(app.$(`[data-action="toggle-option"][data-index="${index}"]`).textContent, /верно/);
+
+    const AT = app.window.AT, session = AT.currentSession(), firstId = session.ids[0];
+    assert.equal(session.results[firstId].correct, true);
+    app.click('[data-action="next"]');
+    await app.waitFor(() => AT.currentSession().index === 1, { message: 'второй вопрос' });
+
+    // Незаконченная тренировка переживает перезагрузку и предлагается на «Базах».
+    const id = AT.currentSession().id;
+    app = await app.reloaded();
+    await app.go('#/tests');
+    await app.waitFor(() => app.$('.banner--resume'), { message: 'баннер продолжения' });
+    assert.match(app.text('.banner--resume'), /Незаконченная тренировка/);
+    app.click('.banner--resume');
+    await app.waitFor(() => app.window.location.hash === '#/run' && app.$('.runner'));
+    assert.equal(app.window.AT.currentSession().id, id);
+    assert.equal(app.window.AT.currentSession().index, 1);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('ошибочный ответ попадает в «Ошибки» и подсвечивает пропущенные варианты', async () => {
+  const app = await bootApp({ hash: '#/train' });
+  try {
+    app.click('[data-action="start-train"]');
+    await app.waitFor(() => app.$('.runner [data-action="toggle-option"]'));
+    const AT = app.window.AT, right = correctOptions(app);
+    const total = app.$$('[data-action="toggle-option"]').length;
+    const wrong = Array.from({ length: total }, (_, i) => i + 1).find((i) => !right.includes(i));
+    app.click(`[data-action="toggle-option"][data-index="${wrong}"]`);
+    app.click('[data-action="check"]');
+    await app.waitFor(() => app.$('[data-action="next"]'));
+    assert.match(app.$(`[data-action="toggle-option"][data-index="${wrong}"]`).textContent, /лишнее/);
+    for (const index of right) assert.match(app.$(`[data-action="toggle-option"][data-index="${index}"]`).textContent, /пропущено/);
+    const qid = AT.currentSession().ids[0];
+    assert.equal(AT.currentSession().results[qid].correct, false);
+
+    await app.go('#/mistakes');
+    const num = AT.dataset.questions.find((q) => q.id === qid).num;
+    await app.waitFor(() => app.text('#app').includes(String(num)), { message: 'вопрос в ошибках' });
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('выбор нескольких тем в тестах не закрывает список и сужает подборку', async () => {
+  const app = await bootApp({ hash: '#/train' });
+  try {
+    const picker = app.$('[data-topic-picker]');
+    picker.open = true;
+    const topics = () => app.$$('[data-topic-picker] [data-topic]:not([data-topic="all"])');
+    app.click(topics()[0]);
+    await app.settle();
+    app.click(topics()[1]);
+    await app.settle();
+    assert.equal(app.$('[data-topic-picker]').open, true);
+    assert.equal(app.$$('[data-topic-picker] [aria-pressed="true"]').length, 2);
+    const chosen = topics().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.topic);
+    app.click('[data-action="start-train"]');
+    await app.waitFor(() => app.window.AT.currentSession());
+    const AT = app.window.AT, session = AT.currentSession();
+    assert.ok(session.ids.every((id) => chosen.includes(AT.dataset.questions.find((q) => q.id === id).topic)), 'только выбранные темы');
+  } finally { app.close(); }
+});

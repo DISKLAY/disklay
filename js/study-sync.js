@@ -7,7 +7,11 @@
   const myoEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/functions/v1/medzo-myology-sync';
   const SESSION='medzo-study-sync-session-v1';
   const S=window.MedzoStudySnapshot, E=window.MedzoSyncEngine;
-  let auth=null, engine=null, plan=null, busy=false, listener=null, message='', challenge=null, config=null;
+  // Several widgets (profile, leaderboard, dev panel, visibility) can be mounted
+  // on one page; each registers its own listener so none overwrites another.
+  const listeners=new Set();
+  function listen(fn){listeners.add(fn);window.AT.onCleanup(()=>{listeners.delete(fn);});return fn;}
+  let auth=null, engine=null, plan=null, busy=false, message='', challenge=null, config=null;
   let miniLoaded=false, miniFailed=false, loginLoaded=false, remember=true, authStorage=null;
   let photo=null, photoStatus='', photoVersion=0, accountName='',lastPhotoCheck=0;
   let bootstrap=false, bootstrapHash=Promise.resolve(null), syncAlert='', autoTimer=null, retryDelay=5000;
@@ -37,7 +41,7 @@
     updateHeader();
     const alert=typeof document.getElementById==='function'?document.getElementById('syncAlert'):null;
     if(alert){alert.hidden=!auth||!(syncAlert||oralAlert||myoAlert);alert.textContent=syncAlert||oralAlert||myoAlert;}
-    if(listener) listener();
+    listeners.forEach(fn=>{try{fn();}catch(e){console.error(e);}});
   }
   // A shared Web Lock represents each open Medzo tab. Avoid automatic cloud
   // restores while another tab may still hold older, unsaved in-memory state.
@@ -562,7 +566,7 @@
     if(!auth||busy||oralBusy||myoBusy||!window.AT?.ui?.confirmDialog)return;
     const active=auth,password=String(active.userId).startsWith('p_');
     const confirmed=await window.AT.ui.confirmDialog({title:'Удалить данные из облака?',
-      text:(password?'Аккаунт с паролем будет удалён без возможности восстановления. ':'')+'С сервера будут удалены прогресс, история версий, оценки карточек, билетов и миологии, фото и участие в рейтинге; все устройства выйдут из аккаунта. Данные на этом устройстве останутся — перед удалением можно скачать учебную копию.',
+      text:(password?'Аккаунт с паролем будет удалён без возможности восстановления. ':'')+'С сервера будут удалены прогресс, история версий, оценки карточек, билетов и миологии, фото и участие в рейтинге; все устройства выйдут из аккаунта. Отправленные сообщения об ошибках останутся, но без связи с аккаунтом. Данные на этом устройстве останутся — перед удалением можно скачать учебную копию.',
       confirm:password?'Удалить аккаунт':'Удалить данные',danger:true});
     if(!confirmed||auth!==active||busy)return;
     busy=true;message='Удаляем данные из облака…';notify();
@@ -647,8 +651,8 @@
     });
   }
   function mount(node) {
-    listener=()=>{
-      if(!node.isConnected){listener=null;return;}
+    const listener=listen(()=>{
+      if(!node.isConnected){listeners.delete(listener);return;}
       const status=node.querySelector('[data-sync-status]'),actions=node.querySelector('[data-sync-actions]');
       const account=node.querySelector('[data-sync-account]');
       if(account){account.hidden=!auth;account.textContent=auth?(String(auth.userId).startsWith('p_')?(accountName?'Аккаунт: '+accountName:'Аккаунт с паролем'):'Telegram подключён'):'';}
@@ -677,13 +681,13 @@
       if(auth && O){html+='<div class="small muted" style="flex-basis:100%">'+(oralAlert|| (oralBusy?'Синхронизируем оценки карточек и билетов…':'Оценки карточек и билетов синхронизируются отдельно.'))+'</div>';if(oralPlan && (oralPlan.state==='conflict'||oralPlan.state==='initial') && oralAlert){html+='<button type="button" class="btn btn--ghost" data-sync="oral-push">Сохранить оценки устройства</button>';html+='<button type="button" class="btn btn--ghost" data-sync="oral-pull">Загрузить оценки из облака</button>';}}
       if(auth && M){html+='<div class="small muted" style="flex-basis:100%">'+(myoAlert||(myoBusy?'Синхронизируем оценки миологии…':'Оценки миологии синхронизируются отдельно.'))+'</div>';if(myoPlan && (myoPlan.state==='conflict'||myoPlan.state==='initial') && myoAlert){html+='<button type="button" class="btn btn--ghost" data-sync="myo-push">Сохранить оценки миологии устройства</button>';if(myoPlan.remote.revision>0)html+='<button type="button" class="btn btn--ghost" data-sync="myo-pull">Загрузить оценки миологии из облака</button>';}}
       actions.innerHTML=html;actions.querySelectorAll('button').forEach(b=>{b.disabled=busy||oralBusy||myoBusy;});
-    };
+    });
     node.addEventListener('click',e=>{const b=e.target.closest('[data-sync]');if(!b)return;const a=b.dataset.sync;if(a==='login')login();if(a==='logout')logout();if(a==='check'){inspect(true);inspectOral();inspectMyo();}if(a==='oral-push')chooseOral('push');if(a==='oral-pull')chooseOral('pull');if(a==='myo-push')chooseMyo('push');if(a==='myo-pull')chooseMyo('pull');if(a==='push'||a==='pull')choose(a);if(a==='backup')backup();if(a==='photo-delete')deletePhoto();if(a==='leaderboard-leave')leaveLeaderboard();if(a==='account-delete')deleteCloudData();});
     node.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('[data-leaderboard-form]'))leaderDirty=true;});
     node.addEventListener('submit',e=>{if(e.target.matches('[data-leaderboard-form]')){e.preventDefault();joinLeaderboard(e.target);}else if(e.target.matches('[data-password-login], [data-password-register]')){e.preventDefault();passwordSubmit(e.target,e.target.matches('[data-password-register]'));}});
     node.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('[data-leaderboard-form]'))leaderDirty=true;if(e.target.matches('[data-profile-file]')){const file=e.target.files[0];e.target.value='';changePhoto(file);}if(e.target.matches('[data-sync-remember]'))remember=e.target.checked;if(e.target.matches('[data-sync-file]')){const file=e.target.files[0];e.target.value='';restore(file);}});
     const checkbox=node.querySelector('[data-sync-remember]');if(checkbox)checkbox.checked=remember;
-    window.AT.onCleanup(()=>{listener=null;});notify();
+    notify();
     if(auth){schedule(0);loadPhoto();loadLeaderboard();loadAccount();}else {
       prepareLogin();
       // If we landed here via Telegram redirect, try to finish the login automatically
@@ -696,23 +700,23 @@
   function mountLeaderboard(node) {
     if(!node)return;
     leaderNeedsForm=true;leaderDirty=false;
-    listener=()=>{
-      if(!node.isConnected){listener=null;return;}
+    const listener=listen(()=>{
+      if(!node.isConnected){listeners.delete(listener);return;}
       const signedIn=!!auth && auth.expiresAt>Date.now()/1000;
       node.querySelector('[data-leaderboard-signed-in]').hidden=!signedIn;
       node.querySelector('[data-leaderboard-signed-out]').hidden=signedIn;
       renderLeaderboard(node);
-    };
+    });
     node.addEventListener('input',e=>{if(e.target.closest('[data-leaderboard-form]'))leaderDirty=true;});
     node.addEventListener('change',e=>{if(e.target.closest('[data-leaderboard-form]'))leaderDirty=true;});
     node.addEventListener('submit',e=>{if(e.target.matches('[data-leaderboard-form]')){e.preventDefault();joinLeaderboard(e.target);}});
     node.addEventListener('click',e=>{if(e.target.closest('[data-leaderboard-leave]'))leaveLeaderboard();});
-    window.AT.onCleanup(()=>{listener=null;});notify();if(auth)loadLeaderboard();
+    notify();if(auth)loadLeaderboard();
   }
   function mountVisibility(view) {
     if(!view)return;
-    listener=()=>{if(!view.isConnected){listener=null;return;}const signedIn=!!auth && auth.expiresAt>Date.now()/1000;view.querySelectorAll('[data-if-signed-out]').forEach(el=>{el.hidden=signedIn;});view.querySelectorAll('[data-if-signed-in]').forEach(el=>{el.hidden=!signedIn;});};
-    window.AT.onCleanup(()=>{listener=null;});notify();
+    const listener=listen(()=>{if(!view.isConnected){listeners.delete(listener);return;}const signedIn=!!auth && auth.expiresAt>Date.now()/1000;view.querySelectorAll('[data-if-signed-out]').forEach(el=>{el.hidden=signedIn;});view.querySelectorAll('[data-if-signed-in]').forEach(el=>{el.hidden=!signedIn;});});
+    notify();
   }
   // Local writes trigger a debounced upload; periodic checks and focus/online
   // also pick up work completed on other devices.
@@ -724,7 +728,7 @@
   function mountDev(node){
     if(!node) return;
     const render=()=>{
-      if(!node.isConnected){ listener=null; return; }
+      if(!node.isConnected){ listeners.delete(render); return; }
       const isDevNow=isDev();
       node.hidden=!isDevNow;
       if(!isDevNow) return;
@@ -745,8 +749,7 @@
         if(!src.length) list.textContent='Пока пусто';
       }
     };
-    listener=render;
-    window.AT.onCleanup(()=>{ listener=null; });
+    listen(render);
     notify();
     if(isDev()) loadDevStats();
     node.addEventListener('click',e=>{
