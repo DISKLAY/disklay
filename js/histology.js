@@ -1854,29 +1854,35 @@
   }
   const restoredExtents={p130:{mucosa:[[23.5,4.9],[23.5,46]]},p141:{mucosa:[[12,6],[12,17]],submucosa:[[12,17],[12,44]],cartilage:[[53,48],[53,83]]},p137:{lobule:[[54.2,30.6],[82,46.2]]}};
   for(const group of structureSlides)for(const point of group.points){const extent=restoredExtents[group.slideId]?.[point.id];if(extent){point.extent=extent;point.x=(extent[0][0]+extent[1][0])/2;point.y=(extent[0][1]+extent[1][1])/2;}}
-  // Правки меток: серверные (публичные) + локальные черновики разработчика
+  // Правки меток, опубликованные в админ-панели (кэш сервера в localStorage).
+  // Старые локальные правки histology-dev-edits-v1 больше не применяются:
+  // редактор структур предлагает перенести их в черновики и опубликовать.
   function applyHistologyOverrides(map){
     if(!map || typeof map!=='object' || Array.isArray(map)) return;
     for(const [slideId, pts] of Object.entries(map)){
       if(!Array.isArray(pts)) continue;
       const clean=pts.filter(p=>p && typeof p.id==='string' && typeof p.name==='string' && typeof p.x==='number' && typeof p.y==='number').map(p=>({id:String(p.id), name:String(p.name), aliases:Array.isArray(p.aliases)?p.aliases.map(String):[String(p.name)], x:Number(p.x), y:Number(p.y), extent: p.extent||undefined}));
-      let g=structureSlides.find(x=>x.slideId===slideId);
+      // Ключ — id группы меток (у одного снимка их бывает несколько), для старых правок — id снимка.
+      let g=structureSlides.find(x=>(x.id||x.slideId)===slideId)||structureSlides.find(x=>x.slideId===slideId);
       if(g) g.points=clean;
-      else if(clean.length) structureSlides.push({slideId, points:clean});
+      else if(clean.length && byId[slideId]) structureSlides.push({slideId, points:clean});
     }
   }
   try{
     const serverRaw=localStorage.getItem('histology-server-overrides-v1');
     if(serverRaw) applyHistologyOverrides(JSON.parse(serverRaw));
-    const legacyRaw=localStorage.getItem('histology-dev-edits-v1');
-    if(legacyRaw) applyHistologyOverrides(JSON.parse(legacyRaw));
   }catch(_){}
   const STRUCTURE_KEY='histology-structures-v1';
   const structureTasks={};
-  for (const group of structureSlides) for (const point of group.points) for (const mode of (group.modes || ['point','name'])) {
-    const groupId=group.id||group.slideId, id=groupId+'.'+point.id+'.'+mode;
-    structureTasks[id]={id, groupId, slideId:group.slideId, pointId:point.id, mode};
+  // Пересобирается на месте после публикации в админ-панели: объект тот же.
+  function refreshStructureTasks(){
+    for(const id of Object.keys(structureTasks)) delete structureTasks[id];
+    for (const group of structureSlides) for (const point of group.points) for (const mode of (group.modes || ['point','name'])) {
+      const groupId=group.id||group.slideId, id=groupId+'.'+point.id+'.'+mode;
+      structureTasks[id]={id, groupId, slideId:group.slideId, pointId:point.id, mode};
+    }
   }
+  refreshStructureTasks();
   function visibleStructurePoints(group,task,selectedId) {
     const indexed=group.points.map((point,index)=>({point,index}));
     const target=indexed.find(x=>x.point.id===task.pointId); if(!target)return [];
@@ -2127,5 +2133,5 @@
     return {state,current,entry,start,select,check,dontKnow,navigate,finish,storageFailed:()=>failed};
   }
 
-  window.HistologyPrototype = { slides, byId, atlasReferences, distractors, atlasTheory, atlasGroups, theoryQuestions, theoryById, createTheory, THEORY_KEY, structureSlides, structureTasks, visibleStructurePoints, structureNameChoices, createStructures, STRUCTURE_KEY, normalize, matches, create, STORAGE_KEY };
+  window.HistologyPrototype = { slides, byId, atlasReferences, distractors, atlasTheory, atlasGroups, theoryQuestions, theoryById, createTheory, THEORY_KEY, structureSlides, structureTasks, refreshStructureTasks, applyOverrides:map=>{applyHistologyOverrides(map);refreshStructureTasks();}, visibleStructurePoints, structureNameChoices, createStructures, STRUCTURE_KEY, normalize, matches, create, STORAGE_KEY };
 })();
