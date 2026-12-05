@@ -49,9 +49,11 @@ function functionsFetch(handlers, calls) {
  * @param {boolean} [options.phone]    matchMedia reports a phone (focus mode etc.)
  * @param {boolean} [options.seenTour] mark the first-visit tour as seen (default true)
  * @param {object} [options.functions] { 'medzo-study-sync': body => response, ... }
+ * @param {boolean} [options.offline] navigator.onLine is false at start (app.setOnline() changes it)
  */
 async function bootApp(options = {}) {
-  const { hash = '#/', storage = {}, phone = false, seenTour = true, functions = {} } = options;
+  const { hash = '#/', storage = {}, phone = false, seenTour = true, functions = {}, offline = false } = options;
+  let onLine = !offline;
   const errors = [], calls = [];
   let reloadRequested = false;
   const virtualConsole = new VirtualConsole();
@@ -82,6 +84,7 @@ async function bootApp(options = {}) {
       if (!window.crypto.subtle) Object.defineProperty(window.crypto, 'subtle', { value: require('node:crypto').webcrypto.subtle });
       if (!window.structuredClone) window.structuredClone = structuredClone;
       if (!window.Response) window.Response = Response;
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => onLine });
       window.fetch = functionsFetch(functions, calls);
       window.scrollTo = () => {};
       window.HTMLElement.prototype.scrollIntoView = function () {};
@@ -111,13 +114,15 @@ async function bootApp(options = {}) {
       }
     },
     get reloadRequested() { return reloadRequested; },
+    /** Toggle the network and fire the matching window event. */
+    setOnline(value) { onLine = !!value; window.dispatchEvent(new window.Event(value ? 'online' : 'offline')); },
     /** Same storage and address in a new document — what location.reload() does. */
     async reloaded() {
       const saved = {};
       for (let i = 0; i < window.localStorage.length; i++) { const key = window.localStorage.key(i); saved[key] = window.localStorage.getItem(key); }
       const next = window.location.hash || '#/';
       window.close();
-      return bootApp({ ...options, hash: next, storage: saved, seenTour: false });
+      return bootApp({ ...options, hash: next, storage: saved, seenTour: false, offline: !onLine });
     },
     $: (selector) => window.document.querySelector(selector),
     $$: (selector) => Array.from(window.document.querySelectorAll(selector)),

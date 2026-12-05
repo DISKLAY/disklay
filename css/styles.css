@@ -2280,6 +2280,8 @@ html.tg-fullscreen.focus-mode body { padding-top: 0; }
 /* Офлайн-режим: предупреждение, что прогресс не сохраняется. */
 .offline-banner:not([hidden]) { display: block; padding: 10px 16px; text-align: center; font-size: .86rem; line-height: 1.45; color: var(--warn); background: var(--warn-soft); border-bottom: 1px solid var(--warn-border); }
 .offline-banner strong { color: inherit; }
+.offline-banner__btn:not([hidden]) { display: inline-block; margin-left: 8px; padding: 4px 14px; border: 1px solid var(--warn-border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.offline-banner__btn:hover { background: var(--warn-soft); }
 
 /* Навигация: полноразмерное меню и компактная панель с теми же разделами. */
 .course-sidebar__pages a { gap: 12px; }
