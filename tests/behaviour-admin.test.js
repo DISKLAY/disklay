@@ -55,14 +55,95 @@ test('администратор: пункт в меню, разделы, вкл
     assert.equal(app.text('#contextPage'), 'Обзор');
 
     await app.go('#/admin?section=users');
-    await app.waitFor(() => app.$$('[data-admin-rows] tr').length === 2, { message: 'список пользователей' });
+    await app.waitFor(() => app.$$('[data-admin-rows] tr:not(.admin-day)').length === 2, { message: 'список пользователей' });
     assert.equal(app.$('[data-admin-rows] b'), null, 'имя выводится текстом');
     const search = app.$('[data-admin-search]');
     search.value = 'бор';
     search.dispatchEvent(new app.window.Event('input', { bubbles: true }));
-    assert.equal(app.$$('[data-admin-rows] tr').length, 1);
+    assert.equal(app.$$('[data-admin-rows] tr:not(.admin-day)').length, 1);
     app.click('[data-admin-tab="optin"]');
     assert.match(app.text('[data-admin-rows]'), /Ничего|Никого/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('пользователи: сортировка и фильтр по датам активности, группы по дням, полоса за 14 дней', async () => {
+  const now = new Date(); now.setHours(13, 0, 0, 0);
+  const at = (daysAgo, hour) => { const d = new Date(now); d.setDate(d.getDate() - daysAgo); d.setHours(hour, 15, 0, 0); return d.toISOString(); };
+  const allRatings = [
+    { account_ref: 'u_old', display_name: 'Давний', score: 500, updated_at: at(20, 9), in_leaderboard: true },
+    { account_ref: 'u_y', display_name: 'Вчерашний', score: 10, updated_at: at(1, 18), in_leaderboard: false },
+    { account_ref: 'u_t1', display_name: 'Утренний', score: 30, updated_at: at(0, 8), in_leaderboard: false },
+    { account_ref: 'u_t2', display_name: 'Дневной', score: 20, updated_at: at(0, 12), in_leaderboard: true },
+    { account_ref: 'u_w', display_name: 'Недельный', score: 40, updated_at: at(4, 10), in_leaderboard: false },
+    { account_ref: 'u_none', display_name: 'Безданный', score: 1, in_leaderboard: false },
+  ];
+  const f = functions({
+    'medzo-study-sync': (body) => {
+      if (body.action === 'get') return { revision: 0, snapshot: { schema: 1, records: {} } };
+      if (body.action === 'dev-stats') return { overview: {}, leaders: [], allRatings };
+      if (body.action === 'leaderboard-get') return { leaders: [], member: null };
+      if (body.action === 'histology-get') return { overrides: {} };
+      return { ok: true };
+    },
+  });
+  const app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  const names = () => app.$$('[data-admin-rows] tr:not(.admin-day) .admin-user > span:last-child').map((x) => x.firstChild.textContent.trim());
+  const groups = () => app.$$('[data-admin-rows] .admin-day th').map((x) => x.firstChild.textContent.trim());
+  try {
+    await app.waitFor(() => names().length === 6, { message: 'все аккаунты' });
+    // По умолчанию — сначала недавние, с группами по дням; без даты — в конце.
+    assert.equal(names().join(), 'Дневной,Утренний,Вчерашний,Недельный,Давний,Безданный');
+    assert.match(groups()[0], /^Сегодня, \d+ [а-я]+ · [а-я]{2}$/);
+    assert.match(groups()[1], /^Вчера, /);
+    assert.equal(groups().at(-1), 'Без даты');
+    assert.equal(app.text('[data-admin-rows] .admin-day .admin-day__n'), '2', 'сегодня занимались двое');
+    assert.match(app.text('[data-admin-rows] tr:nth-child(2) .admin-seen'), /^12:15/);
+
+    const sort = app.$('[data-admin-sort]');
+    sort.value = 'oldest'; sort.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+    assert.equal(names().join(), 'Давний,Недельный,Вчерашний,Утренний,Дневной,Безданный');
+    sort.value = 'score'; sort.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+    assert.equal(names().join(), 'Давний,Недельный,Утренний,Дневной,Вчерашний,Безданный');
+    assert.equal(groups().length, 0, 'по очкам — без групп');
+    assert.match(app.text('[data-admin-rows] tr:nth-child(3) .admin-seen'), /^сегодня, 08:15/);
+    sort.value = 'recent'; sort.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+
+    app.click('[data-admin-period="today"]');
+    assert.equal(names().join(), 'Дневной,Утренний');
+    assert.match(app.text('[data-admin-count]'), /Показано: 2 из 6 · сегодня/);
+    app.click('[data-admin-period="yesterday"]');
+    assert.equal(names().join(), 'Вчерашний');
+    app.click('[data-admin-period="7"]');
+    assert.equal(names().join(), 'Дневной,Утренний,Вчерашний,Недельный');
+    app.click('[data-admin-period="30"]');
+    assert.equal(names().length, 5, 'без даты не попадает в период');
+
+    // Полоса активности: 14 дней, клик по дню — фильтр, повторный клик — снять.
+    const bars = app.$$('[data-admin-activity-day]');
+    assert.equal(bars.length, 14);
+    assert.equal(bars[13].querySelector('.admin-activity__n').textContent, '2');
+    assert.equal(bars[9].querySelector('.admin-activity__n').textContent, '1');
+    app.click(bars[9]);
+    assert.equal(names().join(), 'Недельный');
+    assert.equal(app.$('[data-admin-day]').value, bars[9].dataset.adminActivityDay, 'выбранный день виден и в поле даты');
+    assert.equal(app.$('[data-admin-activity-day].is-active').dataset.adminActivityDay, bars[9].dataset.adminActivityDay);
+    app.click('[data-admin-activity-day].is-active');
+    assert.equal(names().length, 6);
+
+    // Конкретный день через поле даты; пустой день объясняет, почему пусто.
+    const day = app.$('[data-admin-day]');
+    const old = new Date(Date.parse(at(20, 9)));
+    day.value = old.getFullYear() + '-' + String(old.getMonth() + 1).padStart(2, '0') + '-' + String(old.getDate()).padStart(2, '0');
+    day.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+    assert.equal(names().join(), 'Давний');
+    day.value = '2020-01-01'; day.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+    assert.match(app.text('[data-admin-rows]'), /В этот период никто не занимался/);
+
+    // Выбор запоминается; во вкладке рейтинга дат нет — и панели дат тоже.
+    assert.equal(JSON.parse(app.window.localStorage.getItem('medzo-admin-users-view-v1')).period, 'day:2020-01-01');
+    app.click('[data-admin-tab="optin"]');
+    assert.equal(app.$('[data-admin-dates]').hidden, true);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });

@@ -1,8 +1,18 @@
-/* Офлайн-режим Medzo.
-   Синхронизируемый с облаком прогресс в офлайне не читается и не сохраняется:
-   приложение стартует с нуля и живёт вхолостую до перезагрузки. Как только сеть
-   появляется, страница перезагружается и состояние приходит из облака (или из
-   нетронутого локального хранилища), стирая офлайн-заметки.
+/* Офлайн-режим Medzo. Два случая.
+   1) Сессия началась ОНЛАЙН, сеть пропала посреди работы: состояние уже загружено
+      в память, поэтому прогресс продолжает сохраняться на устройстве как обычно, а при
+      возврате сети облачная синхронизация (study-sync.js) сама отправит изменения.
+      Расхождение с облаком, если оно возникло, разрешается штатным выбором версии.
+   2) Сессия началась ОФЛАЙН (scratch): приложение стартует с пустого состояния, поэтому
+      запись синхронизируемых ключей подавляется, иначе пустое состояние затёрло бы
+      настоящий прогресс. Дальше описан этот случай.
+   Синхронизируемый с облаком прогресс в офлайн-старте не читается и не сохраняется:
+   приложение стартует с нуля и живёт вхолостую до перезагрузки. Когда сеть
+   появляется, а пользователь в офлайне ничего не делал, страница тихо перезагружается
+   и состояние приходит из облака. Если же он уже работал (нажимал, отвечал),
+   страница НЕ перезагружается сама — чтобы не оборвать тест или экзамен: вверху
+   остаётся предупреждение с кнопкой «Обновить», запись прогресса остаётся отключённой
+   до перезагрузки (иначе пустое офлайн-состояние затёрло бы настоящий прогресс).
    Сохраняются только локальные, несинхронизируемые данные: тема, настройки,
    выбранный коллоквиум, экскурсия, флаги Telegram. */
 (function () {
@@ -20,6 +30,15 @@
   /* Была ли на этой странице офлайн-сессия: перезагружаемся только после реального офлайна,
      чтобы случайные события «online» не дёргали страницу у онлайн-пользователей. */
   var wasOffline = state.active;
+  /* Сессия началась без сети (scratch): состояние пустое, запись подавляется. Если сессия
+     началась онлайн, подавления нет вовсе — всё пишется на устройство и уходит в облако позже. */
+  var scratch = state.active;
+  /* Пользователь работал в офлайн-сессии: были подавлены записи или он что-то нажимал.
+     Тогда автоматическая перезагрузка при появлении сети недопустима. */
+  var dirty = false, interacted = false;
+  /* Сеть вернулась, но перезагрузка отложена до решения пользователя. Запись остаётся
+     подавленной до перезагрузки. */
+  var pendingReload = false;
 
   function syncable(key) { return Object.prototype.hasOwnProperty.call(SYNCABLE_KEYS, String(key)); }
   function inScope(selfObj) { try { return selfObj === window.localStorage; } catch (_) { return false; } }
@@ -31,42 +50,81 @@
     var origGet = proto.getItem, origSet = proto.setItem, origRemove = proto.removeItem;
     if (typeof origGet === 'function' && typeof origSet === 'function' && typeof origRemove === 'function') {
       proto.getItem = function (key) {
-        if (state.active && inScope(this) && syncable(key)) return null;
+        if (scratch && (state.active || pendingReload) && inScope(this) && syncable(key)) return null;
         return origGet.call(this, key);
       };
       proto.setItem = function (key, value) {
-        if (state.active && inScope(this) && syncable(key)) return;
+        if (scratch && (state.active || pendingReload) && inScope(this) && syncable(key)) { dirty = true; return; }
         return origSet.call(this, key, value);
       };
       proto.removeItem = function (key) {
-        if (state.active && inScope(this) && syncable(key)) return;
+        if (scratch && (state.active || pendingReload) && inScope(this) && syncable(key)) { dirty = true; return; }
         return origRemove.call(this, key);
       };
       try { Object.defineProperty(proto, '__medzoOfflineWrapped', { value: true, configurable: false }); } catch (_) { /* не критично */ }
     }
   }
 
-  var banner = null;
-  function findBanner() {
-    if (!banner && typeof document !== 'undefined' && typeof document.getElementById === 'function') banner = document.getElementById('offlineBanner');
-    return banner;
+  var OFFLINE_TITLE = 'Офлайн-режим.';
+  var OFFLINE_TEXT = ' Прогресс этой сессии не сохраняется и пропадёт после перезагрузки.';
+  var LOCAL_TEXT = ' Прогресс сохраняется на устройстве и отправится в облако, когда появится сеть.';
+  var PENDING_TITLE = 'Сеть появилась.';
+  var PENDING_TEXT = ' Ответы этой сессии пока не сохраняются. Завершите текущее задание и нажмите «Обновить» — прогресс загрузится из облака, а результаты офлайн-сессии будут потеряны.';
+
+  function byId(id) {
+    return typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById(id) : null;
   }
   function renderBanner() {
-    var el = findBanner(); if (!el) return;
-    el.hidden = !state.active;
+    var el = byId('offlineBanner'); if (!el) return;
+    el.hidden = !(state.active || pendingReload);
+    var title = byId('offlineBannerTitle'), text = byId('offlineBannerText'), button = byId('offlineReload');
+    if (title) title.textContent = pendingReload && !state.active ? PENDING_TITLE : OFFLINE_TITLE;
+    if (text) text.textContent = pendingReload && !state.active ? PENDING_TEXT : (scratch ? OFFLINE_TEXT : LOCAL_TEXT);
+    if (button) button.hidden = !(pendingReload && !state.active);
+  }
+
+  function reloadNow() {
+    try { window.location.reload(); } catch (_) { /* navigator без reload */ }
+  }
+
+  /* Любое действие пользователя в офлайн-сессии делает её «рабочей». */
+  function markInteraction() { if (state.active || pendingReload) interacted = true; }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    ['pointerdown', 'keydown', 'input', 'touchstart'].forEach(function (type) {
+      document.addEventListener(type, markInteraction, true);
+    });
+    document.addEventListener('click', function (event) {
+      var target = event && event.target;
+      if (target && typeof target.closest === 'function' && target.closest('#offlineReload')) reloadNow();
+    });
   }
 
   window.addEventListener('offline', function () { state.active = true; wasOffline = true; renderBanner(); });
   window.addEventListener('online', function () {
     if (!wasOffline) { state.active = false; renderBanner(); return; }
     state.active = false;
-    /* Офлайн-заметки стерты (записи подавлялись): перезагружаемся, чтобы
-       прогресс пришёл из облака, а локальный — в том виде, в каком был до сети. */
-    try { window.location.reload(); } catch (_) { /* navigator без reload */ }
+    if (!scratch) {
+      /* Сессия началась онлайн: всё сохранено на устройстве, перезагрузка не нужна.
+         Синхронизацию с облаком запускает study-sync.js по событию online. */
+      renderBanner();
+      return;
+    }
+    if (dirty || interacted) {
+      /* Пользователь работал офлайн: не перезагружаем страницу сами, чтобы не оборвать
+         тест или экзамен. Запись остаётся подавленной до перезагрузки. */
+      pendingReload = true;
+      renderBanner();
+      return;
+    }
+    /* Офлайн-сессия была пустой: безопасно перезагрузиться, чтобы прогресс пришёл из облака. */
+    reloadNow();
   });
 
   window.MedzoOffline = {
     get active() { return state.active; },
+    get pendingReload() { return pendingReload; },
+    get scratch() { return scratch; },
+    reload: reloadNow,
     isSyncableKey: syncable,
     syncableKeys: function () { return Object.keys(SYNCABLE_KEYS); }
   };

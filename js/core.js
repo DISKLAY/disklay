@@ -625,8 +625,12 @@
     due(now) {
       return review() ? review().dueList(QUESTIONS, (q) => progressOf(q.id), now) : [];
     },
-    reviewSummary(now) {
-      return review() ? review().summary(state.progress, now) : { due: 0, tomorrow: 0, studied: 0 };
+    // Дневная порция текущей базы: due — сколько повторить сегодня, queue — всего пора, backlog — ждут следующих дней.
+    reviewSummary(now, opts) {
+      if (!review()) return { due: 0, queue: 0, backlog: 0, reviewed: 0, tomorrow: 0, studied: 0, minutes: 0 };
+      const out = review().plan(QUESTIONS, (q) => progressOf(q.id), now, opts);
+      delete out.items;
+      return out;
     },
     weakestTopics(limit) {
       return analytics
@@ -753,8 +757,14 @@
     } else if (scope === 'learning') {
       pool = pool.filter((q) => progressOf(q.id).streak < 2);
     } else if (scope === 'due') {
+      // Дневная порция считается по всей базе (лимит — на день, а не на тему),
+      // затем остаются вопросы выбранных тем. Порядок — приоритет порции.
       const R = review();
-      pool = R ? R.dueList(pool, (q) => progressOf(q.id), Date.now()) : [];
+      if (!R) pool = [];
+      else {
+        const inPool = new Set(pool.map((q) => q.id));
+        pool = R.plan(QUESTIONS, (q) => progressOf(q.id), Date.now(), { extra: !!opts.extra }).items.filter((q) => inPool.has(q.id));
+      }
     }
 
     if (opts.shuffle) pool = utils.shuffle(pool);
