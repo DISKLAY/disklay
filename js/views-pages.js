@@ -143,6 +143,8 @@
           const p = state.progress[qid] || { attempts: 0, correct: 0, wrong: 0, streak: 0 };
           p.streak = 2;
           p.last = 'correct';
+          // Иначе недавняя ошибка вернула бы вопрос в «На сегодня» через 10 минут.
+          if (window.MedzoReview && p.attempts) p.srs = window.MedzoReview.mastered(p, Date.now());
           state.progress[qid] = p;
           AT.save(true);
           AT.rerender();

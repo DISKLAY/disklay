@@ -3,8 +3,9 @@
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
 const markTourSeen = () => { try { localStorage.setItem('medzo-tour-seen-v1', '1'); } catch (_) {} };
 // Audits focused on study-sync predate the oral and myology sync services.
-// Give every context in-memory defaults for them so unrelated audits never hit
-// the real backend; an audit's own context.route() registered later wins.
+// Give every context in-memory defaults for them (and a stub for feedback) so
+// unrelated audits never hit the real backend; an audit's own context.route()
+// registered later wins.
 const sideSync = {
   'medzo-oral-sync': () => ({revision: 0, snapshot: {schema: 1, tickets: {}, cards: {}}}),
   'medzo-myology-sync': () => ({revision: 0, snapshot: {schema: 1, skills: {}, questions: {}}})
@@ -22,6 +23,14 @@ async function mockSideSync(context) {
       return route.fulfill({headers, contentType: 'application/json', body: JSON.stringify(out)});
     });
   }
+  // Обратная связь: аудит никогда не должен писать в прод и слать уведомление админу.
+  await context.route('**/functions/v1/medzo-feedback', (route) => {
+    const headers = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST,OPTIONS'};
+    if (route.request().method() === 'OPTIONS') return route.fulfill({status: 204, headers});
+    const body = route.request().postDataJSON() || {};
+    const out = body.action === 'list' ? {items: []} : body.action === 'submit' ? {ok: true, id: 1, notified: false} : {ok: true};
+    return route.fulfill({headers, contentType: 'application/json', body: JSON.stringify(out)});
+  });
 }
 const chromium = {
   async launch(...args) {

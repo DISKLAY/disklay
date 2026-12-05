@@ -531,6 +531,7 @@
 
   // Интервальное повторение (js/review-schedule.js); без модуля прогресс пишется как раньше.
   const review = () => (typeof window !== 'undefined' && window.MedzoReview) || null;
+  const reviewCache = new Map();
 
   function recordAttempt(q, isCorrect, selected) {
     const p = progressOf(q.id);
@@ -686,11 +687,25 @@
       // а для подсчёта достаточно сохранённого прогресса.
       const select = document.getElementById('colloquiumSelect');
       const options = select ? Array.from(select.options).map((o) => ({ id: o.value, text: o.textContent })) : [{ id: COLLOQUIUM.id, text: COLLOQUIUM.name || '' }];
+      const t = typeof now === 'number' ? now : Date.now();
       return options.map(({ id, text }) => {
-        let saved;
-        try { saved = id === COLLOQUIUM.id ? state : JSON.parse(localStorage.getItem(id === '1' ? 'anatomy-colloquium-v1' : 'anatomy-colloquium-v1-' + id) || '{}'); }
-        catch (e) { return null; }
-        const s = R.summary(saved && saved.progress, now);
+        let s;
+        if (id === COLLOQUIUM.id) s = R.summary(state.progress, t);
+        else {
+          // Сохранения других баз бывают по сотне КБ, а экран тренировки
+          // перерисовывается на каждый клик — парсим заново, только если
+          // запись изменилась или прошла минута (сроки сдвигаются со временем).
+          let raw;
+          try { raw = localStorage.getItem(id === '1' ? 'anatomy-colloquium-v1' : 'anatomy-colloquium-v1-' + id); } catch (e) { return null; }
+          const cached = reviewCache.get(id);
+          if (cached && cached.raw === raw && Math.abs(t - cached.at) < 60000) s = cached.summary;
+          else {
+            let saved;
+            try { saved = JSON.parse(raw || '{}'); } catch (e) { return null; }
+            s = R.summary(saved && saved.progress, t);
+            reviewCache.set(id, { raw, at: t, summary: s });
+          }
+        }
         const clean = String(text).replace(/^Стом\s*·\s*/, '');
         const label = (id.startsWith('stom-') ? 'Стом. ' : '') + (id.startsWith('credit-') ? 'Зачёт ' + clean.replace(/^Зачёт\s*·\s*/, '') : 'Коллоквиум ' + clean.split(' · ')[0]);
         return s.studied ? { id, label, current: id === COLLOQUIUM.id, ...s } : null;

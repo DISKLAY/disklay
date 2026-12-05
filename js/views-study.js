@@ -318,7 +318,7 @@
       return '<div class="banner banner--review" data-review-banner>' +
         '<span class="banner__icon">' + icon('clock') + '</span>' +
         '<span class="banner__body"><strong>Повторение на сегодня: ' + summary.due + ' ' + utils.plural(summary.due, 'вопрос', 'вопроса', 'вопросов') + '</strong>' +
-        '<span>Около ' + minutes + ' мин. Верные ответы возвращаются через 1, 3, 7… дней, ошибки — в тот же день.</span>' + elsewhere + '</span>' +
+        '<span>Около ' + minutes + ' мин. Верные ответы возвращаются всё реже: через день, через 3 дня, примерно через неделю; ошибки — в тот же день.</span>' + elsewhere + '</span>' +
         '<a class="banner__cta" href="#/train?scope=due" data-review-start>Повторить' + icon('chevronRight') + '</a></div>';
     }
     if (!quiet || !summary.studied) return others.length ? '<div class="banner banner--review banner--quiet" data-review-banner><span class="banner__icon">' + icon('clock') + '</span><span class="banner__body"><strong>В этой базе на сегодня всё повторено</strong>' + elsewhere + '</span></div>' : '';

@@ -154,3 +154,16 @@ test('панель разработчика: входящие сообщения
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
+
+test('send: повторяются из очереди только сбои сети и сервера, постоянные отказы — нет', async () => {
+  const F = require('../js/feedback.js');
+  const reply = (status) => async () => ({ ok: status >= 200 && status < 300, status, json: async () => ({}) });
+  const payload = { kind: 'bug', message: 'Проверка' };
+  assert.equal(await F.send(payload, reply(200)), 'sent');
+  assert.equal(await F.send(payload, reply(429)), 'limited');
+  assert.equal(await F.send(payload, reply(400)), 'invalid');
+  assert.equal(await F.send(payload, reply(413)), 'invalid');
+  assert.equal(await F.send(payload, reply(403)), 'forbidden');
+  assert.equal(await F.send(payload, reply(503)), 'offline');
+  assert.equal(await F.send(payload, async () => { throw new TypeError('network'); }), 'offline');
+});

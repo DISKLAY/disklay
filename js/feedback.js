@@ -53,7 +53,8 @@
     return context;
   }
 
-  /** Отправка. Результат: 'sent' | 'limited' | 'invalid' | 'offline'. */
+  /** Отправка. Результат: 'sent' | 'limited' | 'invalid' | 'forbidden' | 'offline'.
+   *  'offline' (нет сети, 5xx) — можно повторить позже; остальные отказы постоянные. */
   async function send(payload, fetchFn) {
     const headers = { 'Content-Type': 'application/json' };
     const token = sessionToken();
@@ -65,6 +66,8 @@
     if (response.ok) return 'sent';
     if (response.status === 429) return 'limited';
     if (response.status === 400 || response.status === 413) return 'invalid';
+    // Чужой адрес сайта (Origin) — повтор не поможет, в очередь не ставим.
+    if (response.status === 403) return 'forbidden';
     return 'offline';
   }
 
@@ -170,6 +173,7 @@
       if (result === 'sent') { close(); toast('Спасибо! Сообщение отправлено.', 'success'); return; }
       if (result === 'limited') { status.textContent = 'Слишком много сообщений подряд. Попробуйте через несколько минут.'; return; }
       if (result === 'invalid') { status.textContent = 'Сообщение не прошло проверку. Сократите текст и попробуйте ещё раз.'; return; }
+      if (result === 'forbidden') { status.textContent = 'С этого адреса отправка недоступна. Откройте Medzo на disklay.github.io или напишите в Telegram @D1sklay.'; return; }
       // Нет связи: откладываем и отправим позже, чтобы текст не потерялся.
       if (saveOutbox(outbox().concat([payload]))) { close(); toast('Нет связи. Сообщение сохранено и уйдёт, когда появится интернет.'); }
       else status.textContent = 'Нет связи с сервером. Попробуйте позже.';

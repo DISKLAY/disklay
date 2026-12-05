@@ -73,3 +73,16 @@ test('«на сегодня» — до конца местных суток; с�
   assert.deepEqual(R.summary(null, T0), { due: 0, tomorrow: 0, studied: 0 });
   assert.equal(R.endOfDay(T0), new Date(2026, 11, 6, 0, 0, 0).getTime());
 });
+
+test('«Считаю выученным» откладывает повтор минимум на 3 дня и не укорачивает длинный интервал', () => {
+  const afterWrong = answer(answer({}, true, T0), false, T0 + DAY);
+  const m = R.mastered({ ...afterWrong, streak: 2, last: 'correct' }, T0 + DAY);
+  assert.equal(m.interval, 3);
+  assert.equal(m.due, T0 + 4 * DAY);
+  assert.equal(m.ease, afterWrong.srs.ease);
+  const long = { attempts: 5, streak: 5, last: 'correct', lastAt: T0, srs: { interval: 40, ease: 2.6, due: T0 + 40 * DAY } };
+  assert.deepEqual(R.mastered(long, T0 + DAY), { interval: 40, ease: 2.6, due: T0 + 41 * DAY });
+  // Старая запись без расписания тоже получает срок.
+  const legacy = R.mastered({ attempts: 1, wrong: 1, streak: 2, last: 'correct', lastAt: T0 }, T0 + DAY);
+  assert.equal(legacy.due, T0 + 4 * DAY);
+});

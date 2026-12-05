@@ -74,3 +74,22 @@ test('без истории ответов баннера нет и в тест�
     assert.equal(app.$('[data-action="start-train"]').disabled, true);
   } finally { app.close(); }
 });
+
+test('«Считаю выученным» в ошибках убирает вопрос и из повторения на сегодня', async () => {
+  const fresh = { 'anatomy-colloquium-selected': '1', 'anatomy-colloquium-v1': JSON.stringify({ progress: {
+    q1: entry(now + 5 * 60000, { attempts: 1, correct: 0, wrong: 1, streak: 0, last: 'wrong', lastAt: now - 5 * 60000, srs: { interval: 0, ease: 2.3, due: now + 5 * 60000 } }),
+  } }) };
+  const app = await bootApp({ hash: '#/mistakes', storage: fresh });
+  try {
+    const AT = app.window.AT;
+    assert.equal(AT.analytics.reviewSummary().due, 1);
+    await app.waitFor(() => app.$('[data-action="mark-mastered"][data-qid="q1"]'), { message: 'кнопка «Считаю выученным»' });
+    app.click('[data-action="mark-mastered"][data-qid="q1"]');
+    await app.settle();
+    const p = AT.analytics.progressOf('q1');
+    assert.equal(p.streak, 2);
+    assert.ok(p.srs.due > Date.now() + 2.9 * DAY, 'следующий повтор — через 3 дня');
+    assert.equal(AT.analytics.reviewSummary().due, 0);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
