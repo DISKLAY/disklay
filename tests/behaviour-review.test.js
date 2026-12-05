@@ -38,7 +38,7 @@ test('«Базы» показывают, сколько повторить в к
   } finally { app.close(); }
 });
 
-test('тренировка «На сегодня»: только наступившие вопросы, просроченные первыми; верный ответ переносит срок', async () => {
+test('тренировка «На сегодня»: только наступившие вопросы, ошибки первыми, потом просроченные; верный ответ переносит срок', async () => {
   const app = await bootApp({ hash: '#/', storage });
   try {
     await app.waitFor(() => app.$('[data-review-start]'));
@@ -49,17 +49,26 @@ test('тренировка «На сегодня»: только наступи�
     app.click('[data-action="start-train"]');
     await app.waitFor(() => app.window.AT.currentSession());
     const AT = app.window.AT, session = AT.currentSession();
-    assert.deepEqual(Array.from(session.ids), ['q1', 'q4', 'q2']);
+    assert.deepEqual(Array.from(session.ids), ['q4', 'q1', 'q2']);
     assert.match(session.label, /Повторение на сегодня/);
 
-    const q = AT.dataset.questions.find((x) => x.id === 'q1');
-    for (const index of AT.keyApi.forQuestion(q).answers) app.click(`[data-action="toggle-option"][data-index="${index}"]`);
-    app.click('[data-action="check"]');
-    await app.waitFor(() => app.$('[data-action="next"]'));
+    const answerCorrectly = async (id) => {
+      const q = AT.dataset.questions.find((x) => x.id === id);
+      for (const index of AT.keyApi.forQuestion(q).answers) app.click(`[data-action="toggle-option"][data-index="${index}"]`);
+      app.click('[data-action="check"]');
+      await app.waitFor(() => app.$('[data-action="next"]'));
+    };
+    await answerCorrectly('q4');
+    assert.equal(AT.analytics.progressOf('q4').srs.interval, 1, 'после ошибки лесенка с 1 дня');
+    assert.equal(AT.analytics.reviewSummary().due, 2);
+    app.click('[data-action="next"]');
+    await app.waitFor(() => AT.currentSession().index === 1);
+    await answerCorrectly('q1');
     const p = AT.analytics.progressOf('q1');
     assert.equal(p.srs.interval, 2, 'после 1 дня — 2 дня');
     assert.ok(p.srs.due > Date.now() + 1.9 * DAY);
-    assert.equal(AT.analytics.reviewSummary().due, 2);
+    assert.equal(AT.analytics.reviewSummary().due, 1);
+    assert.equal(AT.analytics.reviewSummary().reviewed, 2, 'повторено сегодня');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
@@ -119,6 +128,37 @@ test('«Считаю выученным» в ошибках убирает во�
     assert.equal(p.streak, 2);
     assert.ok(p.srs.due > Date.now() + 3.9 * DAY, 'следующий повтор — через 4 дня');
     assert.equal(AT.analytics.reviewSummary().due, 0);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('после перерыва вся база «на сегодня»: баннер предлагает порцию на 20 минут, а не 84', async () => {
+  const progress = {};
+  for (let i = 1; i <= 211; i++) progress['q' + i] = entry(now - (1 + (i % 5)) * DAY);
+  const big = { 'anatomy-colloquium-selected': '1', 'anatomy-colloquium-v1': JSON.stringify({ progress }) };
+  const app = await bootApp({ hash: '#/', storage: big });
+  try {
+    await app.waitFor(() => app.$('[data-review-banner]'), { message: 'баннер повторения' });
+    const text = app.text('[data-review-banner]');
+    assert.match(text, /Повторение на сегодня: 50 вопросов · около 20 мин/);
+    assert.match(text, /Ещё 161 вопрос ждут следующих дней/);
+    app.click('[data-review-start]');
+    await app.waitFor(() => app.$('[data-scope="due"].is-active'));
+    assert.match(app.text('#app'), /Доступно по текущему фильтру: 50/);
+
+    // Порция пройдена (все 50 сегодня повторены) — предлагаем «Ещё порцию», но не навязываем.
+    const AT = app.window.AT, today = app.window.MedzoReview.endOfDay(Date.now());
+    const ids = AT.pickQuestions({ topicIds: ['all'], scope: 'due', limit: 0 });
+    for (const id of ids) Object.assign(AT.analytics.progressOf(id), { srs: { interval: 1, due: Date.now() + DAY, rev: today } });
+    await app.go('#/');
+    assert.match(app.text('[data-review-banner]'), /Порция на сегодня пройдена: повторено 50/);
+    assert.equal(app.$('[data-review-more]').getAttribute('href'), '#/train?scope=due&more=1');
+    app.click('[data-review-more]');
+    await app.waitFor(() => /Доступно по текущему фильтру: 50/.test(app.text('#app')), { message: 'ещё порция' });
+    app.click('[data-scope="smart"]');
+    app.click('[data-scope="due"]');
+    await app.settle();
+    assert.ok(app.$('[data-action="review-more"]'), 'без «ещё порции» фильтр пуст и объясняет почему');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
