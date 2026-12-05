@@ -327,6 +327,25 @@
       (summary.tomorrow ? 'Завтра вернутся ' + summary.tomorrow + ' ' + utils.plural(summary.tomorrow, 'вопрос', 'вопроса', 'вопросов') + '.' : 'Можно взять новые вопросы.') + '</span>' + elsewhere + '</span></div>';
   }
 
+  /* Пустой фильтр «На сегодня»: объясняем почему и куда идти дальше. */
+  function dueEmptyHint(s) {
+    const summary = analytics.reviewSummary ? analytics.reviewSummary() : { due: 0, studied: 0, tomorrow: 0 };
+    const q = (n) => n + ' ' + utils.plural(n, 'вопрос', 'вопроса', 'вопросов');
+    const smart = '<button type="button" class="btn btn--ghost btn--sm" data-action="set-scope" data-scope="smart">' + icon('sparkles') + 'Умная очередь</button>';
+    let text, action = smart;
+    if (!summary.studied) {
+      text = 'Здесь появятся вопросы, на которые вы уже отвечали, — в тот день, когда их пора повторить. ' +
+        'Пока ответов нет: начните с «Умной очереди». Ошибки вернутся сюда через 10 минут, верные ответы — через день, потом через 3 дня и всё реже.';
+    } else if (summary.due) {
+      text = 'В выбранных темах повторять пока нечего, а во всей базе — ' + q(summary.due) + '.';
+      action = '<button type="button" class="btn btn--ghost btn--sm" data-action="toggle-topic-train" data-topic="all">Все темы</button>';
+    } else {
+      text = 'На сегодня всё повторено. ' + (summary.tomorrow ? 'Завтра вернутся ' + q(summary.tomorrow) + '. ' : '') +
+        'Пока можно взять новые вопросы в «Умной очереди».';
+    }
+    return '<div class="due-empty" data-due-empty><p class="muted small">' + text + '</p><div class="due-empty__actions">' + action + '</div></div>';
+  }
+
   function resumeBanner(cta) {
     const active = AT.currentSession();
     if (active) {
@@ -394,7 +413,8 @@
 
       '<div class="panel__block"><div class="panel__label">Сколько вопросов</div>' +
       limitPicker(s.limit, [10, 20, 30, 50, 0]) +
-      '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.scope === 'favorites' ? 'Нет избранных вопросов в выбранных темах. Отметьте вопрос звёздочкой во время тренировки или в разборе.' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p></div>' +
+      (!available && s.scope === 'due' ? dueEmptyHint(s) :
+      '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.scope === 'favorites' ? 'Нет избранных вопросов в выбранных темах. Отметьте вопрос звёздочкой во время тренировки или в разборе.' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p>') + '</div>' +
 
       '<div class="panel__footer">' +
       '<button class="btn btn--primary btn--lg" data-action="start-train"' + (available ? '' : ' disabled') + '>' +

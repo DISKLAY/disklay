@@ -72,6 +72,35 @@ test('без истории ответов баннера нет и в тест�
     app.click('[data-scope="due"]');
     await app.settle();
     assert.equal(app.$('[data-action="start-train"]').disabled, true);
+    // Пустой режим объясняет, почему пусто, и ведёт в «Умную очередь».
+    assert.match(app.text('[data-due-empty]'), /на которые вы уже отвечали/);
+    app.click('[data-due-empty] [data-scope="smart"]');
+    await app.settle();
+    assert.ok(app.$('[data-scope="smart"].is-active'));
+    assert.equal(app.$('[data-action="start-train"]').disabled, false);
+  } finally { app.close(); }
+});
+
+test('пустое «На сегодня»: «всё повторено» или подсказка выбрать все темы', async () => {
+  const later = { 'anatomy-colloquium-selected': '1', 'anatomy-colloquium-v1': JSON.stringify({ progress: { q1: entry(now + 1.5 * DAY), q2: entry(now + 5 * DAY) } }) };
+  let app = await bootApp({ hash: '#/train?scope=due', storage: later });
+  try {
+    await app.waitFor(() => app.$('[data-due-empty]'));
+    assert.match(app.text('[data-due-empty]'), /На сегодня всё повторено/);
+    assert.ok(app.$('[data-due-empty] [data-scope="smart"]'));
+  } finally { app.close(); }
+
+  app = await bootApp({ hash: '#/train?scope=due', storage });
+  try {
+    const AT = app.window.AT;
+    const otherTopic = AT.dataset.topics.find((t) => !AT.dataset.topicQuestions(t.id).some((q) => ['q1', 'q2', 'q4'].includes(q.id)));
+    app.click('[data-action="toggle-topic-train"][data-topic="' + otherTopic.id + '"]');
+    await app.waitFor(() => app.$('[data-due-empty]'), { message: 'подсказка при пустых темах' });
+    assert.match(app.text('[data-due-empty]'), /во всей базе — 3 вопроса/);
+    app.click('[data-due-empty] [data-topic="all"]');
+    await app.waitFor(() => !app.$('[data-due-empty]'));
+    assert.match(app.text('#app'), /Доступно по текущему фильтру: 3/);
+    assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
 

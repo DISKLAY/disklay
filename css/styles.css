@@ -704,6 +704,7 @@ img, svg { display: block; }
 .review-elsewhere { display: block; margin-top: 2px; }
 .review-elsewhere a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 .test-base__due { color: var(--primary-strong); font-weight: 700; }
+.due-empty__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .banner--resume + .banner { margin-top: 12px; }
 .banner--info .banner__icon { color: var(--primary); }
 .banner--info .banner__body span { color: var(--text-2); }
