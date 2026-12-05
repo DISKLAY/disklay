@@ -387,7 +387,7 @@ img, svg { display: block; }
   color: var(--text-2);
   font-size: .86rem;
   font-weight: 500;
-  transition: all .16s var(--ease);
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform; transition-duration: .16s; transition-timing-function: var(--ease);
 }
 .chip:hover { border-color: var(--primary-border); color: var(--primary); }
 .chip.is-active {
@@ -610,7 +610,7 @@ img, svg { display: block; }
   color: var(--muted);
   opacity: 0;
   transform: translateX(-4px);
-  transition: all .2s var(--ease);
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform; transition-duration: .2s; transition-timing-function: var(--ease);
 }
 .mode-card__arrow .icon { width: 17px; height: 17px; }
 .mode-card:hover .mode-card__arrow { opacity: 1; transform: none; }
@@ -787,7 +787,7 @@ img, svg { display: block; }
   display: flex;
   flex-direction: column;
   gap: 3px;
-  transition: all .16s var(--ease);
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform; transition-duration: .16s; transition-timing-function: var(--ease);
 }
 .choice:hover { border-color: var(--primary-border); background: var(--surface-2); }
 .choice.is-active {
@@ -870,7 +870,7 @@ img, svg { display: block; }
   font-weight: 600;
   display: grid;
   place-items: center;
-  transition: all .14s var(--ease);
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform; transition-duration: .14s; transition-timing-function: var(--ease);
 }
 .dot:hover { border-color: var(--primary-border); color: var(--primary); }
 .dot.is-filled { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-strong); }
@@ -920,7 +920,7 @@ img, svg { display: block; }
   font-weight: 700;
   display: grid;
   place-items: center;
-  transition: all .15s var(--ease);
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform; transition-duration: .15s; transition-timing-function: var(--ease);
 }
 .option__text { flex: 1; min-width: 0; padding-top: 1px; }
 .option__check {
@@ -933,7 +933,7 @@ img, svg { display: block; }
   color: transparent;
   display: grid;
   place-items: center;
-  transition: all .16s var(--ease);
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform; transition-duration: .16s; transition-timing-function: var(--ease);
 }
 .option__check .icon { width: 13px; height: 13px; stroke-width: 2.6; }
 
@@ -1278,7 +1278,7 @@ kbd {
   background: var(--surface-2);
   font-size: .87rem;
   line-height: 1.4;
-  transition: all .14s var(--ease);
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform; transition-duration: .14s; transition-timing-function: var(--ease);
 }
 .opt-toggle:hover { border-color: var(--primary-border); }
 .opt-toggle__key {
@@ -1403,7 +1403,7 @@ kbd {
   color: var(--text-2);
   font-size: .86rem;
   font-weight: 500;
-  transition: all .16s var(--ease);
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform; transition-duration: .16s; transition-timing-function: var(--ease);
 }
 .segmented__btn .icon { width: 17px; height: 17px; }
 .segmented__btn:hover { color: var(--text); }
@@ -2595,3 +2595,24 @@ body { container: viewport-shell / inline-size; }
 .topic-picker__action { color: var(--primary); font-size: .85rem; font-weight: 700; }
 .topic-picker[open] .topic-picker__action { color: var(--muted); }
 
+
+/* Телефоны и Telegram/PWA-WebView: без полноэкранного размытия и анимации ширины.
+   backdrop-filter заставляет GPU заново размывать всё под слоем на каждом кадре
+   (при прокрутке под «липкой» шапкой и при открытии меню), а анимация width
+   перекладывает текст панели 12 раз за 0,2 с — на слабых телефонах это и есть «зависание». */
+@media (max-width: 1100px), (hover: none) {
+  .topbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .modal__backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(8, 11, 20, .62); }
+  .focus-bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg); }
+}
+@media (max-width: 1100px) {
+  .course-backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(8, 11, 20, .55); touch-action: none; overscroll-behavior: contain; }
+  .course-sidebar:not([hidden]) { transition: none; }
+  .course-sidebar.is-expanded:not([hidden]) { contain: layout paint style; }
+}
+@media (max-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  .course-backdrop:not([hidden]) { animation: course-backdrop-in .18s ease-out; }
+  .course-sidebar.is-expanded:not([hidden]) { animation: course-drawer-in .2s var(--ease); }
+}
+@keyframes course-backdrop-in { from { opacity: 0; } }
+@keyframes course-drawer-in { from { opacity: 0; transform: translateX(-24px); } }

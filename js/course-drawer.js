@@ -5,6 +5,10 @@
     if (!panel || !toggle || !backdrop) return;
     const mobile = window.matchMedia('(max-width: 1100px)');
     let expanded = false, previousOverflow = '', locked = false;
+    // Прокрутку блокируем на <html>, а не на <body>: у body есть container-type,
+    // поэтому его overflow не переходит к окну — body сам становится прокручиваемым
+    // блоком, «липкая» шапка улетает вверх, а WebView перерисовывает всю страницу.
+    const scroller = document.documentElement;
     function updateHeaderHeight() {
       const header = document.querySelector('.topbar');
       if (header) document.documentElement.style.setProperty('--sidebar-top', header.offsetHeight + 'px');
@@ -25,12 +29,12 @@
     function open() {
       if (expanded) return;
       expanded = true;
-      if (mobile.matches) { previousOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden'; locked = true; }
+      if (mobile.matches) { previousOverflow = scroller.style.overflow; scroller.style.overflow = 'hidden'; locked = true; }
       sync();
     }
     function close(restoreFocus) {
       if (!expanded) return;
-      if (locked) { document.body.style.overflow = previousOverflow; locked = false; }
+      if (locked) { scroller.style.overflow = previousOverflow; locked = false; }
       expanded = false; sync();
       if (restoreFocus) toggle.focus();
     }
@@ -54,7 +58,7 @@
       else if (!event.shiftKey && (index === -1 || index === focusable.length - 1)) { event.preventDefault(); focusable[0].focus(); }
     });
     const changed = () => {
-      if (expanded) { if (locked) { document.body.style.overflow = previousOverflow; locked = false; } expanded = false; }
+      if (expanded) { if (locked) { scroller.style.overflow = previousOverflow; locked = false; } expanded = false; }
       sync();
     };
     if (mobile.addEventListener) mobile.addEventListener('change', changed);
