@@ -100,3 +100,19 @@ test('на телефоне чтение конспекта — фокус-ре�
     assert.equal(app.$('#focusExit'), null);
   } finally { app.close(); }
 });
+
+test('нижняя панель анатомии: «Статистика» вместо «Ошибок», ошибки — в ленте тренировки', async () => {
+  const app = await bootApp({ hash: '#/', phone: true });
+  try {
+    const items = () => app.$$('.mobile-nav a').filter((a) => !a.hidden).map((a) => [a.dataset.mobileNav, a.textContent, a.getAttribute('href')]);
+    assert.deepEqual(items(), [['home', 'Главная', '#/'], ['tests', 'Тренировка', '#/tests'], ['theory', 'Теория', '#/theory'], ['stats', 'Статистика', '#/stats']]);
+    app.click('[data-mobile-nav="stats"]');
+    await app.waitFor(() => app.window.location.hash === '#/stats' && app.$('.mobile-nav [aria-current="page"]')?.dataset.mobileNav === 'stats', { message: '«Статистика» открыта и отмечена' });
+    assert.match(app.text('#app'), /Статистика/);
+    // «Ошибки» по-прежнему в ленте тренировки; на их экране отмечена «Тренировка».
+    await app.go('#/mistakes');
+    assert.ok(strip(app).includes('Ошибки'));
+    assert.equal(app.$('.mobile-nav [aria-current="page"]').dataset.mobileNav, 'tests');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});

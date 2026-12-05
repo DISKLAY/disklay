@@ -197,7 +197,8 @@
       { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
       { key: 'tests', label: 'Тренировка', icon: 'train', href: '#/tests' },
       { key: 'theory', label: 'Теория', icon: 'book', href: '#/theory' },
-      { key: 'mistakes', label: 'Ошибки', icon: 'mistakes', href: '#/mistakes' },
+      // «Ошибки» остаются в ленте тренировки (Базы · Тесты · … · Ошибки).
+      { key: 'stats', label: 'Статистика', icon: 'stats', href: '#/stats' },
     ],
     histology: [
       { key: 'setup', label: 'Препараты', icon: 'slide', href: '#/histology?section=setup' },

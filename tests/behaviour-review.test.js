@@ -6,7 +6,7 @@ const { bootApp } = require('./helpers/app-dom.cjs');
 
 const DAY = 86400000;
 const now = Date.now();
-const entry = (due, extra = {}) => ({ attempts: 2, correct: 1, wrong: 1, streak: 1, last: 'correct', lastAt: now - 2 * DAY, srs: { interval: 1, ease: 2.5, due }, ...extra });
+const entry = (due, extra = {}) => ({ attempts: 2, correct: 1, wrong: 1, streak: 1, last: 'correct', lastAt: now - 2 * DAY, srs: { interval: 1, due }, ...extra });
 const storage = {
   'anatomy-colloquium-selected': '1',
   'anatomy-colloquium-v1': JSON.stringify({ progress: {
@@ -57,8 +57,8 @@ test('тренировка «На сегодня»: только наступи�
     app.click('[data-action="check"]');
     await app.waitFor(() => app.$('[data-action="next"]'));
     const p = AT.analytics.progressOf('q1');
-    assert.equal(p.srs.interval, 3, 'после 1 дня — 3 дня');
-    assert.ok(p.srs.due > Date.now() + 2.9 * DAY);
+    assert.equal(p.srs.interval, 2, 'после 1 дня — 2 дня');
+    assert.ok(p.srs.due > Date.now() + 1.9 * DAY);
     assert.equal(AT.analytics.reviewSummary().due, 2);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
@@ -106,7 +106,7 @@ test('пустое «На сегодня»: «всё повторено» или
 
 test('«Считаю выученным» в ошибках убирает вопрос и из повторения на сегодня', async () => {
   const fresh = { 'anatomy-colloquium-selected': '1', 'anatomy-colloquium-v1': JSON.stringify({ progress: {
-    q1: entry(now + 5 * 60000, { attempts: 1, correct: 0, wrong: 1, streak: 0, last: 'wrong', lastAt: now - 5 * 60000, srs: { interval: 0, ease: 2.3, due: now + 5 * 60000 } }),
+    q1: entry(now + 5 * 60000, { attempts: 1, correct: 0, wrong: 1, streak: 0, last: 'wrong', lastAt: now - 5 * 60000, srs: { interval: 0, due: now + 5 * 60000 } }),
   } }) };
   const app = await bootApp({ hash: '#/mistakes', storage: fresh });
   try {
@@ -117,7 +117,7 @@ test('«Считаю выученным» в ошибках убирает во�
     await app.settle();
     const p = AT.analytics.progressOf('q1');
     assert.equal(p.streak, 2);
-    assert.ok(p.srs.due > Date.now() + 2.9 * DAY, 'следующий повтор — через 3 дня');
+    assert.ok(p.srs.due > Date.now() + 3.9 * DAY, 'следующий повтор — через 4 дня');
     assert.equal(AT.analytics.reviewSummary().due, 0);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }

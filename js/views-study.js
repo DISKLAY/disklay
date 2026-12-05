@@ -318,7 +318,7 @@
       return '<div class="banner banner--review" data-review-banner>' +
         '<span class="banner__icon">' + icon('clock') + '</span>' +
         '<span class="banner__body"><strong>Повторение на сегодня: ' + summary.due + ' ' + utils.plural(summary.due, 'вопрос', 'вопроса', 'вопросов') + '</strong>' +
-        '<span>Около ' + minutes + ' мин. Верные ответы возвращаются всё реже: через день, через 3 дня, примерно через неделю; ошибки — в тот же день.</span>' + elsewhere + '</span>' +
+        '<span>Около ' + minutes + ' мин. Верные ответы возвращаются через 1, 2 и 4 дня, дальше раз в неделю; ошибки — в тот же день.</span>' + elsewhere + '</span>' +
         '<a class="banner__cta" href="#/train?scope=due" data-review-start>Повторить' + icon('chevronRight') + '</a></div>';
     }
     if (!quiet || !summary.studied) return others.length ? '<div class="banner banner--review banner--quiet" data-review-banner><span class="banner__icon">' + icon('clock') + '</span><span class="banner__body"><strong>В этой базе на сегодня всё повторено</strong>' + elsewhere + '</span></div>' : '';
@@ -335,7 +335,7 @@
     let text, action = smart;
     if (!summary.studied) {
       text = 'Здесь появятся вопросы, на которые вы уже отвечали, — в тот день, когда их пора повторить. ' +
-        'Пока ответов нет: начните с «Умной очереди». Ошибки вернутся сюда через 10 минут, верные ответы — через день, потом через 3 дня и всё реже.';
+        'Пока ответов нет: начните с «Умной очереди». Ошибки вернутся сюда через 10 минут, верные ответы — через 1, 2 и 4 дня, дальше раз в неделю.';
     } else if (summary.due) {
       text = 'В выбранных темах повторять пока нечего, а во всей базе — ' + q(summary.due) + '.';
       action = '<button type="button" class="btn btn--ghost btn--sm" data-action="toggle-topic-train" data-topic="all">Все темы</button>';
