@@ -37,8 +37,11 @@
     image.hidden=!show;fallback.toggleAttribute('hidden',show);
     if(show){const src='data:image/jpeg;base64,'+photo;if(image.getAttribute('src')!==src)image.src=src;}else image.removeAttribute('src');
   }
+  let adminAccess=false;
   function notify() {
     updateHeader();
+    // Пункт «Админ-панель» в меню живёт вне страниц: сообщаем о смене прав событием.
+    if(isDev()!==adminAccess){adminAccess=isDev();try{window.dispatchEvent(new Event('medzo-admin-access'));}catch(_){/* старые браузеры */}}
     const alert=typeof document.getElementById==='function'?document.getElementById('syncAlert'):null;
     if(alert){alert.hidden=!auth||!(syncAlert||oralAlert||myoAlert);alert.textContent=syncAlert||oralAlert||myoAlert;}
     listeners.forEach(fn=>{try{fn();}catch(e){console.error(e);}});
@@ -725,40 +728,8 @@
   window.addEventListener('online',()=>{schedule(0);scheduleOral(0);scheduleMyo(0);});
   window.addEventListener('focus',()=>{schedule(0);scheduleOral(0);scheduleMyo(0);refreshPhoto();});
   if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(!document.hidden){schedule(0);scheduleOral(0);scheduleMyo(0);}});
-  function mountDev(node){
-    if(!node) return;
-    const render=()=>{
-      if(!node.isConnected){ listeners.delete(render); return; }
-      const isDevNow=isDev();
-      node.hidden=!isDevNow;
-      if(!isDevNow) return;
-      const overview=node.querySelector('[data-dev-stats]');
-      const meta=node.querySelector('[data-dev-meta]');
-      const list=node.querySelector('[data-dev-leaders]');
-      const status=node.querySelector('[data-dev-status]');
-      if(overview) overview.textContent = devOverview ? `Всего: ${devOverview.total_users} · В рейтинге: ${devOverview.leaderboard_total} · Фото: ${devOverview.photos_total} · 24ч: ${devOverview.active_24h} · 7д: ${devOverview.active_7d} · 30д: ${devOverview.active_30d}` : (devLoading ? 'Загружаем…' : devStatus || 'Нажмите Обновить');
-      if(meta && devOverview) meta.textContent = 'Актив платформы — по updated_at в облаке. Обновлено: ' + new Date().toLocaleString('ru-RU');
-      if(status) status.textContent = devStatus;
-      if(list){
-        list.replaceChildren();
-        const src = devLeaders.length ? devLeaders : leaders;
-        src.slice(0,20).forEach((row,i)=>{
-          const li=document.createElement('li'); li.textContent=(i+1)+'. '+(row.display_name||'Участник')+' — '+(row.score||0);
-          list.append(li);
-        });
-        if(!src.length) list.textContent='Пока пусто';
-      }
-    };
-    listen(render);
-    notify();
-    if(isDev()) loadDevStats();
-    node.addEventListener('click',e=>{
-      const b=e.target.closest('[data-dev-refresh]');
-      if(b){ e.preventDefault(); loadDevStats(true); }
-    });
-  }
-  window.MedzoStudySync={mount,mountLeaderboard,mountVisibility,mountDev,changed:()=>schedule(),oralChanged:()=>scheduleOral(),myologyChanged:()=>scheduleMyo(),
-    isDev, getDevOverview:()=>devOverview, getDevLeaders:()=>devLeaders, getDevAllRatings:()=>devAllRatings, getDevStatus:()=>devStatus, loadDevStats, get isDevLoading(){return devLoading;}};
+  window.MedzoStudySync={mount,mountLeaderboard,mountVisibility,changed:()=>schedule(),oralChanged:()=>scheduleOral(),myologyChanged:()=>scheduleMyo(),
+    isDev, onChange:fn=>listen(fn), getDevOverview:()=>devOverview, getDevLeaders:()=>devLeaders, getDevAllRatings:()=>devAllRatings, getDevStatus:()=>devStatus, loadDevStats, get isDevLoading(){return devLoading;}};
   notify();
   if(auth){loadPhoto();schedule(0);}
 })();

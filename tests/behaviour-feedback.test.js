@@ -121,13 +121,13 @@ test('без сети сообщение откладывается и уход�
   } finally { app.close(); }
 });
 
-test('панель разработчика: входящие сообщения, фильтр и смена статуса; текст не исполняется', async () => {
+test('админ-панель → «Обратная связь»: входящие сообщения, фильтр и смена статуса; текст не исполняется', async () => {
   const session = { userId: '777', session: 'dev.token', expiresAt: Math.floor(Date.now() / 1000) + 3600, dev: true };
   const items = [
     { id: 2, created_at: '2026-12-05T10:00:00Z', kind: 'question', message: '<img src=x onerror=alert(1)> неверный ключ', context: { questionNum: '12', base: '1', route: '#/run' }, status: 'new', account: 'telegram', notified_at: '2026-12-05T10:00:01Z' },
     { id: 1, created_at: '2026-12-05T09:00:00Z', kind: 'idea', message: 'Тёмная тема для атласа', context: {}, status: 'new', account: null, notified_at: null },
   ];
-  const app = await bootApp({ hash: '#/dev', storage: { 'medzo-study-sync-session-v1': JSON.stringify(session) }, functions: {
+  const app = await bootApp({ hash: '#/admin?section=feedback', storage: { 'medzo-study-sync-session-v1': JSON.stringify(session) }, functions: {
     'medzo-feedback': (body) => (body.action === 'list' ? { items: body.status === 'new' ? items : [] } : { ok: true }),
     'medzo-study-sync': (body) => (body.action === 'get' ? { revision: 0, snapshot: { schema: 1, records: {} } } : body.action === 'dev-stats' ? { overview: {}, leaders: [], allRatings: [] } : body.action === 'leaderboard-get' ? { leaders: [], member: null } : { ok: true }),
     'medzo-oral-sync': () => ({ revision: 0, snapshot: { schema: 1, tickets: {}, cards: {} } }),

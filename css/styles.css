@@ -1972,6 +1972,8 @@ kbd {
 body[data-subject="histology"] #mainNav, body[data-subject="histology"] #anatomySidebar { display: none; }
 
 body:not([data-subject="histology"]) #histologySidebar { display: none; }
+body[data-subject="admin"] #anatomySidebar, body[data-subject="admin"] #histologySidebar, body:not([data-subject="admin"]) #adminSidebar { display: none; }
+[data-admin-only][hidden] { display: none !important; }
 
 .topbar { container-type:inline-size; }
 @container (max-width:280px) {

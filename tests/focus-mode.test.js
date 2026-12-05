@@ -178,7 +178,7 @@ test('роутер собирает фокус за одну отрисовку 
   assert.match(app, /if \(shown && !focus\.isRequested\(\)\) lastPlainHash = location\.hash \|\| '#\/';/);
   // Заглушки ленивой загрузки и редиректы — не «обычная страница» для «Назад».
   const body = app.slice(app.indexOf('function renderRoute()'), app.indexOf('function updateNav('));
-  assert.equal((body.match(/return false;/g) || []).length, 7);
+  assert.equal((body.match(/return false;/g) || []).length, 9);
   assert.match(app, /AT\.lastPlainHash = \(\) => lastPlainHash;/);
 });
 

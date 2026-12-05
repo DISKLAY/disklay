@@ -1,0 +1,176 @@
+/* Админ-панель: пункт в главном меню только у администратора, разделы,
+   старый адрес #/dev и редактор структур (черновики, переключение, публикация). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { bootApp } = require('./helpers/app-dom.cjs');
+
+const session = (dev) => JSON.stringify({ userId: '777', session: 'dev.token', expiresAt: Math.floor(Date.now() / 1000) + 3600, dev });
+
+function functions(extra = {}) {
+  const puts = [];
+  return {
+    puts,
+    handlers: {
+      'medzo-study-sync': (body) => {
+        if (body.action === 'get') return { revision: 0, snapshot: { schema: 1, records: {} } };
+        if (body.action === 'dev-stats') return { overview: { total_users: 1234, active_24h: 56, active_7d: 300, active_30d: 900, leaderboard_total: 80, photos_total: 7 }, leaders: [{ display_name: 'Аня', score: 99, in_leaderboard: true }], allRatings: [{ display_name: '<b>Борис</b>', account_ref: 'acc-1', score: 120, in_leaderboard: false }, { display_name: 'Аня', score: 99, in_leaderboard: true }] };
+        if (body.action === 'leaderboard-get') return { leaders: [], member: null };
+        if (body.action === 'histology-get') return { overrides: {} };
+        if (body.action === 'histology-put') { puts.push(body); return { ok: true }; }
+        return { ok: true };
+      },
+      'medzo-oral-sync': () => ({ revision: 0, snapshot: { schema: 1, tickets: {}, cards: {} } }),
+      'medzo-myology-sync': () => ({ revision: 0, snapshot: { schema: 1, skills: {}, questions: {} } }),
+      'medzo-feedback': () => ({ items: [] }),
+      ...extra,
+    },
+  };
+}
+
+test('обычный пользователь не видит «Админ-панель», прямой адрес показывает заглушку', async () => {
+  const f = functions();
+  const app = await bootApp({ hash: '#/', storage: { 'medzo-study-sync-session-v1': session(false) }, functions: f.handlers });
+  try {
+    assert.equal(app.$('[data-subject-link="admin"]').hidden, true, 'пункт меню скрыт');
+    await app.go('#/admin');
+    await app.waitFor(() => /Только для администраторов/.test(app.text('#app')), { message: 'заглушка' });
+    assert.equal(app.$$('.admin-tabs').length, 0);
+    assert.equal(f.handlers['medzo-study-sync'] && app.calls.some((c) => c.action === 'dev-stats'), false, 'статистика не запрашивается');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('администратор: пункт в меню, разделы, вкладки и переход со старого #/dev', async () => {
+  const f = functions();
+  const app = await bootApp({ hash: '#/dev', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  try {
+    await app.waitFor(() => app.window.location.hash === '#/admin' && app.$('[data-admin-section="overview"]'), { message: 'обзор админ-панели' });
+    const link = app.$('[data-subject-link="admin"]');
+    assert.equal(link.hidden, false, 'пункт «Админ-панель» виден');
+    assert.equal(link.getAttribute('aria-current'), 'page');
+    assert.equal(app.document.body.dataset.subject, 'admin');
+    assert.deepEqual(app.$$('.admin-tabs a').map((a) => a.textContent.trim()), ['Обзор', 'Пользователи', 'Сообщения', 'Структуры']);
+    assert.equal(app.$$('#adminSidebarNav a').length, 4, 'разделы в боковом меню');
+    await app.waitFor(() => /1\s?234/.test(app.text('[data-admin-stats]')), { message: 'цифры актива' });
+    assert.equal(app.text('#contextPage'), 'Обзор');
+
+    await app.go('#/admin?section=users');
+    await app.waitFor(() => app.$$('[data-admin-rows] tr').length === 2, { message: 'список пользователей' });
+    assert.equal(app.$('[data-admin-rows] b'), null, 'имя выводится текстом');
+    const search = app.$('[data-admin-search]');
+    search.value = 'бор';
+    search.dispatchEvent(new app.window.Event('input', { bubbles: true }));
+    assert.equal(app.$$('[data-admin-rows] tr').length, 1);
+    app.click('[data-admin-tab="optin"]');
+    assert.match(app.text('[data-admin-rows]'), /Ничего|Никого/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('расширяемость: новый раздел регистрируется одним вызовом и сразу появляется в навигации', async () => {
+  const f = functions();
+  const app = await bootApp({ hash: '#/admin', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  try {
+    await app.waitFor(() => app.$('[data-admin-section="overview"]'));
+    app.window.AT.admin.register({ id: 'reports', label: 'Отчёты', icon: 'stats', order: 50, description: 'Тест', render(host) { host.innerHTML = '<p data-report>Готово</p>'; } });
+    await app.go('#/admin?section=reports');
+    await app.waitFor(() => app.$('[data-report]'), { message: 'новый раздел' });
+    assert.ok(app.$$('.admin-tabs a').some((a) => /Отчёты/.test(a.textContent)));
+    assert.ok(app.$('#adminSidebarNav [data-admin-sidebar="reports"].is-active'));
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('редактор структур: правки без кнопки «Применить», черновик переживает переключение и публикуется', async () => {
+  const f = functions();
+  const app = await bootApp({ hash: '#/admin?section=structures&group=p117&point=medulla', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  const w = app.window;
+  const type = (el, value) => { el.value = value; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+  try {
+    await app.waitFor(() => app.$('[data-se-form] [data-f="name"]'), { timeout: 20000, message: 'редактор открыт' });
+    assert.match(app.text('[data-se-title]'), /тимус/i);
+    const name = app.$('[data-se-form] [data-f="name"]');
+    assert.equal(name.value, 'Мозговое вещество тимуса', 'открыта структура из адреса');
+    assert.equal(app.$('[data-se="publish"]').disabled, true, 'без изменений публиковать нечего');
+
+    type(name, 'Мозговое вещество дольки тимуса');
+    assert.match(app.text('[data-se-points] .se-point.is-active'), /дольки/, 'список обновился сразу');
+    assert.match(app.text('[data-se-markers] .is-selected'), /дольки/, 'подпись на снимке тоже');
+    type(app.$('[data-se-form] [data-f="aliases"]'), 'мозговое вещество\nмедулла, Медулла; мозговое вещество');
+    await app.waitFor(() => w.localStorage.getItem('medzo-admin-structure-drafts-v1'), { message: 'черновик сохранён' });
+    const draft = JSON.parse(w.localStorage.getItem('medzo-admin-structure-drafts-v1')).p117;
+    assert.deepEqual(Array.from(draft.points.find((p) => p.id === 'medulla').aliases), ['мозговое вещество', 'медулла']);
+    assert.match(app.text('[data-se-status]'), /Черновик/);
+
+    // Переключаемся на другую структуру и другой препарат — данные не теряются.
+    app.click('[data-se-point="cortex"]');
+    assert.equal(app.$('[data-se-form] [data-f="name"]').value, 'Корковое вещество тимуса');
+    app.click('[data-se="next-slide"]');
+    assert.doesNotMatch(app.text('[data-se-title]'), /тимус/i);
+    app.click('[data-se-slide="p117"]');
+    app.click('[data-se-point="medulla"]');
+    assert.equal(app.$('[data-se-form] [data-f="name"]').value, 'Мозговое вещество дольки тимуса');
+    assert.match(w.location.hash, /group=p117&point=medulla/);
+
+    // Пустое название не уходит на сервер.
+    type(app.$('[data-se-form] [data-f="name"]'), '  ');
+    assert.equal(app.$('[data-se="publish"]').disabled, true);
+    assert.match(app.text('[data-se-form] [data-err="name"]'), /Введите название/);
+    type(app.$('[data-se-form] [data-f="name"]'), 'Мозговое вещество дольки тимуса');
+
+    app.click('[data-se="publish"]');
+    await app.waitFor(() => f.puts.length === 1, { message: 'публикация' });
+    assert.equal(f.puts[0].slideId, 'p117');
+    const sent = f.puts[0].points.find((p) => p.id === 'medulla');
+    assert.equal(sent.name, 'Мозговое вещество дольки тимуса');
+    await app.waitFor(() => !w.localStorage.getItem('medzo-admin-structure-drafts-v1'), { message: 'черновик удалён после публикации' });
+    const H = w.HistologyPrototype;
+    assert.equal(H.structureSlides.find((g) => g.slideId === 'p117').points.find((p) => p.id === 'medulla').name, 'Мозговое вещество дольки тимуса', 'тренажёр видит правку без перезагрузки');
+    assert.match(app.text('[data-se-status]'), /Опубликованная версия/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('редактор структур: группа на общем снимке публикуется под своим ключом, добавление и удаление метки', async () => {
+  const f = functions();
+  const app = await bootApp({ hash: '#/admin?section=structures&group=bloodfield005', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  const w = app.window;
+  try {
+    await app.waitFor(() => app.$('[data-se-form]') && app.$('[data-se-slide="bloodfield005"].is-active'), { timeout: 20000, message: 'поле крови открыто' });
+    const before = app.$$('[data-se-points] .se-point').length;
+    app.click('[data-se="add"]');
+    assert.equal(app.$$('[data-se-points] .se-point').length, before + 1);
+    assert.equal(app.$('[data-se-form] [data-f="name"]').value, 'Новая структура');
+    w.confirm = () => true;
+    app.click('[data-se="delete"]');
+    assert.equal(app.$$('[data-se-points] .se-point').length, before);
+    app.click('[data-se="add"]');
+    app.click('[data-se="publish"]');
+    await app.waitFor(() => f.puts.length === 1, { message: 'публикация' });
+    assert.equal(f.puts[0].slideId, 'bloodfield005', 'ключ группы, а не общий снимок h01');
+    assert.equal(f.puts[0].points.length, before + 1);
+    await app.waitFor(() => /Опубликованная версия/.test(app.text('[data-se-status]')), { message: 'публикация завершена' });
+    const H = w.HistologyPrototype;
+    assert.equal(H.structureSlides.find((g) => g.id === 'bloodfield004').points.length < 20, true);
+    assert.ok(Object.values(H.structureTasks).some((t) => t.groupId === 'bloodfield005' && t.pointId === f.puts[0].points.at(-1).id), 'задания тренажёра пересобраны');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('опубликованные правки применяются к своей группе меток, старые локальные — нет', async () => {
+  const f = functions();
+  const point = { id: 'only', name: 'Сегментоядерный нейтрофил', aliases: ['нейтрофил'], x: 40, y: 40 };
+  const app = await bootApp({ hash: '#/histology', storage: {
+    'medzo-study-sync-session-v1': session(false),
+    'histology-server-overrides-v1': JSON.stringify({ bloodfield005: [point] }),
+    'histology-dev-edits-v1': JSON.stringify({ p117: [{ id: 'x', name: 'Старая правка', aliases: [], x: 1, y: 1 }] }),
+  }, functions: f.handlers });
+  try {
+    await app.waitFor(() => app.window.HistologyPrototype, { timeout: 20000, message: 'гистология загружена' });
+    const H = app.window.HistologyPrototype;
+    assert.equal(H.structureSlides.find((g) => g.id === 'bloodfield005').points.map((p) => p.id).join(), 'only');
+    assert.notEqual(H.structureSlides.find((g) => g.id === 'bloodfield004').points.map((p) => p.id).join(), 'only', 'соседняя группа на h01 не тронута');
+    assert.ok(H.structureSlides.find((g) => g.slideId === 'p117').points.some((p) => p.id === 'medulla'), 'старые локальные правки не подменяют данные');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
