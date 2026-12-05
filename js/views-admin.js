@@ -72,11 +72,65 @@
   });
 
   const validPhoto = (p) => typeof p === 'string' && p.length <= 90000 && /^[A-Za-z0-9+/]*={0,2}$/.test(p);
+
+  /* ---- даты в «Пользователях»: всё в местном часовом поясе администратора ---- */
+  const DAY_MS = 86400000;
+  const pad = (n) => String(n).padStart(2, '0');
+  const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const dayStart = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const seenAt = (r) => { const t = r && r.updated_at ? Date.parse(r.updated_at) : NaN; return Number.isFinite(t) ? t : null; };
+  const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+  /** «Сегодня», «Вчера» или «3 декабря» (+ год, если не текущий). */
+  function dayLabel(t, now) {
+    const diff = Math.round((dayStart(now) - dayStart(t)) / DAY_MS);
+    if (diff === 0) return 'Сегодня';
+    if (diff === 1) return 'Вчера';
+    const d = new Date(t), y = new Date(now).getFullYear();
+    return d.getDate() + ' ' + MONTHS[d.getMonth()] + (d.getFullYear() !== y ? ' ' + d.getFullYear() : '');
+  }
+  /** «Сегодня, 5 декабря · пт», «Вчера, 4 декабря · чт», «3 декабря · ср». */
+  function fullDay(t, now) {
+    const d = new Date(t), label = dayLabel(t, now);
+    return (label === 'Сегодня' || label === 'Вчера' ? label + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] : label) + ' · ' + WEEKDAYS[d.getDay()];
+  }
+  const timeOf = (t) => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  function ago(t, now) {
+    const m = Math.max(0, Math.round((now - t) / 60000));
+    if (m < 1) return 'только что';
+    if (m < 60) return m + ' мин назад';
+    const h = Math.round(m / 60);
+    if (h < 24) return h + ' ч назад';
+    const d = Math.round((dayStart(now) - dayStart(t)) / DAY_MS), m10 = d % 10, m100 = d % 100;
+    return d + ' ' + (m10 === 1 && m100 !== 11 ? 'день' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'дня' : 'дней') + ' назад';
+  }
+  const PERIODS = [['all', 'Всё время'], ['today', 'Сегодня'], ['yesterday', 'Вчера'], ['7', '7 дней'], ['30', '30 дней']];
+  /** Попадает ли момент t в выбранный период: all | today | yesterday | 7 | 30 | day:YYYY-MM-DD. */
+  function inPeriod(t, period, now) {
+    if (period === 'all') return true;
+    if (t === null) return false;
+    const today = dayStart(now);
+    if (period === 'today') return t >= today;
+    if (period === 'yesterday') return t >= today - DAY_MS && t < today;
+    if (period === '7' || period === '30') return t >= today - (Number(period) - 1) * DAY_MS;
+    if (period.startsWith('day:')) return dayKey(t) === period.slice(4);
+    return true;
+  }
+  const VIEW_KEY = 'medzo-admin-users-view-v1';
+  function loadView() {
+    try {
+      const v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null') || {};
+      return { sort: ['recent', 'oldest', 'score'].includes(v.sort) ? v.sort : 'recent', period: typeof v.period === 'string' && (PERIODS.some(([id]) => id === v.period) || /^day:\d{4}-\d{2}-\d{2}$/.test(v.period)) ? v.period : 'all' };
+    } catch (_) { return { sort: 'recent', period: 'all' }; }
+  }
+
   AT.admin.register({
     id: 'users', label: 'Пользователи', icon: 'profile', order: 20,
-    description: 'Все аккаунты по очкам и публичный рейтинг. Фото — только с согласия.',
+    description: 'Все аккаунты: кто и когда занимался, очки и публичный рейтинг. Фото — только с согласия.',
     render(host, params, ctx) {
       let tab = params.tab === 'optin' ? 'optin' : 'all';
+      const view = loadView();
+      const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (_) { /* не критично */ } };
       host.innerHTML =
         '<section class="admin-card">' +
           '<div class="admin-toolbar">' +
@@ -85,30 +139,96 @@
             '<label class="admin-check"><input type="checkbox" data-admin-only> Только в рейтинге</label>' +
             '<button type="button" class="btn btn--ghost btn--sm" data-admin-refresh>' + icon('refresh') + ' Обновить</button>' +
           '</div>' +
+          '<div class="admin-dates" data-admin-dates>' +
+            '<div class="admin-dates__row">' +
+              '<div class="segmented admin-periods" role="group" aria-label="Период активности">' + PERIODS.map(([id, label]) => '<button type="button" class="segmented__btn" data-admin-period="' + id + '">' + label + '</button>').join('') + '</div>' +
+              '<label class="admin-field">День <input type="date" data-admin-day aria-label="Активность в конкретный день"></label>' +
+              '<label class="admin-field">Сортировка <select data-admin-sort aria-label="Сортировка"><option value="recent">Сначала недавние</option><option value="oldest">Сначала давние</option><option value="score">По очкам</option></select></label>' +
+            '</div>' +
+            '<div class="admin-activity" data-admin-activity role="group" aria-label="Активность по дням за 14 дней"></div>' +
+            '<p class="muted small admin-dates__note">' + icon('clock') + ' Дата — последнее сохранение прогресса в облако, то есть когда человек последний раз занимался с входом в аккаунт. Дата регистрации не хранится.</p>' +
+          '</div>' +
           '<p class="muted small" data-admin-count></p>' +
-          '<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>#</th><th>Пользователь</th><th class="num">Очки</th><th>Обновлено</th></tr></thead><tbody data-admin-rows></tbody></table></div>' +
+          '<div class="admin-table-wrap"><table class="admin-table admin-table--users"><thead><tr><th>#</th><th>Пользователь</th><th class="num" data-admin-th="score">Очки</th><th data-admin-th="seen">Последняя активность</th></tr></thead><tbody data-admin-rows></tbody></table></div>' +
           '<p class="muted small" data-admin-status role="status"></p>' +
         '</section>';
       const rowsBox = host.querySelector('[data-admin-rows]'), search = host.querySelector('[data-admin-search]'), only = host.querySelector('[data-admin-only]');
+      const sortSel = host.querySelector('[data-admin-sort]'), dayInput = host.querySelector('[data-admin-day]'), activity = host.querySelector('[data-admin-activity]');
+      const drawActivity = (source, now) => {
+        const counts = {};
+        for (const r of source) { const t = seenAt(r); if (t !== null) counts[dayKey(t)] = (counts[dayKey(t)] || 0) + 1; }
+        const days = [];
+        for (let i = 13; i >= 0; i--) { const t = dayStart(now) - i * DAY_MS + 12 * 3600000; days.push({ t, key: dayKey(t), n: counts[dayKey(t)] || 0 }); }
+        const max = Math.max(1, ...days.map((d) => d.n));
+        activity.innerHTML = days.map((d) => {
+          const on = view.period === 'day:' + d.key, date = new Date(d.t);
+          const title = fullDay(d.t, now) + ': ' + d.n + ' чел.';
+          return '<button type="button" class="admin-activity__day' + (on ? ' is-active' : '') + (d.n ? '' : ' is-empty') + '" data-admin-activity-day="' + d.key + '" aria-pressed="' + on + '" title="' + esc(title) + '" aria-label="' + esc(title) + '">' +
+            '<span class="admin-activity__n">' + (d.n || '') + '</span>' +
+            '<span class="admin-activity__bar" style="height:' + (d.n ? Math.max(8, Math.round(d.n / max * 100)) : 2) + '%"></span>' +
+            '<span class="admin-activity__label">' + WEEKDAYS[date.getDay()] + '<b>' + date.getDate() + '</b></span></button>';
+        }).join('');
+      };
       const draw = () => {
         const s = ctx.sync; if (!s || !rowsBox.isConnected) return;
+        const now = Date.now(), dated = tab === 'all';
         const source = tab === 'optin' ? (s.getDevLeaders ? s.getDevLeaders() : []) : (s.getDevAllRatings ? s.getDevAllRatings() : []);
         const q = search.value.trim().toLowerCase();
-        const rows = source.filter((r) => (!q || String(r.display_name || '').toLowerCase().includes(q) || String(r.account_ref || '').toLowerCase().includes(q)) && (!only.checked || r.in_leaderboard));
-        only.parentElement.hidden = tab === 'optin';
-        host.querySelector('[data-admin-count]').textContent = s.isDevLoading && !source.length ? 'Загружаем…' : 'Показано: ' + Math.min(rows.length, 500) + ' из ' + source.length;
-        rowsBox.innerHTML = rows.length ? rows.slice(0, 500).map((r, i) => {
-          const name = r.display_name || r.account_ref || 'Участник';
+        let rows = source.filter((r) => (!q || String(r.display_name || '').toLowerCase().includes(q) || String(r.account_ref || '').toLowerCase().includes(q)) && (!only.checked || r.in_leaderboard) && (!dated || inPeriod(seenAt(r), view.period, now)));
+        if (dated && view.sort === 'score') rows = rows.slice().sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+        else if (dated) {
+          // Без даты — в конце при любом направлении; при равных датах — по очкам.
+          const dir = view.sort === 'recent' ? -1 : 1;
+          rows = rows.slice().sort((a, b) => { const x = seenAt(a), y = seenAt(b); if (x === null || y === null) return (x === null) - (y === null); return (x - y) * dir || Number(b.score) - Number(a.score); });
+        }
+        only.parentElement.hidden = !dated;
+        host.querySelector('[data-admin-dates]').hidden = !dated;
+        host.querySelector('[data-admin-th="seen"]').hidden = !dated;
+        host.querySelectorAll('[data-admin-period]').forEach((b) => { const on = b.dataset.adminPeriod === view.period; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
+        sortSel.value = view.sort;
+        dayInput.value = view.period.startsWith('day:') ? view.period.slice(4) : '';
+        dayInput.max = dayKey(now);
+        host.querySelector('[data-admin-th="seen"]').setAttribute('aria-sort', dated && view.sort !== 'score' ? (view.sort === 'recent' ? 'descending' : 'ascending') : 'none');
+        host.querySelector('[data-admin-th="score"]').setAttribute('aria-sort', !dated || view.sort === 'score' ? 'descending' : 'none');
+        if (dated) drawActivity(source, now);
+        const periodText = !dated || view.period === 'all' ? '' : ' · ' + (view.period.startsWith('day:') ? dayLabel(Date.parse(view.period.slice(4) + 'T12:00:00'), now).toLowerCase() : PERIODS.find(([id]) => id === view.period)[1].toLowerCase());
+        host.querySelector('[data-admin-count]').textContent = s.isDevLoading && !source.length ? 'Загружаем…' : 'Показано: ' + Math.min(rows.length, 500) + ' из ' + source.length + periodText;
+        const cols = dated ? 4 : 3;
+        const grouped = dated && view.sort !== 'score';
+        let lastDay = null, html = '';
+        rows.slice(0, 500).forEach((r, i) => {
+          const name = r.display_name || r.account_ref || 'Участник', t = dated ? seenAt(r) : null;
+          if (grouped) {
+            const key = t === null ? 'none' : dayKey(t);
+            if (key !== lastDay) {
+              lastDay = key;
+              const n = rows.filter((x) => { const y = seenAt(x); return (y === null ? 'none' : dayKey(y)) === key; }).length;
+              html += '<tr class="admin-day" data-admin-day-group="' + key + '"><th colspan="' + cols + '" scope="colgroup">' + (t === null ? 'Без даты' : esc(fullDay(t, now))) + '<span class="admin-day__n">' + n + '</span></th></tr>';
+            }
+          }
+          const when = t === null ? '—' : (grouped ? timeOf(t) : esc(dayLabel(t, now).toLowerCase() + ', ' + timeOf(t)));
+          const whenFull = t === null ? '' : esc(new Date(t).toLocaleString('ru-RU'));
           const badge = r.in_leaderboard === true ? '<span class="badge badge--ok">в рейтинге</span>' : r.in_leaderboard === false ? '<span class="badge badge--muted">не в рейтинге</span>' : '';
-          return '<tr><td>' + (i + 1) + '</td><td><span class="admin-user">' + (validPhoto(r.photo) ? '<img alt="" src="data:image/jpeg;base64,' + r.photo + '">' : '<span class="admin-user__ph" aria-hidden="true">' + esc(String(name).slice(0, 1).toUpperCase()) + '</span>') + '<span>' + esc(name) + ' ' + badge + '</span></span></td><td class="num">' + fmt(Number(r.score)) + '</td><td>' + (r.updated_at ? esc(new Date(r.updated_at).toLocaleString('ru-RU')) : '—') + '</td></tr>';
-        }).join('') : '<tr><td colspan="4" class="muted">' + (s.isDevLoading ? 'Загружаем…' : 'Никого не найдено') + '</td></tr>';
+          html += '<tr><td>' + (i + 1) + '</td><td><span class="admin-user">' + (validPhoto(r.photo) ? '<img alt="" src="data:image/jpeg;base64,' + r.photo + '">' : '<span class="admin-user__ph" aria-hidden="true">' + esc(String(name).slice(0, 1).toUpperCase()) + '</span>') + '<span>' + esc(name) + ' ' + badge +
+            (dated ? '<small class="admin-user__seen">' + (t === null ? 'нет даты' : esc(dayLabel(t, now).toLowerCase() + ', ' + timeOf(t))) + '</small>' : '') + '</span></span></td><td class="num">' + fmt(Number(r.score)) + '</td>' +
+            (dated ? '<td class="admin-seen"' + (whenFull ? ' title="' + whenFull + '"' : '') + '>' + (t === null ? '—' : '<time datetime="' + esc(new Date(t).toISOString()) + '">' + when + '</time><small>' + esc(ago(t, now)) + '</small>') + '</td>' : '') + '</tr>';
+        });
+        rowsBox.innerHTML = html || '<tr><td colspan="' + cols + '" class="muted">' + (s.isDevLoading ? 'Загружаем…' : dated && view.period !== 'all' && !q ? 'В этот период никто не занимался' : 'Никого не найдено') + '</td></tr>';
         host.querySelector('[data-admin-status]').textContent = (s.getDevStatus && s.getDevStatus()) || '';
       };
+      const setPeriod = (period) => { view.period = period; saveView(); draw(); };
       host.addEventListener('click', (ev) => {
         const b = ev.target.closest('[data-admin-tab]');
         if (b) { tab = b.dataset.adminTab; host.querySelectorAll('[data-admin-tab]').forEach((x) => { const on = x === b; x.classList.toggle('is-active', on); x.setAttribute('aria-pressed', String(on)); }); draw(); }
+        const p = ev.target.closest('[data-admin-period]');
+        if (p) setPeriod(p.dataset.adminPeriod);
+        const d = ev.target.closest('[data-admin-activity-day]');
+        // Повторный клик по выбранному дню снимает фильтр.
+        if (d) setPeriod(view.period === 'day:' + d.dataset.adminActivityDay ? 'all' : 'day:' + d.dataset.adminActivityDay);
         if (ev.target.closest('[data-admin-refresh]') && ctx.sync && ctx.sync.loadDevStats) ctx.sync.loadDevStats(true);
       });
+      sortSel.addEventListener('change', () => { view.sort = sortSel.value; saveView(); draw(); });
+      dayInput.addEventListener('change', () => setPeriod(/^\d{4}-\d{2}-\d{2}$/.test(dayInput.value) ? 'day:' + dayInput.value : 'all'));
       search.addEventListener('input', draw); only.addEventListener('change', draw);
       if (ctx.sync && ctx.sync.onChange) ctx.sync.onChange(draw);
       draw();

@@ -82,6 +82,7 @@ const app = await bootApp({
   storage: { 'anatomy-colloquium-selected': '2' }, // localStorage до запуска скриптов
   phone: false,                            // matchMedia «телефон» (фокус-режим и т. п.)
   functions: { 'medzo-feedback': (body, headers) => ({ ok: true }) }, // заглушки Edge Functions
+  offline: false,                          // navigator.onLine на старте; app.setOnline(true|false) — сменить и послать событие
 });
 app.click('[data-action="start-train"]');
 await app.waitFor(() => app.$('.runner'), { message: 'тест открылся' });
