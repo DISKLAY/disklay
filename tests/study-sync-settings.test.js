@@ -6,7 +6,8 @@ test('sync settings name only excluded data and retain backup and conflict prote
   assert.match(section,/Не синхронизируются: настройки и текущие сессии/);
   assert.doesNotMatch(section,/Прогресс, ошибки, избранное|Для надёжности/);
   assert.match(section,/Скачать учебную копию/);assert.match(section,/Восстановить учебную копию/);
-  assert.match(sync,/автоматической перезаписи не будет/);
+  assert.match(sync,/по каждому вопросу останется самый свежий ответ/);
+  assert.match(sync,/data-sync="merge"/);
   assert.match(sync,/if\(!text && !auth\)text='Войдите через Telegram или по логину и паролю\.'/);
 });
 test('manual backups remain available while signed out and hide on a live authenticated session',()=>{

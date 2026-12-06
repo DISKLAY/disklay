@@ -6,7 +6,32 @@
   const oralEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/functions/v1/medzo-oral-sync';
   const myoEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/functions/v1/medzo-myology-sync';
   const SESSION='medzo-study-sync-session-v1';
-  const S=window.MedzoStudySnapshot, E=window.MedzoSyncEngine;
+  const S=window.MedzoStudySnapshot, E=window.MedzoSyncEngine, J=window.MedzoStudyMerge;
+  // Слияние по вопросам: сводка переживает перезагрузку, хранится одна резервная копия слияния.
+  const MERGE_NOTE='medzo-study-sync-merged-v1', MERGE_BACKUP='medzo-study-sync-merge-backup-v1';
+  const combine=(local,remote)=>J.merge(local,remote);
+  function mergeText(summary){
+    const n=summary&&summary.fromCloud||0;
+    const words=n%10===1&&n%100!==11?'вопросу':'вопросам';
+    return 'Прогресс устройства и облака объединён'+(n?': из облака добавлены ответы по '+n+' '+words:'')+'. Ничего не потеряно.';
+  }
+  function afterMerge(result,willReload){
+    try{
+      const previous=localStorage.getItem(MERGE_BACKUP);
+      if(result.backup&&result.backup.backupKey){
+        if(previous&&previous!==result.backup.backupKey)localStorage.removeItem(previous);
+        localStorage.setItem(MERGE_BACKUP,result.backup.backupKey);
+      }
+    }catch(_){/* копии останутся — это безопасно */}
+    if(willReload){try{sessionStorage.setItem(MERGE_NOTE,JSON.stringify(result.summary||{}));}catch(_){/* без уведомления */}}
+  }
+  // Уведомление после перезагрузки, которой закончилось слияние.
+  (function(){
+    let note=null;try{note=JSON.parse(sessionStorage.getItem(MERGE_NOTE)||'null');sessionStorage.removeItem(MERGE_NOTE);}catch(_){note=null;}
+    if(!note)return;
+    const show=()=>{if(window.AT&&window.AT.ui&&typeof window.AT.ui.toast==='function')window.AT.ui.toast(mergeText(note));};
+    if(document.readyState==='complete')setTimeout(show,600);else window.addEventListener('load',()=>setTimeout(show,600));
+  })();
   // Several widgets (profile, leaderboard, dev panel, visibility) can be mounted
   // on one page; each registers its own listener so none overwrites another.
   const listeners=new Set();
@@ -301,13 +326,28 @@
           if(!stillCurrent())return;
           clearBootstrap(active);syncAlert='';location.reload();return 'reloading';
         }
+      } else if(auto && result.state==='conflict' && result.hasBaseline && J){
+        // Оба места менялись с последней синхронизации этого аккаунта на этом
+        // устройстве — сливаем по вопросам, ничего не спрашивая.
+        if(await otherTabsOpen()){
+          syncAlert='На устройстве и в облаке разные изменения. Закройте другие вкладки Medzo — прогресс объединится автоматически.';
+          schedule(10000);
+        } else {
+          const beforeApply=async()=>!(await otherTabsOpen())&&guard();
+          const merged=await selectedEngine.merge(result,combine,beforeApply);
+          afterMerge(merged,merged.applied);
+          if(merged.applied){syncAlert='';location.reload();return 'reloading';}
+          if(!stillCurrent())return;
+          plan=await selectedEngine.inspect();clearBootstrap(active);syncAlert='';retryDelay=5000;message=mergeText(merged.summary);loadLeaderboard();
+        }
       } else if(result.state==='conflict'){
         bootstrap=false;
-        syncAlert='На устройстве и в облаке разные изменения. Откройте профиль и выберите, какие данные сохранить.';
+        syncAlert='На устройстве и в облаке разные данные. Откройте профиль: их можно объединить или выбрать одну версию.';
       } else {clearBootstrap(active);syncAlert='';retryDelay=5000;message='';}
     } catch(e) {
       if(!stillCurrent())return;
       if(e.message==='changed'){syncAlert='Данные изменились во время синхронизации. Повторяем проверку.';schedule(1500);}
+      else if(e.message==='invalid_merge'){syncAlert='Не удалось автоматически объединить данные. Откройте профиль и выберите, какую версию сохранить.';}
       else if(e.message==='local_save'||e.message==='metadata_storage'){syncAlert='Не удалось сохранить данные на устройстве. Синхронизация остановлена.';schedule(10000);}
       else if(e.message==='invalid'||e.message==='too_large'){syncAlert='Сервер отклонил учебные данные. Они остаются на устройстве; сохраните резервную копию в профиле и сообщите разработчику.';schedule(300000);}
       else if(e.message==='unavailable'||e.message==='server'){syncAlert='Облако временно недоступно. Данные остаются на устройстве; повторим синхронизацию.';schedule(retryDelay);retryDelay=Math.min(retryDelay*2,60000);}
@@ -525,6 +565,22 @@
     } catch(e) { plan=null;message=e.message==='changed'?'Данные изменились после проверки. Ничего не заменено — проверьте ещё раз.':'Не удалось завершить операцию. Проверьте подключение и повторите проверку.'; }
     finally { busy=false;notify(); }
   }
+  async function chooseMerge() {
+    if(offlineScratch()){syncAlert=offlineText();notify();return;}
+    if(!plan||!engine||busy||!J)return;
+    const selection=plan, selectedEngine=engine;
+    busy=true;notify();
+    const confirmed=await window.AT.ui.confirmDialog({title:'Объединить данные?',text:'По каждому вопросу останется самый свежий ответ — с этого устройства или из облака. Закладки, комментарии и история тренировок объединятся. Кошелёк и покупки берутся из версии с бо́льшим рейтингом. Перед изменением создаётся резервная копия; закройте другие вкладки Medzo.',confirm:'Объединить'});
+    if(!confirmed || selectedEngine!==engine){busy=false;notify();return;}
+    if(!window.AT.save(true)){busy=false;message='Не удалось сохранить текущие данные. Объединение отменено.';notify();return;}
+    try {
+      const merged=await selectedEngine.merge(selection,combine,async()=>selectedEngine===engine&&!(await otherTabsOpen())&&flushPending());
+      afterMerge(merged,merged.applied);clearBootstrap(auth);
+      if(merged.applied){location.reload();return;}
+      plan=await selectedEngine.inspect();syncAlert='';message=mergeText(merged.summary);loadLeaderboard();
+    } catch(e) { plan=null;message=e.message==='changed'?'Данные изменились или открыта другая вкладка Medzo. Закройте её и проверьте ещё раз.':'Не удалось объединить данные. Проверьте подключение и повторите проверку.'; }
+    finally { busy=false;notify(); }
+  }
   function backup() {
     if(offlineScratch()){message=offlineText();notify();return;}
     try {
@@ -679,10 +735,11 @@
       if(!text && !auth)text='Войдите через Telegram или по логину и паролю.';
       if(!text && syncAlert)text=syncAlert;
       if(!text && auth && !plan)text='Синхронизация выполняется автоматически.';
-      if(!text && plan)text=({equal:'Учебные данные совпадают.',initial:'Готовим первое сохранение в облако.', 'local-changed':'Сохраняем изменения с устройства.','remote-changed':'Загружаем обновления из облака.','conflict':'На устройстве и в облаке разные учебные данные. Выберите, какую версию сохранить; автоматической перезаписи не будет.'})[plan.state];
+      if(!text && plan)text=({equal:'Учебные данные совпадают.',initial:'Готовим первое сохранение в облако.', 'local-changed':'Сохраняем изменения с устройства.','remote-changed':'Загружаем обновления из облака.','conflict':'На устройстве и в облаке разные учебные данные. Объедините их — по каждому вопросу останется самый свежий ответ — или выберите одну версию.'})[plan.state];
       status.textContent=text;
       let html=auth?'<button type="button" class="btn btn--ghost" data-sync="check">Проверить</button><button type="button" class="btn btn--ghost" data-sync="logout">Выйти</button><button type="button" class="btn btn--danger-ghost" data-sync="account-delete">Удалить данные из облака</button>':'<button type="button" class="btn btn--primary" data-sync="login">Войти через Telegram</button>';
       if(auth && plan && plan.state!=='equal') {
+        if(J && plan.state==='conflict' && plan.remote.revision>0)html+='<button type="button" class="btn btn--primary" data-sync="merge">Объединить (рекомендуется)</button>';
         html+='<button type="button" class="btn btn--ghost" data-sync="push">Сохранить данные устройства в облако</button>';
         if(plan.remote.revision>0)html+='<button type="button" class="btn btn--ghost" data-sync="pull">Загрузить данные из облака</button>';
       }
@@ -690,7 +747,7 @@
       if(auth && M){html+='<div class="small muted" style="flex-basis:100%">'+(myoAlert||(myoBusy?'Синхронизируем оценки миологии…':'Оценки миологии синхронизируются отдельно.'))+'</div>';if(myoPlan && (myoPlan.state==='conflict'||myoPlan.state==='initial') && myoAlert){html+='<button type="button" class="btn btn--ghost" data-sync="myo-push">Сохранить оценки миологии устройства</button>';if(myoPlan.remote.revision>0)html+='<button type="button" class="btn btn--ghost" data-sync="myo-pull">Загрузить оценки миологии из облака</button>';}}
       actions.innerHTML=html;actions.querySelectorAll('button').forEach(b=>{b.disabled=busy||oralBusy||myoBusy;});
     });
-    node.addEventListener('click',e=>{const b=e.target.closest('[data-sync]');if(!b)return;const a=b.dataset.sync;if(a==='login')login();if(a==='logout')logout();if(a==='check'){inspect(true);inspectOral();inspectMyo();}if(a==='oral-push')chooseOral('push');if(a==='oral-pull')chooseOral('pull');if(a==='myo-push')chooseMyo('push');if(a==='myo-pull')chooseMyo('pull');if(a==='push'||a==='pull')choose(a);if(a==='backup')backup();if(a==='photo-delete')deletePhoto();if(a==='leaderboard-leave')leaveLeaderboard();if(a==='account-delete')deleteCloudData();});
+    node.addEventListener('click',e=>{const b=e.target.closest('[data-sync]');if(!b)return;const a=b.dataset.sync;if(a==='login')login();if(a==='logout')logout();if(a==='check'){inspect(true);inspectOral();inspectMyo();}if(a==='oral-push')chooseOral('push');if(a==='oral-pull')chooseOral('pull');if(a==='myo-push')chooseMyo('push');if(a==='myo-pull')chooseMyo('pull');if(a==='push'||a==='pull')choose(a);if(a==='merge')chooseMerge();if(a==='backup')backup();if(a==='photo-delete')deletePhoto();if(a==='leaderboard-leave')leaveLeaderboard();if(a==='account-delete')deleteCloudData();});
     node.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('[data-leaderboard-form]'))leaderDirty=true;});
     node.addEventListener('submit',e=>{if(e.target.matches('[data-leaderboard-form]')){e.preventDefault();joinLeaderboard(e.target);}else if(e.target.matches('[data-password-login], [data-password-register]')){e.preventDefault();passwordSubmit(e.target,e.target.matches('[data-password-register]'));}});
     node.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('[data-leaderboard-form]'))leaderDirty=true;if(e.target.matches('[data-profile-file]')){const file=e.target.files[0];e.target.value='';changePhoto(file);}if(e.target.matches('[data-sync-remember]'))remember=e.target.checked;if(e.target.matches('[data-sync-file]')){const file=e.target.files[0];e.target.value='';restore(file);}});

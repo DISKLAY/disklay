@@ -59,8 +59,37 @@
       if(metaSaved && options.ephemeralBackup){try{store.removeItem(backup.backupKey);}catch(_){/* retaining it is safe */}}
       return {backup, metaSaved};
     }
+    /* Слияние: обе стороны менялись. combine(local, remote) → {snapshot, summary}.
+       Порядок важен: сначала объединённая версия уходит в облако (с проверкой ревизии),
+       и только потом — без единого await — пишется на устройство. Иначе сохранение
+       из памяти страницы во время сетевого запроса затёрло бы слитые данные.
+       Если устройство уже содержит всё из облака, писать на устройство не нужно. */
+    async function merge(plan, combine, beforeApply=()=>true, options={}) {
+      const current = await inspect();
+      if (current.remote.revision !== plan.remote.revision || current.localHash !== plan.localHash || current.remoteHash !== plan.remoteHash) throw Error('changed');
+      const result = combine(current.local, current.remote.snapshot);
+      const merged = result && result.snapshot;
+      if (!snapshot.validate(merged)) throw Error('invalid_merge');
+      const mergedHash = await digest(merged);
+      if (!await beforeApply()) throw Error('changed');
+      if (canonical(snapshot.capture(store)) !== canonical(current.local)) throw Error('changed');
+      let revision = current.remote.revision;
+      if (mergedHash !== current.remoteHash) {
+        const response = await request({action:'put', revision:current.remote.revision, snapshot:merged});
+        if (!Number.isSafeInteger(response.revision) || response.revision !== current.remote.revision + 1) throw Error('invalid_response');
+        revision = response.revision;
+      }
+      if (mergedHash === current.localHash) { setMeta(revision, mergedHash); return {applied:false, revision, summary:result.summary}; }
+      // Облако уже обновлено; устройство могло измениться за время запроса — тогда
+      // не трогаем его: следующая проверка сольёт облако с новыми ответами.
+      if (!isActive() || canonical(snapshot.capture(store)) !== canonical(current.local)) throw Error('changed');
+      const backup = snapshot.apply(store, merged);
+      try { setMeta(revision, mergedHash); } catch (_) { /* следующая проверка сольёт заново */ }
+      if (options.ephemeralBackup) { try { store.removeItem(backup.backupKey); } catch (_) { /* копия не мешает */ } }
+      return {applied:true, revision, backup, summary:result.summary};
+    }
     function forget() { store.removeItem(metaKey); }
-    return {inspect, push, pull, forget};
+    return {inspect, push, pull, merge, forget};
   }
   const api = {makeEngine, canonical, digest, META};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

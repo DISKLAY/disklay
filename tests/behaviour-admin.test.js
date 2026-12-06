@@ -148,6 +148,67 @@ test('пользователи: сортировка и фильтр по дат
   } finally { app.close(); }
 });
 
+test('пользователи: дата регистрации — переключатель базы дат, фильтр и подпись «рег.»', async () => {
+  const now = new Date(); now.setHours(13, 0, 0, 0);
+  const at = (daysAgo, hour) => { const d = new Date(now); d.setDate(d.getDate() - daysAgo); d.setHours(hour, 15, 0, 0); return d.toISOString(); };
+  const allRatings = [
+    { account_ref: 'u_a', display_name: 'Ветеран', score: 50, updated_at: at(0, 9), created_at: at(25, 10), in_leaderboard: true },
+    { account_ref: 'u_b', display_name: 'Новичок', score: 5, updated_at: at(2, 11), created_at: at(0, 8), in_leaderboard: false },
+    { account_ref: 'u_c', display_name: 'Середняк', score: 20, updated_at: at(1, 12), created_at: at(3, 12), in_leaderboard: false },
+  ];
+  const f = functions({
+    'medzo-study-sync': (body) => {
+      if (body.action === 'get') return { revision: 0, snapshot: { schema: 1, records: {} } };
+      if (body.action === 'dev-stats') return { overview: {}, leaders: [], allRatings };
+      if (body.action === 'leaderboard-get') return { leaders: [], member: null };
+      if (body.action === 'histology-get') return { overrides: {} };
+      return { ok: true };
+    },
+  });
+  const app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  const names = () => app.$$('[data-admin-rows] tr:not(.admin-day) .admin-user > span:last-child').map((x) => x.firstChild.textContent.trim());
+  const pick = (v) => { const b = app.$('[data-admin-basis]'); b.value = v; b.dispatchEvent(new app.window.Event('change', { bubbles: true })); };
+  try {
+    await app.waitFor(() => names().length === 3, { message: 'все аккаунты' });
+    assert.equal(names().join(), 'Ветеран,Середняк,Новичок', 'по умолчанию — по последней активности');
+    assert.match(app.text('[data-admin-rows]'), /рег\. /, 'дата регистрации видна подписью');
+    assert.match(app.text('[data-admin-note]'), /Последняя активность/);
+    assert.doesNotMatch(app.text('#app'), /не хранится/);
+
+    pick('joined');
+    assert.equal(names().join(), 'Новичок,Середняк,Ветеран', 'сначала недавно зарегистрированные');
+    assert.equal(app.text('[data-admin-th="seen"]'), 'Регистрация');
+    assert.match(app.text('[data-admin-note]'), /первое сохранение прогресса/);
+    app.click('[data-admin-period="today"]');
+    assert.equal(names().join(), 'Новичок');
+    app.click('[data-admin-period="7"]');
+    assert.equal(names().join(), 'Новичок,Середняк');
+    assert.equal(app.$$('[data-admin-activity-day]')[13].querySelector('.admin-activity__n').textContent, '1');
+    app.click('[data-admin-period="yesterday"]');
+    assert.match(app.text('[data-admin-rows]'), /никто не зарегистрировался/);
+    assert.equal(JSON.parse(app.window.localStorage.getItem('medzo-admin-users-view-v1')).basis, 'joined');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('пользователи: без created_at с сервера режим регистрации объясняет, что нужна миграция', async () => {
+  const f = functions({
+    'medzo-study-sync': (body) => {
+      if (body.action === 'get') return { revision: 0, snapshot: { schema: 1, records: {} } };
+      if (body.action === 'dev-stats') return { overview: {}, leaders: [], allRatings: [{ account_ref: 'u_x', display_name: 'Старый', score: 1, updated_at: new Date().toISOString(), in_leaderboard: false }] };
+      if (body.action === 'leaderboard-get') return { leaders: [], member: null };
+      if (body.action === 'histology-get') return { overrides: {} };
+      return { ok: true };
+    },
+  });
+  const app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true), 'medzo-admin-users-view-v1': JSON.stringify({ sort: 'recent', period: 'all', basis: 'joined' }) }, functions: f.handlers });
+  try {
+    await app.waitFor(() => /миграция created_at/.test(app.text('[data-admin-note]')), { message: 'подсказка про миграцию' });
+    assert.match(app.text('[data-admin-rows]'), /Старый/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
 test('расширяемость: новый раздел регистрируется одним вызовом и сразу появляется в навигации', async () => {
   const f = functions();
   const app = await bootApp({ hash: '#/admin', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
