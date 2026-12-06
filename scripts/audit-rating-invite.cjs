@@ -49,7 +49,9 @@ const uid='p_12345678-1234-4234-8234-123456789abc';
    }
    // Only an explicit form submission opts the user in; photo is off by default.
    if(signedIn){await page.locator('[name="leaderboard-name"]').fill('Тестовый участник');assert.equal(await page.locator('[name="leaderboard-photo"]').isChecked(),false);await page.locator('[data-leaderboard-save]').click();await page.getByText('Настройки рейтинга сохранены.').waitFor();assert.equal(joins,1);assert.deepEqual(member,{name:'Тестовый участник',showPhoto:false});
-    await page.goto(base+'#/');await page.getByRole('link',{name:'Открыть рейтинг'}).click();
+    // Участнику приглашение на главной больше не показывается — рейтинг открывается из «Статистики».
+    await page.goto(base+'#/');await page.waitForFunction(()=>document.querySelector('[data-rating-invite]')?.hidden===true);
+    await page.goto(base+'#/stats?rating=1');
     await page.waitForFunction(()=>document.querySelector('[name="leaderboard-name"]')?.value==='Тестовый участник');
     assert.equal(await page.locator('[data-leaderboard-leave]').isVisible(),true);assert.equal(joins,1);
    }

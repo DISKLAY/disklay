@@ -44,6 +44,8 @@
   let oralEngine=null,oralPlan=null,oralBusy=false,oralAlert='',oralTimer=null,oralRetry=5000,oralPreviousOwner=null;
   const M=window.MedzoMyologySnapshot, MYO_META='medzo-myology-sync-meta-v1', MYO_OWNER='medzo-myology-sync-owner-v1';
   let myoEngine=null,myoPlan=null,myoBusy=false,myoAlert='',myoTimer=null,myoRetry=5000,myoPreviousOwner=null;
+  const MEMBER_KEY='medzo-leaderboard-member';
+  let memberKnownFor=null, memberCheckedFor=null;
   let leaders=[], member=null, leaderStatus='', leaderVersion=0, leaderNeedsForm=true, leaderDirty=false, leaderMutating=false;
   // Режим разработчика: виден только указанным Telegram ID
   let devOverview=null, devLeaders=[], devAllRatings=[], devStatus='', devVersion=0, devLoading=false;
@@ -187,7 +189,7 @@
           localStorage.setItem(marker,JSON.stringify({hash}));return hash;
         }).catch(()=>null);
       }
-    }catch(_){}photo=null;photoStatus='';photoVersion++;leaders=[];member=null;leaderStatus='';leaderVersion++;leaderNeedsForm=true;leaderDirty=false;
+    }catch(_){}photo=null;photoStatus='';photoVersion++;leaders=[];member=null;memberKnownFor=null;memberCheckedFor=null;leaderStatus='';leaderVersion++;leaderNeedsForm=true;leaderDirty=false;
     engine=E.makeEngine({store:localStorage,snapshot:S,request:body=>call(body,true,data),userId:String(data.userId),isActive:()=>auth===data});
     oralPlan=null;oralAlert='';oralRetry=5000;
     oralEngine=O?E.makeEngine({store:localStorage,snapshot:O,request:body=>oralCall(body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:ORAL_META}):null;
@@ -196,7 +198,7 @@
     myoEngine=M?E.makeEngine({store:localStorage,snapshot:M,request:body=>myoCall(body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:MYO_META}):null;
     scheduleMyo(0);
   }
-  function clearAuth() {if(myoTimer!==null)clearTimeout(myoTimer);myoTimer=null;myoEngine=null;myoPlan=null;myoAlert='';if(oralTimer!==null)clearTimeout(oralTimer);oralTimer=null;oralEngine=null;oralPlan=null;oralAlert='';if(autoTimer!==null)clearTimeout(autoTimer);autoTimer=null;bootstrap=false;bootstrapHash=Promise.resolve(null);syncAlert='';accountName='';auth=null;engine=null;plan=null;authStorage=null;photo=null;photoStatus='';photoVersion++;leaders=[];member=null;leaderStatus='';leaderVersion++;leaderNeedsForm=true;leaderDirty=false;}
+  function clearAuth() {if(myoTimer!==null)clearTimeout(myoTimer);myoTimer=null;myoEngine=null;myoPlan=null;myoAlert='';if(oralTimer!==null)clearTimeout(oralTimer);oralTimer=null;oralEngine=null;oralPlan=null;oralAlert='';if(autoTimer!==null)clearTimeout(autoTimer);autoTimer=null;bootstrap=false;bootstrapHash=Promise.resolve(null);syncAlert='';accountName='';auth=null;engine=null;plan=null;authStorage=null;photo=null;photoStatus='';photoVersion++;leaders=[];member=null;memberKnownFor=null;memberCheckedFor=null;leaderStatus='';leaderVersion++;leaderNeedsForm=true;leaderDirty=false;}
   function clearCurrentSession() {
     const store=authStorage==='local'?localStorage:authStorage==='session'?sessionStorage:null;
     // Never erase a newer session written by another tab while logout was in flight.
@@ -654,7 +656,7 @@
   }
   async function loadLeaderboard(force=false){
     if(!auth || (leaderMutating&&!force))return;const active=auth,version=++leaderVersion;
-    try{const data=await call({action:'leaderboard-get'});if(auth===active&&version===leaderVersion){leaders=Array.isArray(data.leaders)?data.leaders:[];member=data.member||null;leaderNeedsForm=true;leaderStatus='';}}
+    try{const data=await call({action:'leaderboard-get'});if(auth===active&&version===leaderVersion){leaders=Array.isArray(data.leaders)?data.leaders:[];member=data.member||null;rememberMember(active);leaderNeedsForm=true;leaderStatus='';}}
     catch(_){if(auth===active&&version===leaderVersion)leaderStatus='Не удалось загрузить рейтинг. Проверьте интернет.';}
     notify();
   }
@@ -778,9 +780,35 @@
     node.addEventListener('click',e=>{if(e.target.closest('[data-leaderboard-leave]'))leaveLeaderboard();});
     notify();if(auth)loadLeaderboard();
   }
+  /* Участие в рейтинге: после leaderboard-get знаем точно; до него — по
+     последнему известному ответу для этого аккаунта (localStorage), чтобы
+     приглашение на главной не мигало у тех, кто уже участвует. */
+  function isLeaderboardMember(){
+    if(!auth)return false;
+    if(memberKnownFor===auth)return !!member;
+    try{return localStorage.getItem(MEMBER_KEY)===String(auth.userId);}catch(_){return false;}
+  }
+  function rememberMember(active){
+    memberKnownFor=active;
+    try{
+      const id=String(active.userId);
+      if(member)localStorage.setItem(MEMBER_KEY,id);
+      else if(localStorage.getItem(MEMBER_KEY)===id)localStorage.removeItem(MEMBER_KEY);
+    }catch(_){/* хранилище недоступно: узнаем снова в следующий раз */}
+  }
   function mountVisibility(view) {
     if(!view)return;
-    const listener=listen(()=>{if(!view.isConnected){listeners.delete(listener);return;}const signedIn=!!auth && auth.expiresAt>Date.now()/1000;view.querySelectorAll('[data-if-signed-out]').forEach(el=>{el.hidden=signedIn;});view.querySelectorAll('[data-if-signed-in]').forEach(el=>{el.hidden=!signedIn;});});
+    const listener=listen(()=>{
+      if(!view.isConnected){listeners.delete(listener);return;}
+      const signedIn=!!auth && auth.expiresAt>Date.now()/1000;
+      view.querySelectorAll('[data-if-signed-out]').forEach(el=>{el.hidden=signedIn;});
+      view.querySelectorAll('[data-if-signed-in]').forEach(el=>{el.hidden=!signedIn;});
+      // Приглашение в рейтинг больше не нужно тому, кто в нём уже участвует.
+      const invites=view.matches&&view.matches('[data-rating-invite]')?[view]:Array.from(view.querySelectorAll('[data-rating-invite]'));
+      invites.forEach(el=>{el.hidden=signedIn&&isLeaderboardMember();});
+      // Один раз за вход уточняем участие у сервера (например, вступили на другом устройстве).
+      if(invites.length&&signedIn&&memberKnownFor!==auth&&memberCheckedFor!==auth){memberCheckedFor=auth;loadLeaderboard();}
+    });
     notify();
   }
   // Local writes trigger a debounced upload; periodic checks and focus/online
