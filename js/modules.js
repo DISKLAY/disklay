@@ -3,6 +3,16 @@
    registerColloquiumBanks() подключает базы, подгруженные позже. */
 (function () {
   'use strict';
+  /* Формат экзамена по миологии — как в тестирующей системе РНИМУ:
+     20 вопросов за 20 минут, 5 разделов по 4 вопроса, порядок — по плану.
+     Разделы собраны из тем базы так, что в экзамен входят все её вопросы. */
+  const MYOLOGY_EXAM = [
+    { id: 'back-chest', title: 'Мышцы и фасции спины и груди. Диафрагма.', count: 4, pool: { topics: ['back', 'chest'] } },
+    { id: 'head-neck', title: 'Мышцы головы и шеи. Фасции и клетчаточные пространства шеи. Топография.', count: 4, pool: { topics: ['head', 'neck'] } },
+    { id: 'upper', title: 'Мышцы и фасции пояса верхней конечности и свободной верхней конечности.', count: 4, pool: { topics: ['upper'] } },
+    { id: 'lower', title: 'Мышцы и фасции пояса нижней конечности и свободной нижней конечности.', count: 4, pool: { topics: ['lower'] } },
+    { id: 'abdomen', title: 'Мышцы и фасции живота. Влагалище прямой мышцы живота. Паховый канал.', count: 4, pool: { topics: ['abdomen'] } },
+  ];
   const builders = {
     '1': () => (window.QUESTIONS && window.TOPICS && window.ANSWER_KEY ? { id: '1', semester: 1, name: 'Остеология и артросиндесмология', source: 'База теста 1 коллоквиум', keyNote: 'Вопросы с возможными расхождениями помечены. Восстановлены исходные отметки; официальный ключ отдельно не сверялся.', examAvailable: true,
       questionWarnings: {
@@ -10,7 +20,7 @@
         '204': 'В исходном ключе отмечен вариант 4. Межкостная перепонка — фиброзное соединение; в классификации непрерывных соединений её также относят к синартрозам (вариант 2). Терминология классификаций различается; сверьте официальный ключ.'
       },
       questions: window.QUESTIONS, topics: window.TOPICS, answers: window.ANSWER_KEY } : null),
-    '2': () => (window.COLLOQUIUM_2 ? Object.assign({ id: '2', semester: 1, name: 'Миология', source: 'Миология 2025 by students', examAvailable: false }, window.COLLOQUIUM_2) : null),
+    '2': () => (window.COLLOQUIUM_2 ? Object.assign({ id: '2', semester: 1, name: 'Миология', source: 'Миология 2025 by students', examAvailable: true, examMinutes: 20, examSections: MYOLOGY_EXAM }, window.COLLOQUIUM_2) : null),
     '3': () => (window.COLLOQUIUM_3 ? Object.assign({ id: '3', semester: 2, name: 'Спланхнология', source: 'Спланхнология ЛФ ПФ by students от 28.03.26', examAvailable: false }, window.COLLOQUIUM_3) : null),
     '4': () => (window.COLLOQUIUM_4 ? Object.assign({ id: '4', semester: 2, name: 'Центральная нервная система', source: 'ЦНС by students от 10.05.2026', examAvailable: false }, window.COLLOQUIUM_4) : null),
     '5': () => (window.COLLOQUIUM_5 ? Object.assign({ id: '5', semester: 3, name: 'Эстезиология и черепные нервы', source: 'Эстезиология и черепные нервы — анат 7 коллок', keyNote: 'Вопросы с неоднозначной разметкой или формулировкой помечены.', questionWarnings: {

@@ -96,3 +96,41 @@ test('профиль после входа показывает аккаунт �
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
+
+test('приглашение в рейтинг на главной исчезает, когда человек уже участвует', async () => {
+  // Участник, вступивший на другом устройстве: на этом устройстве ещё нет отметки.
+  const functions = studySync({ member: { name: 'Аня', showPhoto: false } });
+  const storage = { 'medzo-study-sync-session-v1': session() };
+  let app = await bootApp({ hash: '#/', storage, functions });
+  try {
+    await app.waitFor(() => app.$('[data-rating-invite]') && app.$('[data-rating-invite]').hidden, { message: 'приглашение скрыто после ответа сервера' });
+    assert.equal(app.window.localStorage.getItem('medzo-leaderboard-member'), '123');
+    await app.settle(100);
+    const asked = app.calls.filter((c) => c.action === 'leaderboard-get').length;
+    await app.go('#/tests');
+    await app.go('#/');
+    assert.equal(app.$('[data-rating-invite]').hidden, true, 'сразу скрыто, без мигания');
+    assert.equal(app.calls.filter((c) => c.action === 'leaderboard-get').length, asked, 'повторный показ главной не спрашивает сервер');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+
+  // Вышел из рейтинга — приглашение возвращается.
+  functions.state.member = null;
+  app = await bootApp({ hash: '#/', storage: { ...storage, 'medzo-leaderboard-member': '123' }, functions });
+  try {
+    await app.waitFor(() => app.calls.some((c) => c.action === 'leaderboard-get'), { message: 'проверка участия' });
+    await app.waitFor(() => app.$('[data-rating-invite]') && !app.$('[data-rating-invite]').hidden, { message: 'приглашение снова видно' });
+    assert.equal(app.window.localStorage.getItem('medzo-leaderboard-member'), null);
+  } finally { app.close(); }
+});
+
+test('гостю приглашение в рейтинг показывается без запросов к серверу', async () => {
+  const functions = studySync({ member: { name: 'Аня', showPhoto: false } });
+  const app = await bootApp({ hash: '#/', storage: { 'medzo-leaderboard-member': '123' }, functions });
+  try {
+    await app.waitFor(() => app.$('[data-rating-invite]'));
+    await app.settle();
+    assert.equal(app.$('[data-rating-invite]').hidden, false);
+    assert.equal(app.calls.filter((c) => /^leaderboard/.test(c.action || '')).length, 0);
+  } finally { app.close(); }
+});

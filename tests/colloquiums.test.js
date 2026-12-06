@@ -37,12 +37,12 @@ test('во всех коллоквиумах загружены вопросы, 
   }
 });
 
-test('в первом коллоквиуме экзамен по схеме; в других пока недоступен', () => {
+test('экзамен по схеме в первом коллоквиуме и в миологии; в других пока недоступен', () => {
   const storage = {};
   let AT = app(storage, '1');
   assert.match(AT.views.examSetup().html, /20 вопросов за 20 минут/);
   assert.equal(AT.buildExam().ids.length, 20);
-  for (const id of ['2', '3', '4', '5', '6', '7', 'credit-1', 'credit-2', 'stom-2', 'stom-3']) {
+  for (const id of ['3', '4', '5', '6', '7', 'credit-1', 'credit-2', 'stom-2', 'stom-3']) {
     AT = app(storage, id);
     const html = AT.views.examSetup().html;
     assert.match(html, /Скоро добавится/);
@@ -550,4 +550,40 @@ test('в подвале можно предложить свои тестовы�
   assert.doesNotMatch(footer, /Данные хранятся локально/);
   assert.match(footer, /https:\/\/t\.me\/D1sklay/);
   assert.match(footer, /mailto:davidka\.khachatryan\.00@gmail\.com/);
+});
+
+test('миология: экзамен как в тестирующей системе — 5 разделов по 4 вопроса, 20 минут', () => {
+  const AT = app({}, '2');
+  assert.equal(AT.colloquium.examAvailable, true);
+  const plan = AT.examPlan;
+  assert.equal(plan.minutes, 20);
+  assert.equal(plan.total, 20);
+  assert.deepEqual(Array.from(plan.sections, (s) => s.title), [
+    'Мышцы и фасции спины и груди. Диафрагма.',
+    'Мышцы головы и шеи. Фасции и клетчаточные пространства шеи. Топография.',
+    'Мышцы и фасции пояса верхней конечности и свободной верхней конечности.',
+    'Мышцы и фасции пояса нижней конечности и свободной нижней конечности.',
+    'Мышцы и фасции живота. Влагалище прямой мышцы живота. Паховый канал.',
+  ]);
+  assert.deepEqual(Array.from(plan.sections, (s) => s.count), [4, 4, 4, 4, 4]);
+  // В экзамен входят все вопросы базы, и каждый — ровно в одном разделе.
+  const pooled = plan.sections.flatMap((s) => s.questions.map((q) => q.id));
+  assert.equal(pooled.length, AT.dataset.total);
+  assert.equal(new Set(pooled).size, AT.dataset.total);
+  for (let i = 0; i < 100; i++) {
+    const exam = AT.buildExam();
+    assert.equal(exam.ids.length, 20);
+    assert.equal(new Set(exam.ids).size, 20);
+    plan.sections.forEach((section, index) => {
+      const ids = exam.ids.slice(index * 4, index * 4 + 4);
+      assert.ok(ids.every((id) => exam.sectionOf[id] === section.title), 'порядок вопросов совпадает с планом');
+      assert.ok(ids.every((id) => section.questions.some((q) => q.id === id)));
+    });
+  }
+  const html = AT.views.examSetup().html;
+  assert.match(html, /20 вопросов за 20 минут/);
+  assert.match(html, /План экзамена/);
+  assert.match(html, /Мышцы и фасции живота\. Влагалище прямой мышцы живота\. Паховый канал\./);
+  assert.match(html, /data-action="start-exam"/);
+  assert.doesNotMatch(html, /Скоро добавится/);
 });
