@@ -11,7 +11,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'js', 'fullscreen.js'), 'utf8');
 
-function make({ coarse = true, standalone = false, telegramLaunch = false, store = {} } = {}) {
+function make({ coarse = true, standalone = false, telegramLaunch = false, store = {}, session = {}, search = '', referrer = '', minimalUi = false, bounce = false, reject = false } = {}) {
   const listeners = {};
   const classes = new Set();
   let requests = 0, exits = 0;
@@ -19,9 +19,17 @@ function make({ coarse = true, standalone = false, telegramLaunch = false, store
     fullscreenElement: null,
     documentElement: {
       classList: { toggle(c, on) { if (on) classes.add(c); else classes.delete(c); } },
-      requestFullscreen() { requests++; document.fullscreenElement = document.documentElement; return Promise.resolve(); },
+      requestFullscreen() {
+        requests++;
+        if (reject) return Promise.reject(new TypeError('denied'));
+        document.fullscreenElement = document.documentElement;
+        // Окно сразу выкидывает страницу из полного экрана (как окно PWA).
+        if (bounce) setImmediate(() => { document.fullscreenElement = null; (listeners.fullscreenchange || []).forEach(fn => fn()); });
+        return Promise.resolve();
+      },
     },
     exitFullscreen() { exits++; document.fullscreenElement = null; return Promise.resolve(); },
+    referrer,
     querySelectorAll: () => [],
     addEventListener(type, fn) { (listeners[type] || (listeners[type] = [])).push(fn); },
   };
@@ -33,11 +41,13 @@ function make({ coarse = true, standalone = false, telegramLaunch = false, store
   const window = {
     MedzoTelegramLaunch: telegramLaunch || undefined,
     navigator: {},
-    matchMedia: (q) => ({ matches: q.includes('pointer: coarse') ? coarse : q.includes('standalone') ? standalone : false }),
+    matchMedia: (q) => ({ matches: q.includes('pointer: coarse') ? coarse : q.includes('standalone') ? standalone : q.includes('minimal-ui') ? minimalUi : false }),
+    location: { search },
+    sessionStorage: { getItem: (k) => (k in session ? session[k] : null), setItem: (k, v) => { session[k] = String(v); }, removeItem: (k) => { delete session[k]; } },
   };
   vm.runInNewContext(source, { window, document, localStorage, setTimeout: (fn) => fn(), Promise });
   const tap = () => (listeners.pointerup || []).forEach(fn => fn({ target: { closest: () => null } }));
-  return { fs: window.MedzoFullscreen, document, store, classes, tap, requests: () => requests, exits: () => exits };
+  return { fs: window.MedzoFullscreen, document, store, session, classes, tap, requests: () => requests, exits: () => exits };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -116,4 +126,55 @@ test('подключение: скрипт до фокус-режима, в кэ
   assert.match(sync, /MedzoFullscreen\.telegramReady\(/);
   assert.match(pages, /data-fullscreen-pref/);
   assert.match(pages, /MedzoFullscreen\.setPreferred\(e\.target\.checked\)/);
+});
+
+test('PWA, открытое по start_url ?source=pwa или из android-app://, не просит полный экран — и помнит это до конца сессии', () => {
+  for (const options of [{ search: '?source=pwa' }, { referrer: 'android-app://org.chromium.webapk.a1/' }, { minimalUi: true }]) {
+    const t = make(options);
+    assert.equal(t.fs.installed(), true);
+    assert.equal(t.fs.supported(), false);
+    t.tap(); t.tap();
+    assert.equal(t.requests(), 0, JSON.stringify(options));
+  }
+  const first = make({ search: '?source=pwa' });
+  const later = make({ session: first.session });
+  assert.equal(later.fs.installed(), true, 'после перехода без метки — всё ещё приложение');
+});
+
+test('если окно сразу выкидывает из полного экрана, касания больше не дёргают экран', async () => {
+  const t = make({ bounce: true });
+  t.tap();
+  await flush(); await flush();
+  assert.equal(t.requests(), 1);
+  assert.equal(t.fs.active(), false);
+  assert.equal(t.fs.autoEligible(), false);
+  for (let i = 0; i < 5; i++) t.tap();
+  await flush();
+  assert.equal(t.requests(), 1, 'без повторных запросов на каждом нажатии');
+  assert.equal(t.session['medzo-fullscreen-auto-off'], '1');
+  // Осознанное включение в настройках снимает запрет.
+  t.fs.setPreferred(true);
+  assert.equal(t.requests(), 2);
+});
+
+test('отказ браузера: после двух неудач автоматический запрос выключается на сессию', async () => {
+  const t = make({ reject: true });
+  t.tap(); await flush();
+  t.tap(); await flush();
+  t.tap(); await flush();
+  assert.equal(t.requests(), 2);
+  assert.equal(t.session['medzo-fullscreen-auto-off'], '1');
+});
+
+test('пока запрос в пути, повторные касания его не дублируют', () => {
+  const t = make();
+  t.tap(); t.tap(); t.tap();
+  assert.equal(t.requests(), 1);
+});
+
+test('манифест: start_url с меткой PWA, id сохраняет прежнюю идентичность установленного приложения', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.start_url, './?source=pwa');
+  assert.equal(manifest.id, './');
+  assert.equal(manifest.display, 'standalone');
 });
