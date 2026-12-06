@@ -308,38 +308,27 @@
   }
 
   /* Повторение на сегодня: дневная порция текущей базы (5–30 минут, см.
-     js/review-schedule.js) + сколько ждёт в других базах.
+     js/review-schedule.js). Одна строка и кнопка — без пояснений мелким
+     шрифтом: сколько ждёт в других базах, видно в «Базах».
      quiet — показывать «всё повторено», когда очередь пуста (на главной). */
   const qn = (n) => n + ' ' + utils.plural(n, 'вопрос', 'вопроса', 'вопросов');
   function reviewBanner(quiet) {
     const summary = analytics.reviewSummary ? analytics.reviewSummary() : { due: 0, queue: 0, backlog: 0, reviewed: 0, studied: 0, tomorrow: 0, minutes: 0 };
-    const others = AT.portfolio && AT.portfolio.reviewByModule ? AT.portfolio.reviewByModule().filter((r) => !r.current && r.due) : [];
-    const elsewhere = others.length
-      ? '<span class="review-elsewhere">В других базах: ' + others.map((r) => esc(r.label) + ' — ' + r.due).join(', ') + ' · переключить в <a href="#/tests">Базах</a></span>'
-      : '';
+    const banner = (iconName, title, cta, extra) => '<div class="banner banner--review' + (extra || '') + '" data-review-banner>' +
+      '<span class="banner__icon">' + icon(iconName) + '</span>' +
+      '<span class="banner__body"><strong>' + title + '</strong></span>' + (cta || '') + '</div>';
     if (summary.due) {
       const minutes = summary.minutes || Math.max(1, Math.round(summary.due * 0.4));
-      const note = summary.backlog
-        ? 'Ещё ' + qn(summary.backlog) + ' ждут следующих дней: за день — не больше ' + (window.MedzoReview ? window.MedzoReview.DAILY_LIMIT : 50) + ', чтобы повторение занимало до 30 минут.'
-        : 'Верные ответы возвращаются через 1, 2 и 4 дня, дальше раз в неделю; ошибки — в тот же день.';
-      return '<div class="banner banner--review" data-review-banner>' +
-        '<span class="banner__icon">' + icon('clock') + '</span>' +
-        '<span class="banner__body"><strong>Повторение на сегодня: ' + qn(summary.due) + ' · около ' + minutes + ' мин.</strong>' +
-        '<span>' + (summary.reviewed ? 'Сегодня уже повторено: ' + summary.reviewed + '. ' : '') + note + '</span>' + elsewhere + '</span>' +
-        '<a class="banner__cta" href="#/train?scope=due" data-review-start>Повторить' + icon('chevronRight') + '</a></div>';
+      return banner('clock', 'Повторение на сегодня: ' + qn(summary.due) + ' · около ' + minutes + ' мин.',
+        '<a class="banner__cta" href="#/train?scope=due" data-review-start>Повторить' + icon('chevronRight') + '</a>');
     }
     if (summary.backlog) {
       // Дневная порция пройдена, но после перерыва в очереди ещё есть вопросы.
-      const more = Math.min(summary.backlog, window.MedzoReview ? window.MedzoReview.DAILY_LIMIT : 50);
-      return '<div class="banner banner--review banner--quiet" data-review-banner><span class="banner__icon">' + icon('check') + '</span>' +
-        '<span class="banner__body"><strong>Порция на сегодня пройдена' + (summary.reviewed ? ': повторено ' + summary.reviewed : '') + '</strong>' +
-        '<span>В очереди ещё ' + qn(summary.backlog) + ' — они вернутся в следующие дни. Есть время и силы — возьмите ещё порцию (около ' + (window.MedzoReview ? window.MedzoReview.minutesFor(more) : Math.round(more * 0.4)) + ' мин.).</span>' + elsewhere + '</span>' +
-        '<a class="banner__cta" href="#/train?scope=due&amp;more=1" data-review-more>Ещё порция' + icon('chevronRight') + '</a></div>';
+      return banner('check', 'Порция на сегодня пройдена' + (summary.reviewed ? ': повторено ' + summary.reviewed : ''),
+        '<a class="banner__cta" href="#/train?scope=due&amp;more=1" data-review-more>Ещё порция' + icon('chevronRight') + '</a>', ' banner--quiet');
     }
-    if (!quiet || !summary.studied) return others.length ? '<div class="banner banner--review banner--quiet" data-review-banner><span class="banner__icon">' + icon('clock') + '</span><span class="banner__body"><strong>В этой базе на сегодня всё повторено</strong>' + elsewhere + '</span></div>' : '';
-    return '<div class="banner banner--review banner--quiet" data-review-banner><span class="banner__icon">' + icon('check') + '</span>' +
-      '<span class="banner__body"><strong>На сегодня всё повторено</strong><span>' +
-      (summary.tomorrow ? 'Завтра вернутся ' + qn(summary.tomorrow) + '.' : 'Можно взять новые вопросы.') + '</span>' + elsewhere + '</span></div>';
+    if (!quiet || !summary.studied) return '';
+    return banner('check', 'На сегодня всё повторено', '', ' banner--quiet');
   }
 
   /* Пустой фильтр «На сегодня»: объясняем почему и куда идти дальше. */

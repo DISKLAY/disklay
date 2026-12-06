@@ -701,8 +701,6 @@ img, svg { display: block; }
 .banner--review { border-color: var(--primary-border); background: var(--primary-soft); }
 .banner--review .banner__icon, .banner--review .banner__cta { color: var(--primary-strong); }
 .banner--review.banner--quiet { background: var(--surface); }
-.review-elsewhere { display: block; margin-top: 2px; }
-.review-elsewhere a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
 .test-base__due { color: var(--primary-strong); font-weight: 700; }
 .due-empty__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .banner--resume + .banner { margin-top: 12px; }

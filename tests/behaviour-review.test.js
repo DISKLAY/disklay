@@ -17,13 +17,13 @@ const storage = {
   'anatomy-colloquium-v1-2': JSON.stringify({ progress: { q1: entry(now - DAY), q2: entry(now - DAY), q5: entry(now + 9 * DAY) } }),
 };
 
-test('главная: баннер «Повторение на сегодня» с очередью других баз', async () => {
+test('главная: баннер «Повторение на сегодня» — одна строка и кнопка', async () => {
   const app = await bootApp({ hash: '#/', storage });
   try {
     await app.waitFor(() => app.$('[data-review-banner]'), { message: 'баннер повторения' });
     const text = app.text('[data-review-banner]');
     assert.match(text, /Повторение на сегодня: 3 вопроса/);
-    assert.match(text, /В других базах: Коллоквиум 2 — 2/);
+    assert.doesNotMatch(text, /В других базах|Верные ответы возвращаются/, 'без пояснений мелким шрифтом');
     assert.equal(app.$('[data-review-start]').getAttribute('href'), '#/train?scope=due');
   } finally { app.close(); }
 });
@@ -141,7 +141,7 @@ test('после перерыва вся база «на сегодня»: ба�
     await app.waitFor(() => app.$('[data-review-banner]'), { message: 'баннер повторения' });
     const text = app.text('[data-review-banner]');
     assert.match(text, /Повторение на сегодня: 50 вопросов · около 20 мин/);
-    assert.match(text, /Ещё 161 вопрос ждут следующих дней/);
+    assert.doesNotMatch(text, /ждут следующих дней/);
     app.click('[data-review-start]');
     await app.waitFor(() => app.$('[data-scope="due"].is-active'));
     assert.match(app.text('#app'), /Доступно по текущему фильтру: 50/);
