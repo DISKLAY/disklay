@@ -306,3 +306,10 @@
   .histo-nav::-webkit-scrollbar { display:none; }
   .histo-nav a, .histo-nav button { flex:0 0 auto; white-space:nowrap; overflow-wrap:normal; }
 }
+/* На ПК и планшете слева всегда видна боковая панель с теми же разделами
+   гистологии, поэтому верхняя лента разделов там лишняя. На телефоне панель
+   свёрнута в язычок у края, и лента остаётся единственным видимым путём к
+   «Структурам» и «Тестам по теории». */
+@media (min-width: 701px) {
+  .histo-nav { display:none; }
+}

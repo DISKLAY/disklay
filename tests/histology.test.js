@@ -351,3 +351,12 @@ test('знак микроатласа изображает гистологич�
   assert.doesNotMatch(view, /histo-hero__mark[^]*?<span>✳<\/span>/);
   assert.match(css, /\.histo-hero__slide \{[^}]*width: 84px/);
 });
+
+test('верхняя лента разделов гистологии скрыта там, где видна боковая панель с теми же разделами',()=>{
+  const css=fs.readFileSync(path.join(ROOT,'css/histology.css'),'utf8');
+  assert.match(css,/@media \(min-width: 701px\) \{\s*\.histo-nav \{ display:none; \}/);
+  const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+  for(const id of ['setup','atlas','structures','theory','errors','stats']) assert.ok(html.includes('data-histo-sidebar="'+id+'"'),id);
+  const styles=fs.readFileSync(path.join(ROOT,'css/styles.css'),'utf8');
+  assert.match(styles,/@media \(max-width: 700px\) \{\s*\.app-layout \{ display: block; \}\s*\.course-sidebar:not\(\.is-expanded\)/,'боковая панель сворачивается только до 700px');
+});
