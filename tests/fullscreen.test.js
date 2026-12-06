@@ -11,10 +11,22 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'js', 'fullscreen.js'), 'utf8');
 
-function make({ coarse = true, standalone = false, telegramLaunch = false, store = {}, session = {}, search = '', referrer = '', minimalUi = false, bounce = false, reject = false } = {}) {
+function make({ coarse = true, standalone = false, telegramLaunch = false, store = {}, session = {}, search = '', referrer = '', minimalUi = false, bounce = false, reject = false, orientation = 'portrait-primary', lock = 'ok' } = {}) {
   const listeners = {};
   const classes = new Set();
   let requests = 0, exits = 0;
+  const locks = [], unlocks = [];
+  // screen.orientation: lock() разрешён только в полном экране, как в Chrome на Android.
+  const screenOrientation = lock === 'none' ? undefined : {
+    type: orientation,
+    lock(type) {
+      locks.push(type);
+      if (lock === 'reject' || !document.fullscreenElement) return Promise.reject(Object.assign(new Error('no'), { name: 'NotSupportedError' }));
+      return Promise.resolve();
+    },
+    unlock() { unlocks.push(1); },
+    addEventListener() {},
+  };
   const document = {
     fullscreenElement: null,
     documentElement: {
@@ -43,11 +55,12 @@ function make({ coarse = true, standalone = false, telegramLaunch = false, store
     navigator: {},
     matchMedia: (q) => ({ matches: q.includes('pointer: coarse') ? coarse : q.includes('standalone') ? standalone : q.includes('minimal-ui') ? minimalUi : false }),
     location: { search },
+    screen: { orientation: screenOrientation },
     sessionStorage: { getItem: (k) => (k in session ? session[k] : null), setItem: (k, v) => { session[k] = String(v); }, removeItem: (k) => { delete session[k]; } },
   };
   vm.runInNewContext(source, { window, document, localStorage, setTimeout: (fn) => fn(), Promise });
   const tap = () => (listeners.pointerup || []).forEach(fn => fn({ target: { closest: () => null } }));
-  return { fs: window.MedzoFullscreen, document, store, session, classes, tap, requests: () => requests, exits: () => exits };
+  return { fs: window.MedzoFullscreen, document, store, session, classes, tap, requests: () => requests, exits: () => exits, locks, unlocks };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -100,15 +113,22 @@ test('Telegram Mini App: requestFullscreen 8.0+, отключение верти
     requestFullscreen() { fullscreen++; },
     disableVerticalSwipes() { swipes++; },
     onEvent(name, fn) { events[name] = fn; },
+    lockOrientation() { orientation.push('lock'); },
+    unlockOrientation() { orientation.push('unlock'); },
   };
+  const orientation = [];
   assert.equal(t.fs.supported(), false, 'до SDK браузерный Fullscreen в Telegram не используем');
   t.fs.telegramReady(app);
   assert.equal(fullscreen, 1);
   assert.equal(swipes, 1);
   assert.equal(typeof events.fullscreenChanged, 'function');
+  assert.deepEqual(orientation, ['lock'], 'ориентация фиксируется до входа и не снимается, пока Telegram разворачивает окно');
   app.isFullscreen = true;
   events.fullscreenChanged();
   assert.ok(t.classes.has('tg-fullscreen'));
+  app.isFullscreen = false;
+  events.fullscreenChanged();
+  assert.deepEqual(orientation, ['lock', 'unlock'], 'после выхода из полного экрана поворот снова свободен');
   // Telegram Desktop и старые клиенты — без полного экрана.
   const old = make({ telegramLaunch: true });
   let asked = 0;
@@ -177,4 +197,55 @@ test('манифест: start_url с меткой PWA, id сохраняет п�
   assert.equal(manifest.start_url, './?source=pwa');
   assert.equal(manifest.id, './');
   assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.orientation, 'portrait', 'установленное приложение не поворачивается');
+});
+
+test('ориентация: после входа в полный экран телефон остаётся в портрете', async () => {
+  const t = make();
+  t.tap();
+  await flush(); await flush();
+  assert.deepEqual(t.locks, ['portrait']);
+  assert.equal(t.fs.orientation(), 'portrait');
+  // Выход кнопкой снимает фиксацию.
+  t.fs.toggle();
+  assert.equal(t.unlocks.length, 1);
+  assert.ok(t.fs.events().some(e => e.type === 'orientation-lock' && e.detail === 'portrait'));
+});
+
+test('ориентация: планшет, который держат горизонтально, фиксируется в альбомной, а не крутится', async () => {
+  const t = make({ orientation: 'landscape-primary' });
+  t.tap();
+  await flush(); await flush();
+  assert.deepEqual(t.locks, ['landscape']);
+});
+
+test('ориентация: lock() не поддерживается или отказывает — полный экран всё равно работает', async () => {
+  for (const lock of ['reject', 'none']) {
+    const t = make({ lock });
+    t.tap();
+    await flush(); await flush();
+    assert.equal(t.fs.active(), true, lock);
+    assert.equal(t.fs.autoEligible(), true, 'отказ фиксации не считается отказом полного экрана');
+    t.fs.toggle();
+    assert.equal(t.unlocks.length, 0, 'снимать нечего');
+  }
+});
+
+test('ориентация: системный выход из полного экрана снимает фиксацию', async () => {
+  const t = make();
+  t.tap();
+  await flush(); await flush();
+  t.document.fullscreenElement = null;
+  t.fs.sync();
+  assert.equal(t.unlocks.length, 1);
+});
+
+test('PWA: ни кнопка, ни настройки не просят полный экран и не трогают ориентацию', async () => {
+  const t = make({ standalone: true });
+  t.fs.toggle();
+  t.fs.setPreferred(true);
+  await t.fs.request();
+  await flush();
+  assert.equal(t.requests(), 0);
+  assert.deepEqual(t.locks, []);
 });
