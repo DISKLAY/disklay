@@ -111,10 +111,11 @@
     return [...uniq.values()];
   }
 
-  const RAW_EXAM_SECTIONS = window.EXAM_SECTIONS || [];
+  // Свой план у базы (миология — modules.js) или общий план первого коллоквиума (js/data/exam.js).
+  const RAW_EXAM_SECTIONS = COLLOQUIUM.examSections || window.EXAM_SECTIONS || [];
 
   const examPlan = {
-    minutes: window.EXAM_MINUTES || 20,
+    minutes: COLLOQUIUM.examMinutes || window.EXAM_MINUTES || 20,
     total: 0,
     sections: RAW_EXAM_SECTIONS.map((sec) => {
       const questions = examPoolFor(sec);

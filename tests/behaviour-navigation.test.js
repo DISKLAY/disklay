@@ -19,8 +19,8 @@ test('выбор базы в «Базах» сохраняется, ведёт �
     app = await app.reloaded();
     await app.waitFor(() => app.$('[data-topic-picker]'), { message: 'экран тестов' });
     assert.equal(app.window.AT.colloquium.id, '2');
-    // У второй базы нет билетов и пробного экзамена — в ленте их тоже нет.
-    assert.deepEqual(strip(app), ['Базы', 'Тесты', 'Навыки', 'Ошибки']);
+    // У миологии есть экзамен (формат тестирующей системы), но нет билетов.
+    assert.deepEqual(strip(app), ['Базы', 'Тесты', 'Экзамен', 'Навыки', 'Ошибки']);
     assert.deepEqual(current(app, '.anatomy-training-nav a'), ['Тесты']);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }

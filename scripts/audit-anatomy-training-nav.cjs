@@ -10,7 +10,7 @@ const NAV='Разделы тренировки по анатомии';
 const SCREENS={'Базы':'.test-groups','Тесты':'[data-topic-picker]','Экзамен':'.exam-plan','Навыки':'.ps-builder','Билеты':'.oral-rating','Ошибки':'.page-head'};
 // Materials per base (AT.baseMaterials): base 1 has skills 1 + tickets,
 // base 2 has skills 2, no tickets and no exam.
-const BASES={'1':['Базы','Тесты','Экзамен','Навыки','Билеты','Ошибки'],'2':['Базы','Тесты','Навыки','Ошибки']};
+const BASES={'1':['Базы','Тесты','Экзамен','Навыки','Билеты','Ошибки'],'2':['Базы','Тесты','Экзамен','Навыки','Ошибки']};
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});try{
  for(const width of [195,390,768,1440])for(const theme of ['light','dark']){
   const p=await browser.newPage({viewport:{width,height:850}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
