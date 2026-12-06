@@ -13,8 +13,9 @@ const questions = load('js/myology-data.js').MedzoMyologyData.questions;
 const byId = new Map(questions.map(q => [q.id, q]));
 const ids = Object.keys(supplement.questions).map(Number);
 
-test('дополнены пробелы по голове, шее, туловищу и диафрагме', () => {
-  assert.deepEqual(ids.sort((a, b) => a - b), [11, 12, 13, 15, 16, 17, 18, 19, 29, 30]);
+test('дополнены пробелы по голове, шее, туловищу, диафрагме и конечностям', () => {
+  const expected = [11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42];
+  assert.deepEqual(ids.slice().sort((a, b) => a - b), expected);
   for (const id of ids) {
     assert.ok(byId.has(id), `нет вопроса № ${id}`);
     assert.notEqual(byId.get(id).sourceStatus, 'text', `вопрос № ${id} и так полный`);

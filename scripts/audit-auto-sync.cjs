@@ -48,9 +48,11 @@ async function until(fn,msg,timeout=15000){const end=Date.now()+timeout;while(Da
   assert.equal(await a.page.evaluate(id=>window.AT.annotations.setComment(id,'new A'),qid),true);
   await until(()=>cloud.snapshot.records[key]?.comments?.[qid]==='new A','second A upload');offlineB=false;
   await b.page.evaluate(()=>window.dispatchEvent(new Event('online')));
-  await b.page.waitForFunction(()=>!document.querySelector('#syncAlert').hidden && document.querySelector('#syncAlert').textContent.includes('разные изменения'));
+  // Оба меняли данные с последней синхронизации — слияние по вопросам без вопросов к пользователю.
+  // Один и тот же комментарий разошёлся: остаётся вариант устройства, ничего не теряется молча.
+  await until(()=>cloud.snapshot.records[key]?.comments?.[qid]==='offline B','automatic per-question merge uploads the union');
   assert.equal(await b.page.evaluate(({key,qid})=>JSON.parse(localStorage.getItem(key)).comments[qid],{key,qid}),'offline B');
-  assert.equal(cloud.snapshot.records[key].comments[qid],'new A');
+  await b.page.waitForFunction(()=>document.querySelector('#syncAlert').hidden);
   // Changes from the lazy-loaded histology and practical-skills stores trigger uploads too.
   await a.page.goto(base+'#/histology?section=theory');await a.page.waitForSelector('[data-histo="theory-start"]');await a.page.locator('[data-histo="theory-start"]').click();
   await a.page.locator('[data-histo="theory-select"]').first().click();await a.page.evaluate(()=>document.activeElement.blur());await a.page.keyboard.press('Enter');await a.page.waitForSelector('.histo-feedback');
@@ -74,9 +76,17 @@ async function until(fn,msg,timeout=15000){const end=Date.now()+timeout;while(Da
   assert.equal(await c.page.evaluate(id=>window.AT.annotations.setComment(id,'during first login'),qid),true);
   offlineC=true;releaseC();await c.page.reload();await c.page.waitForSelector('#studySync');offlineC=false;
   await c.page.evaluate(()=>window.dispatchEvent(new Event('online')));
-  await c.page.waitForFunction(()=>!document.querySelector('#syncAlert').hidden && document.querySelector('#syncAlert').textContent.includes('разные изменения'));
+  // Первый вход на устройстве без общей точки отсчёта: автоматически не сливаем, предлагаем «Объединить».
+  await c.page.waitForFunction(()=>!document.querySelector('#syncAlert').hidden && document.querySelector('#syncAlert').textContent.includes('разные данные'));
+  await c.page.waitForSelector('[data-sync="merge"]');
   assert.equal(await c.page.evaluate(({key,qid})=>JSON.parse(localStorage.getItem(key)).comments[qid],{key,qid}),'during first login');
   assert.equal(cloud.snapshot.records[key].comments[qid],'new remote');
+  // Ручное «Объединить»: облако получает объединение, данные устройства остаются.
+  const before=cloud.revision;await c.page.locator('[data-sync="merge"]').click();await c.page.locator('.modal [data-modal="ok"]').click();
+  await until(()=>cloud.revision===before+1,'manual merge uploads');
+  assert.equal(cloud.snapshot.records[key].comments[qid],'during first login');
+  assert.ok(cloud.snapshot.records['histology-theory-v1']?.stats,'данные других устройств сохранились при ручном слиянии');
+  await c.page.waitForFunction(()=>document.querySelector('#syncAlert').hidden);
   assert.deepEqual(errors,[]);await a.ctx.close();await b.ctx.close();await c.ctx.close();console.log('Automatic seed, cloud restore, backup, background upload/download, concurrent edits and multi-tab protection: OK');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
