@@ -27,6 +27,13 @@
       apply.disabled = true;
       apply.textContent = 'Обновляем…';
       worker.postMessage({ type: 'SKIP_WAITING' });
+      // В окне установленного приложения controllerchange иногда не приходит
+      // (или приходит, когда вкладка уже «замерла») — перезагружаемся сами.
+      setTimeout(function () {
+        if (reloading) return;
+        reloading = true;
+        window.location.reload();
+      }, 3000);
     });
     later.addEventListener('click', function () { bar.remove(); });
     bar.append(text, apply, later);

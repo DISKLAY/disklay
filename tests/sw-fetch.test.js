@@ -65,7 +65,7 @@ function load({ fetchImpl, active = null } = {}) {
     skipWaiting: async () => { skipped++; },
     clients: { claim: async () => { claimed++; } }
   };
-  const context = vm.createContext({ self, caches: caches.api, fetch, Request: class extends Request { constructor(u, o) { super(new URL(String(u instanceof Request ? u.url : u), SCOPE), o); } }, Response, URL, console });
+  const context = vm.createContext({ self, caches: caches.api, fetch, Request: class extends Request { constructor(u, o) { super(new URL(String(u instanceof Request ? u.url : u), SCOPE), o); } }, Response, URL, console, setTimeout: (fn, ms, arg) => setTimeout(fn, ms / 100, arg), clearTimeout });
   vm.runInContext(source, context);
   const run = async (type, event) => {
     let responded = null; const waits = [];
@@ -115,6 +115,22 @@ test('без сети HTML-навигация получает оболочку 
   online = false;
   const response = await sw.run('fetch', navigate(SCOPE + '#/profile'));
   assert.equal(await response.text(), '<html>app</html>');
+});
+
+test('медленная сеть: через таймаут PWA получает сохранённую оболочку, свежая докачивается в кэш', async () => {
+  let release = null;
+  const sw = load({ fetchImpl: okFetch });
+  await sw.run('fetch', navigate(SCOPE));
+  const slow = load({ fetchImpl: (r) => new Promise((resolve) => { release = () => resolve(new Response('<html>new</html>', { status: 200, headers: { 'content-type': 'text/html' } })); }) });
+  await (await slow.caches.api.open('medzo-pwa-x')).put(SCOPE + 'index.html', new Response('<html>app</html>', { status: 200, headers: { 'content-type': 'text/html' } }));
+  let responded = null; const waits = [];
+  slow.listeners.fetch({ request: navigate(SCOPE + '?source=pwa').request, waitUntil: (p) => waits.push(p), respondWith: (p) => { responded = p; } });
+  const response = await responded;
+  assert.equal(await response.text(), '<html>app</html>', 'не ждём сеть дольше таймаута');
+  release();
+  await Promise.all(waits);
+  const fresh = [...slow.caches.stores.values()].map((c) => c.map.get(SCOPE + 'index.html')).filter(Boolean).pop();
+  assert.equal(await fresh.clone().text(), '<html>new</html>', 'метка ?source=pwa не мешает обновить оболочку');
 });
 
 test('установка атомарна: один битый файл — версия не ставится', async () => {

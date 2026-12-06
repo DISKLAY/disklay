@@ -11,16 +11,51 @@
    переменные --tg-safe-area-inset-* и --tg-content-safe-area-inset-*.
 
    На iPhone Safari Fullscreen API для страниц нет — там ничего не делаем;
-   установленное на экран «Домой» приложение и так открывается без панелей. */
+   установленное на экран «Домой» приложение и так открывается без панелей.
+
+   Установленное приложение (PWA) полный экран никогда не просит: в окне
+   приложения на Android запрос на каждом касании давал чёрный экран и
+   подвисание. Распознаём его по display-mode, по метке ?source=pwa из
+   start_url манифеста и по referrer android-app://. Если же браузер сам
+   выкидывает страницу из полного экрана сразу после входа или отказывает,
+   автоматический запрос выключается до конца сессии. */
 (function () {
   'use strict';
   const KEY = 'medzo-fullscreen-off';
   const MOBILE_QUERY = '(pointer: coarse) and (max-width: 1366px)';
-  const MAX_FAILURES = 3;
+  const MAX_FAILURES = 2;
+  const SESSION_OFF = 'medzo-fullscreen-auto-off';
+  const PWA_FLAG = 'medzo-installed-app';
+  const BOUNCE_MS = 2000;
 
   const root = document.documentElement;
   let failures = 0;
   let telegram = null;
+  let enteredAt = 0;      // когда последний автоматический запрос развернул страницу
+  let leaving = false;    // выход начали мы сами (кнопка или настройки)
+  let pending = false;    // запрос уже в пути — новые касания не дублируют его
+
+  function session(key, value) {
+    try {
+      const store = window.sessionStorage;
+      if (!store) return null;
+      if (value === undefined) return store.getItem(key);
+      store.setItem(key, value);
+    } catch (e) { /* приватный режим: живём до перезагрузки */ }
+    return null;
+  }
+  let autoOff = session(SESSION_OFF) === '1';
+  function stopAuto() { autoOff = true; session(SESSION_OFF, '1'); }
+
+  // Метка из start_url манифеста и запуск из Android-приложения запоминаются
+  // на сессию: внутренние переходы и перезагрузки метку уже не несут.
+  const launchedAsApp = (function () {
+    let marked = false;
+    try { marked = /(?:^|[?&])source=pwa(?:&|$)/.test(String((window.location && window.location.search) || '').slice(1)); } catch (e) { /* без location */ }
+    try { if (!marked && /^android-app:\/\//.test(document.referrer || '')) marked = true; } catch (e) { /* без referrer */ }
+    if (marked) session(PWA_FLAG, '1');
+    return marked || session(PWA_FLAG) === '1';
+  })();
 
   function matches(query) {
     return !!(window.matchMedia && window.matchMedia(query).matches);
@@ -35,13 +70,16 @@
     // Во время Fullscreen API страница тоже матчится как display-mode: fullscreen —
     // это не установленное приложение.
     const domFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
-    return matches('(display-mode: standalone)') || (!domFull && matches('(display-mode: fullscreen)')) || window.navigator.standalone === true;
+    return launchedAsApp || matches('(display-mode: standalone)') || matches('(display-mode: minimal-ui)') ||
+      matches('(display-mode: window-controls-overlay)') || (!domFull && matches('(display-mode: fullscreen)')) ||
+      (window.navigator && window.navigator.standalone === true);
   }
   function telegramCapable(app) {
     return !!(app && typeof app.requestFullscreen === 'function' && typeof app.isVersionAtLeast === 'function' &&
       app.isVersionAtLeast('8.0') && ['android', 'ios'].indexOf(app.platform) !== -1);
   }
   function domCapable() {
+    if (document.fullscreenEnabled === false && document.webkitFullscreenEnabled !== true) return false;
     return !!(root.requestFullscreen || root.webkitRequestFullscreen);
   }
   function supported() {
@@ -61,12 +99,14 @@
       return Promise.resolve(true);
     }
     if (!domCapable() || active()) return Promise.resolve(active());
+    if (pending) return Promise.resolve(false);
+    pending = true;
+    const done = (ok) => { pending = false; if (ok) enteredAt = Date.now(); else { failures++; if (failures >= MAX_FAILURES) stopAuto(); } return ok; };
     try {
       const result = root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen();
-      return Promise.resolve(result).then(() => { failures = 0; return true; }, () => { failures++; return false; });
+      return Promise.resolve(result).then(() => done(true), () => done(false));
     } catch (e) {
-      failures++;
-      return Promise.resolve(false);
+      return Promise.resolve(done(false));
     }
   }
 
@@ -76,6 +116,7 @@
       return;
     }
     if (!active()) return;
+    leaving = true;
     try {
       const result = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen && document.webkitExitFullscreen();
       if (result && result.catch) result.catch(() => {});
@@ -92,6 +133,14 @@
   // Подписи кнопок [data-fullscreen-toggle] и класс на <html>.
   function sync() {
     const on = active();
+    // Браузер выкинул страницу из полного экрана почти сразу после входа —
+    // значит, окно его не держит (так ведут себя окна PWA и часть оболочек).
+    // Дальше не дёргаем экран на каждом касании.
+    if (!on && !telegram) {
+      if (enteredAt && !leaving && Date.now() - enteredAt < BOUNCE_MS) stopAuto();
+      enteredAt = 0;
+      leaving = false;
+    }
     root.classList.toggle('is-fullscreen', on);
     root.classList.toggle('tg-fullscreen', !!telegram && on);
     document.querySelectorAll('[data-fullscreen-toggle]').forEach(button => {
@@ -104,7 +153,7 @@
   }
 
   function autoEligible() {
-    return !telegram && !window.MedzoTelegramLaunch && matches(MOBILE_QUERY) && supported() && !optedOut() && failures < MAX_FAILURES;
+    return !telegram && !window.MedzoTelegramLaunch && !autoOff && matches(MOBILE_QUERY) && supported() && !optedOut() && failures < MAX_FAILURES;
   }
 
   // Первое касание (и любое после системного выхода) разворачивает страницу.
@@ -137,8 +186,9 @@
   function preferred() { return !optedOut(); }
   function setPreferred(on) {
     setOptOut(!on);
-    if (on) request().then(sync); else { exit(); setTimeout(sync, 300); }
+    if (on) { autoOff = false; failures = 0; try { window.sessionStorage.removeItem(SESSION_OFF); } catch (e) { /* нет хранилища */ } request().then(sync); }
+    else { exit(); setTimeout(sync, 300); }
   }
 
-  window.MedzoFullscreen = { supported, active, request, exit, toggle, sync, telegramReady, autoEligible, preferred, setPreferred };
+  window.MedzoFullscreen = { supported, active, request, exit, toggle, sync, telegramReady, autoEligible, preferred, setPreferred, installed: standalone };
 })();
