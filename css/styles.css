@@ -2626,3 +2626,22 @@ body { container: viewport-shell / inline-size; }
 }
 .focus-bar__full { display: inline-grid; place-items: center; }
 .focus-bar__full .icon { width: 18px; height: 18px; }
+
+/* Строка пути: «Анатомия / Главная» и бейдж выбранной базы (ссылка на «Базы»).
+   Всегда одна строка: на узком экране подпись страницы и бейдж обрезаются
+   многоточием. Сначала сжимается бейдж (flex-shrink 10000 — подпись страницы
+   до его min-width не теряет ни пикселя), потом подпись. На совсем узкой строке (меньше 200px, это
+   и телефон с масштабом 200%) бейдж прячется — база видна в «Базах». */
+.context-nav { flex-wrap: nowrap; container-type: inline-size; }
+.context-nav > #contextSubject, .context-nav > span[aria-hidden] { flex: none; }
+.context-nav__current { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.context-nav__base {
+  display: inline-block; flex: 0 10000 auto; min-width: 4.5em; margin-left: 4px;
+  padding: 3px 10px; border: 1px solid var(--primary-border); border-radius: var(--r-full);
+  background: var(--primary-soft); color: var(--primary) !important; font-weight: 700; line-height: 1.35;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none;
+}
+.context-nav__base:hover, .context-nav__base:focus-visible { border-color: var(--primary); }
+.context-nav__base[hidden] { display: none; }
+@media (max-width: 700px) { .context-nav__base { padding: 2px 8px; margin-left: 2px; } }
+@container (max-width: 200px) { .context-nav__base { display: none; } }

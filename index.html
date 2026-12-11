@@ -10,7 +10,7 @@
   <meta name="description" content="Medzo — тренажёры по анатомии и гистологии: подготовка к коллоквиумам, практика и работа над ошибками.">
   <meta name="theme-color" content="#f4f6fb">
   <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="assets/medzo-mark-transparent.png?v=20261211-3" type="image/png">
+  <link rel="icon" href="assets/medzo-mark-transparent.png?v=20261211-5" type="image/png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
@@ -32,7 +32,7 @@
   <meta name="twitter:title" content="Medzo — тренажёры для учёбы">
   <meta name="twitter:description" content="Medzo — тренажёры по анатомии и гистологии: подготовка к коллоквиумам, практика и работа над ошибками.">
   <meta name="twitter:image" content="https://disklay.github.io/disklay/assets/og-cover.jpg">
-  <script src="js/boot.js?v=20261211-3"></script>
+  <script src="js/boot.js?v=20261211-5"></script>
   <!-- Заставка загрузки: стили здесь, чтобы не зависеть от styles.css. Видна только
        при html.medzo-booting (ставит js/boot.js), без JavaScript её нет. -->
   <style>
@@ -77,13 +77,13 @@
       @keyframes boot-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
     }
   </style>
-  <link rel="stylesheet" href="css/styles.css?v=20261211-3">
-  <link rel="stylesheet" href="css/teacher-reviews.css?v=20261211-3">
+  <link rel="stylesheet" href="css/styles.css?v=20261211-5">
+  <link rel="stylesheet" href="css/teacher-reviews.css?v=20261211-5">
 </head>
 <body>
   <div id="bootSplash" class="boot-splash" role="status" aria-live="polite">
     <div class="boot-splash__center">
-      <div class="boot-splash__mark"><img src="assets/medzo-mark-transparent.png?v=20261211-3" width="88" height="88" alt="" fetchpriority="high"></div>
+      <div class="boot-splash__mark"><img src="assets/medzo-mark-transparent.png?v=20261211-5" width="88" height="88" alt="" fetchpriority="high"></div>
       <div class="boot-splash__word" aria-hidden="true">MEDZO</div>
       <div class="boot-splash__sub">Тренажёры по анатомии и гистологии</div>
       <div class="boot-splash__bar" aria-hidden="true"><span></span></div>
@@ -98,7 +98,7 @@
     <div class="topbar__inner">
       <a class="brand" id="subjectBrand" href="#/" aria-label="Medzo — на главную">
         <span class="brand__mark" aria-hidden="true">
-          <img src="assets/medzo-mark-transparent.png?v=20261211-3" width="256" height="256" alt="" decoding="async">
+          <img src="assets/medzo-mark-transparent.png?v=20261211-5" width="256" height="256" alt="" decoding="async">
         </span>
         <span class="brand__text">
           <strong><span class="brand__wordmark">MEDZO</span><svg class="brand__flag" viewBox="0 0 30 18" aria-hidden="true" focusable="false"><path fill="#d90012" d="M0 0h30v6H0z"/><path fill="#0033a0" d="M0 6h30v6H0z"/><path fill="#f2a800" d="M0 12h30v6H0z"/></svg></strong>
@@ -201,6 +201,7 @@
       <nav class="context-nav" aria-label="Путь по разделам">
         <a id="contextSubject" href="#/">Анатомия</a><span aria-hidden="true">/</span>
         <span class="context-nav__current" id="contextPage" aria-current="page"></span>
+        <a class="context-nav__base" id="contextBase" href="#/tests" hidden></a>
       </nav>      <main id="app" class="main" tabindex="-1"></main>
     </div>
   </div>
@@ -220,34 +221,34 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/telegram-boot.js?v=20261211-3"></script>
-  <script src="js/bank-loader.js?v=20261211-3"></script>
-  <script src="js/offline-mode.js?v=20261211-3"></script>
-  <script src="js/modules.js?v=20261211-3"></script>
-  <script src="js/review-schedule.js?v=20261211-3"></script>
-  <script src="js/core.js?v=20261211-3"></script>
-  <script src="js/game.js?v=20261211-3"></script>
-  <script src="js/ui.js?v=20261211-3"></script>
-  <script src="js/germ-squad.js?v=20261211-3"></script>
-  <script src="js/views-study.js?v=20261211-3"></script>
-  <script src="js/study-snapshot.js?v=20261211-3"></script>
-  <script src="js/study-sync-engine.js?v=20261211-3"></script>
-  <script src="js/study-merge.js?v=20261211-3"></script>
-  <script src="js/oral-snapshot.js?v=20261211-3"></script>
-  <script src="js/myology-snapshot.js?v=20261211-3"></script>
-  <script src="js/profile-photo.js?v=20261211-3"></script>
-  <script src="js/study-sync.js?v=20261211-3"></script>
-  <script src="js/promo-codes.js?v=20261211-3"></script>
-  <script src="js/feedback.js?v=20261211-3"></script>
-  <script src="js/views-pages.js?v=20261211-3"></script>
-  <script src="js/views-rewards.js?v=20261211-3"></script>
-  <script src="js/course-drawer.js?v=20261211-3"></script>
-  <script src="js/teacher-reviews.js?v=20261211-3"></script>
-  <script src="js/fullscreen.js?v=20261211-3"></script>
-  <script src="js/focus-mode.js?v=20261211-3"></script>
-  <script src="js/image-zoom.js?v=20261211-3"></script>
-  <script src="js/app.js?v=20261211-3"></script>
-  <script src="js/onboarding.js?v=20261211-3"></script>
-  <script src="js/sw-register.js?v=20261211-3"></script>
+  <script src="js/telegram-boot.js?v=20261211-5"></script>
+  <script src="js/bank-loader.js?v=20261211-5"></script>
+  <script src="js/offline-mode.js?v=20261211-5"></script>
+  <script src="js/modules.js?v=20261211-5"></script>
+  <script src="js/review-schedule.js?v=20261211-5"></script>
+  <script src="js/core.js?v=20261211-5"></script>
+  <script src="js/game.js?v=20261211-5"></script>
+  <script src="js/ui.js?v=20261211-5"></script>
+  <script src="js/germ-squad.js?v=20261211-5"></script>
+  <script src="js/views-study.js?v=20261211-5"></script>
+  <script src="js/study-snapshot.js?v=20261211-5"></script>
+  <script src="js/study-sync-engine.js?v=20261211-5"></script>
+  <script src="js/study-merge.js?v=20261211-5"></script>
+  <script src="js/oral-snapshot.js?v=20261211-5"></script>
+  <script src="js/myology-snapshot.js?v=20261211-5"></script>
+  <script src="js/profile-photo.js?v=20261211-5"></script>
+  <script src="js/study-sync.js?v=20261211-5"></script>
+  <script src="js/promo-codes.js?v=20261211-5"></script>
+  <script src="js/feedback.js?v=20261211-5"></script>
+  <script src="js/views-pages.js?v=20261211-5"></script>
+  <script src="js/views-rewards.js?v=20261211-5"></script>
+  <script src="js/course-drawer.js?v=20261211-5"></script>
+  <script src="js/teacher-reviews.js?v=20261211-5"></script>
+  <script src="js/fullscreen.js?v=20261211-5"></script>
+  <script src="js/focus-mode.js?v=20261211-5"></script>
+  <script src="js/image-zoom.js?v=20261211-5"></script>
+  <script src="js/app.js?v=20261211-5"></script>
+  <script src="js/onboarding.js?v=20261211-5"></script>
+  <script src="js/sw-register.js?v=20261211-5"></script>
 </body>
 </html>

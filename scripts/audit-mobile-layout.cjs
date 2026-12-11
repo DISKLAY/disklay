@@ -54,6 +54,8 @@ const routes = ['', 'tests', 'train', 'exam', 'mistakes', 'theory', 'portfolio',
             if (style.display === 'none' || style.visibility === 'hidden' || rect.width < 1 || rect.height < 1) continue;
             // These are deliberately scrollable, or use ellipsis/native input rendering.
             if (el.closest('.code-hint, .course-toggle__current') || el.tagName === 'INPUT') continue;
+            // Обрезка многоточием задумана (бейдж базы в строке пути и т. п.): ширину проверяем по рамке выше.
+            const ellipsis = style.textOverflow === 'ellipsis' && style.overflowX === 'hidden';
             const name = `${el.tagName}.${String(el.className).replace(/\s+/g, '.')}`;
             const sidebar = el.closest('.course-sidebar');
             const sidebarRect = sidebar && sidebar.getBoundingClientRect();
@@ -65,7 +67,7 @@ const routes = ['', 'tests', 'train', 'exam', 'mistakes', 'theory', 'portfolio',
             // protrude past the picture; the viewport deliberately scrolls/clips them.
             const viewerStage = el.matches('.histo-viewer__stage, .histo-viewer__markers, .histo-structure-image, .histo-markers');
             // Marker numbers intentionally sit outside their rings; page overflow is checked separately.
-            if (!viewerStage && !el.classList.contains('histo-marker') && el.clientWidth && el.scrollWidth > el.clientWidth + 2 &&
+            if (!viewerStage && !ellipsis && !el.classList.contains('histo-marker') && el.clientWidth && el.scrollWidth > el.clientWidth + 2 &&
                 style.overflowX !== 'auto' && style.overflowX !== 'scroll' &&
                 !['HTML', 'BODY'].includes(el.tagName) && !seen.has('s' + name)) {
               seen.add('s' + name); found.push(`${name}: содержимое шире блока`);

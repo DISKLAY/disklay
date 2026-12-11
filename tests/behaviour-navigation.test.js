@@ -116,3 +116,90 @@ test('нижняя панель анатомии: «Статистика» вм�
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
+
+test('логотип и «MEDZO» из любого раздела ведут на главную анатомии', async () => {
+  const session = JSON.stringify({ userId: '777', session: 'dev.token', expiresAt: Math.floor(Date.now() / 1000) + 3600, dev: true });
+  const app = await bootApp({
+    hash: '#/histology?section=atlas',
+    storage: { 'medzo-study-sync-session-v1': session },
+    functions: {
+      'medzo-study-sync': (body) => (body.action === 'get' ? { revision: 0, snapshot: { schema: 1, records: {} } }
+        : body.action === 'dev-stats' ? { overview: {}, leaders: [], allRatings: [] }
+          : body.action === 'histology-get' ? { overrides: {} } : { ok: true }),
+    },
+  });
+  try {
+    const brand = app.$('#subjectBrand');
+    for (const from of ['#/histology?section=atlas', '#/admin']) {
+      if (app.window.location.hash !== from) await app.go(from);
+      await app.waitFor(() => app.document.body.dataset.subject === (from === '#/admin' ? 'admin' : 'histology'), { message: 'раздел ' + from });
+      assert.equal(brand.getAttribute('href'), '#/', from + ': ссылка логотипа');
+      assert.equal(brand.getAttribute('aria-label'), 'Medzo — на главную');
+      app.click('#subjectBrand');
+      await app.waitFor(() => app.window.location.hash === '#/' && app.document.body.dataset.subject === 'anatomy', { message: 'главная после клика из ' + from });
+    }
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('строка пути: бейдж выбранной базы ведёт в «Базы», в гистологии и админке его нет', async () => {
+  const session = JSON.stringify({ userId: '777', session: 'dev.token', expiresAt: Math.floor(Date.now() / 1000) + 3600, dev: true });
+  const app = await bootApp({
+    hash: '#/',
+    storage: { 'anatomy-colloquium-selected': '2', 'medzo-study-sync-session-v1': session },
+    functions: {
+      'medzo-study-sync': (body) => (body.action === 'get' ? { revision: 0, snapshot: { schema: 1, records: {} } }
+        : body.action === 'dev-stats' ? { overview: {}, leaders: [], allRatings: [] }
+          : body.action === 'histology-get' ? { overrides: {} } : { ok: true }),
+    },
+  });
+  try {
+    const badge = app.$('#contextBase');
+    assert.equal(app.text('#contextSubject'), 'Анатомия');
+    assert.equal(app.text('#contextPage'), 'Главная');
+    assert.equal(badge.hidden, false);
+    assert.equal(badge.textContent, 'Коллоквиум 2 · Миология');
+    assert.equal(badge.getAttribute('href'), '#/tests');
+    assert.match(badge.getAttribute('aria-label'), /Выбранная база: Коллоквиум 2 · Миология/);
+    // Бейдж стоит после пути, внутри той же строки.
+    assert.equal(badge.parentElement, app.$('.context-nav'));
+    assert.equal(badge.previousElementSibling, app.$('#contextPage'));
+
+    await app.go('#/stats');
+    assert.equal(app.text('#contextPage'), 'Статистика');
+    assert.equal(badge.hidden, false, 'на других страницах анатомии бейдж остаётся');
+    app.click('#contextBase');
+    await app.waitFor(() => app.window.location.hash === '#/tests' && app.$('[data-test-base]'), { message: '«Базы» после клика по бейджу' });
+
+    await app.go('#/histology?section=atlas');
+    await app.waitFor(() => app.document.body.dataset.subject === 'histology', { message: 'гистология' });
+    assert.equal(badge.hidden, true, 'в гистологии бейджа нет');
+    await app.go('#/admin');
+    await app.waitFor(() => app.document.body.dataset.subject === 'admin', { message: 'админка' });
+    assert.equal(badge.hidden, true, 'в админке бейджа нет');
+    await app.go('#/');
+    assert.equal(badge.hidden, false, 'вернулись в анатомию — бейдж снова виден');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('короткое имя базы для бейджа: коллоквиум, зачёт, стоматологический модуль', async () => {
+  const app = await bootApp({ hash: '#/' });
+  try {
+    const label = app.window.AT.baseShortLabel;
+    assert.equal(label({ id: '2', name: 'Миология' }), 'Коллоквиум 2 · Миология');
+    assert.equal(label({ id: 'credit-1', kind: 'credit', name: 'Остеология и миология' }), 'Зачёт · Остеология и миология');
+    assert.equal(label({ id: 'stom-2', number: '2', name: 'Спланхнология' }), 'Стом. Коллоквиум 2 · Спланхнология');
+    assert.equal(label(null), '');
+  } finally { app.close(); }
+});
+
+test('бейдж базы в одну строку: обрезается многоточием, на совсем узкой строке прячется', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'css', 'styles.css'), 'utf8');
+  const rule = css.match(/\.context-nav__base \{([^}]*)\}/)[1];
+  assert.match(rule, /white-space: nowrap/);
+  assert.match(rule, /text-overflow: ellipsis/);
+  assert.match(rule, /overflow: hidden/);
+  assert.match(css, /\.context-nav \{ flex-wrap: nowrap; container-type: inline-size; \}/);
+  assert.match(css, /@container \(max-width: 200px\) \{ \.context-nav__base \{ display: none; \} \}/);
+});
