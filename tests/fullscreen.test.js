@@ -1,6 +1,7 @@
 /* Полный экран на телефонах и планшетах по всему сайту (js/fullscreen.js):
-   первое касание разворачивает страницу (браузер требует жест), осознанное
-   выключение запоминается, в Telegram — WebApp.requestFullscreen (8.0+) и
+   самое первое касание на устройстве разворачивает страницу (браузер требует
+   жест), случайный выход возвращается касанием, выход кнопкой или Esc — нет,
+   шторка уведомлений не дёргает раскладку, кнопка в шапке, в Telegram — WebApp.requestFullscreen (8.0+) и
    запрет свайпа, закрывающего Mini App посреди теста. На десктопе ничего. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,8 +12,11 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'js', 'fullscreen.js'), 'utf8');
 
-function make({ coarse = true, standalone = false, telegramLaunch = false, store = {}, session = {}, search = '', referrer = '', minimalUi = false, bounce = false, reject = false, orientation = 'portrait-primary', lock = 'ok' } = {}) {
+function make({ coarse = true, standalone = false, telegramLaunch = false, store = {}, session = {}, search = '', referrer = '', minimalUi = false, bounce = false, reject = false, orientation = 'portrait-primary', lock = 'ok', manualTimers = false, buttons = [], focused = true, framed = false } = {}) {
   const listeners = {};
+  const winListeners = {};
+  const timers = [];
+  const opened = [];
   const classes = new Set();
   let requests = 0, exits = 0;
   const locks = [], unlocks = [];
@@ -29,6 +33,8 @@ function make({ coarse = true, standalone = false, telegramLaunch = false, store
   };
   const document = {
     fullscreenElement: null,
+    // Фрейм без allow="fullscreen": браузер сообщает fullscreenEnabled = false.
+    fullscreenEnabled: framed ? false : undefined,
     documentElement: {
       classList: { toggle(c, on) { if (on) classes.add(c); else classes.delete(c); } },
       requestFullscreen() {
@@ -42,7 +48,8 @@ function make({ coarse = true, standalone = false, telegramLaunch = false, store
     },
     exitFullscreen() { exits++; document.fullscreenElement = null; return Promise.resolve(); },
     referrer,
-    querySelectorAll: () => [],
+    querySelectorAll: (sel) => (sel === '[data-fullscreen-toggle]' ? buttons : []),
+    hasFocus: () => focused,
     addEventListener(type, fn) { (listeners[type] || (listeners[type] = [])).push(fn); },
   };
   const localStorage = {
@@ -54,13 +61,29 @@ function make({ coarse = true, standalone = false, telegramLaunch = false, store
     MedzoTelegramLaunch: telegramLaunch || undefined,
     navigator: {},
     matchMedia: (q) => ({ matches: q.includes('pointer: coarse') ? coarse : q.includes('standalone') ? standalone : q.includes('minimal-ui') ? minimalUi : false }),
-    location: { search },
+    location: { search, href: 'https://medzo.test/#/' },
+    open: (...args) => { opened.push(args); },
     screen: { orientation: screenOrientation },
+    addEventListener(type, fn) { (winListeners[type] || (winListeners[type] = [])).push(fn); },
     sessionStorage: { getItem: (k) => (k in session ? session[k] : null), setItem: (k, v) => { session[k] = String(v); }, removeItem: (k) => { delete session[k]; } },
   };
-  vm.runInNewContext(source, { window, document, localStorage, setTimeout: (fn) => fn(), Promise });
+  // Часы теста: «прошло время» без настоящего ожидания (порог отскока — 2 с).
+  let clock = 1e12;
+  const FakeDate = { now: () => clock };
+  const setTimeout = manualTimers ? (fn) => { timers.push(fn); } : (fn) => fn();
+  window.self = window;
+  window.top = framed ? {} : window;
+  vm.runInNewContext(source, { window, document, localStorage, setTimeout, Promise, Date: FakeDate });
+  const runTimers = () => { while (timers.length) timers.shift()(); };
+  const fire = (type, event) => (listeners[type] || []).forEach(fn => fn(event || {}));
+  const blur = () => { focused = false; (winListeners.blur || []).forEach(fn => fn({})); };
+  const focus = () => { focused = true; };
+  // Браузер вернул полный экран сам (короткий провал под шторкой).
+  const systemReturn = () => { document.fullscreenElement = document.documentElement; fire('fullscreenchange'); };
   const tap = () => (listeners.pointerup || []).forEach(fn => fn({ target: { closest: () => null } }));
-  return { fs: window.MedzoFullscreen, document, store, session, classes, tap, requests: () => requests, exits: () => exits, locks, unlocks };
+  // Выход, который начали не мы: шторка, системный жест, браузер.
+  const systemExit = () => { document.fullscreenElement = null; (listeners.fullscreenchange || []).forEach(fn => fn()); };
+  return { fs: window.MedzoFullscreen, document, store, session, classes, tap, opened, systemExit, systemReturn, runTimers, pendingTimers: () => timers.length, fire, blur, focus, advance: (ms) => { clock += ms; }, listeners, window, requests: () => requests, exits: () => exits, locks, unlocks };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -87,20 +110,80 @@ test('на десктопе и в установленном приложени�
   assert.equal(pwa.requests(), 0);
 });
 
-test('осознанное выключение запоминается; включение в настройках снимает запрет', async () => {
+test('выход кнопкой не возвращается; случайный выход возвращается следующим касанием', async () => {
   const t = make();
   t.tap();
   await flush();
+  assert.equal(t.store['medzo-fullscreen-auto-done'], '1', 'первый автоматический вход отмечен');
+  assert.equal(t.session['medzo-fullscreen-wanted'], '1');
+  // Шторка уведомлений / системный жест: браузер вышел сам.
+  t.advance(60000);
+  t.systemExit();
+  t.tap();
+  await flush();
+  assert.equal(t.requests(), 2, 'следующее касание вернуло полный экран');
+  // Человек вышел кнопкой — больше не навязываем.
   t.fs.toggle();
   assert.equal(t.exits(), 1);
-  assert.equal(t.store['medzo-fullscreen-off'], '1');
+  assert.equal(t.session['medzo-fullscreen-wanted'], undefined);
+  t.tap(); t.tap();
+  await flush();
+  assert.equal(t.requests(), 2, 'после выхода кнопкой касания не разворачивают');
+  assert.equal(t.store['medzo-fullscreen-off'], undefined, 'выход кнопкой — не отказ от автоматики');
+  // Кнопка снова включает — и случайный выход опять возвращается.
+  t.fs.toggle();
+  await flush();
+  assert.equal(t.requests(), 3);
+  t.advance(60000);
+  t.systemExit();
+  t.tap();
+  await flush();
+  assert.equal(t.requests(), 4);
+});
+
+test('авто-вход только один раз на устройстве: новая сессия не разворачивает, перезагрузка вкладки — возвращает', async () => {
+  const first = make();
+  first.tap();
+  await flush();
+  assert.equal(first.requests(), 1);
+  // Новая сессия (другая вкладка, перезапуск браузера): sessionStorage пуст.
+  const later = make({ store: first.store });
+  assert.equal(later.fs.autoEligible(), false);
+  later.tap();
+  await flush();
+  assert.equal(later.requests(), 0, 'сами больше не просим');
+  later.fs.toggle();
+  await flush();
+  assert.equal(later.requests(), 1, 'кнопка работает всегда');
+  // Перезагрузка той же вкладки, пока человек был в полном экране, — непреднамеренный выход.
+  const reloaded = make({ store: first.store, session: later.session });
+  reloaded.tap();
+  await flush();
+  assert.equal(reloaded.requests(), 1, 'после перезагрузки первое касание возвращает режим');
+});
+
+test('настройки управляют только автоматикой: выключено — ни первого входа, ни возврата; кнопка работает', async () => {
+  const t = make({ store: { 'medzo-fullscreen-off': '1' } });
   assert.equal(t.fs.preferred(), false);
   t.tap();
-  assert.equal(t.requests(), 1, 'после выключения касание не разворачивает');
-  t.fs.setPreferred(true);
   await flush();
-  assert.equal(t.fs.preferred(), true);
-  assert.equal(t.requests(), 2);
+  assert.equal(t.requests(), 0);
+  t.fs.toggle();
+  await flush();
+  assert.equal(t.requests(), 1, 'кнопка');
+  t.advance(60000);
+  t.systemExit();
+  t.tap();
+  await flush();
+  assert.equal(t.requests(), 1, 'без автоматики случайный выход не возвращается');
+  t.fs.setPreferred(true);
+  assert.equal(t.requests(), 1, 'переключатель сам режим не включает');
+  t.tap();
+  await flush();
+  assert.equal(t.requests(), 2, 'автоматика снова возвращает режим');
+  t.fs.setPreferred(false);
+  assert.equal(t.exits(), 0, 'и не выключает');
+  assert.equal(t.store['medzo-fullscreen-off'], '1');
 });
 
 test('Telegram Mini App: requestFullscreen 8.0+, отключение вертикальных свайпов', () => {
@@ -172,9 +255,9 @@ test('если окно сразу выкидывает из полного эк
   await flush();
   assert.equal(t.requests(), 1, 'без повторных запросов на каждом нажатии');
   assert.equal(t.session['medzo-fullscreen-auto-off'], '1');
-  // Осознанное включение в настройках снимает запрет.
+  // Включение автоматики в настройках снимает запрет до конца сессии.
   t.fs.setPreferred(true);
-  assert.equal(t.requests(), 2);
+  assert.equal(t.fs.autoEligible(), true);
 });
 
 test('отказ браузера: после двух неудач автоматический запрос выключается на сессию', async () => {
@@ -249,3 +332,129 @@ test('PWA: ни кнопка, ни настройки не просят полн
   assert.equal(t.requests(), 0);
   assert.deepEqual(t.locks, []);
 });
+
+/* Шторка уведомлений на Android: страница на миг выпадает из полного экрана.
+   Раскладка и фиксация ориентации не должны дёргаться, а режим — выключаться. */
+
+test('короткий провал под шторкой: класс, значок и ориентация не меняются, режим не выключается', async () => {
+  const button = { hidden: true, attrs: {}, innerHTML: '', title: '', setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, hasAttribute(k) { return k in this.attrs; } };
+  const t = make({ manualTimers: true, buttons: [button] });
+  t.tap();
+  await flush();
+  t.runTimers();
+  assert.ok(t.classes.has('is-fullscreen'));
+  assert.equal(button.attrs['aria-pressed'], 'true');
+  assert.deepEqual(t.locks, ['portrait']);
+  t.advance(30000);
+  t.systemExit();
+  assert.ok(t.classes.has('is-fullscreen'), 'класс снимается не сразу');
+  assert.equal(button.attrs['aria-pressed'], 'true', 'значок пока прежний');
+  assert.equal(t.unlocks.length, 0, 'ориентацию не отпускаем до подтверждения');
+  t.advance(150);
+  t.systemReturn();
+  t.runTimers();
+  assert.ok(t.classes.has('is-fullscreen'));
+  assert.equal(t.unlocks.length, 0);
+  assert.equal(t.fs.autoEligible(), true, 'режим не выключен');
+  assert.equal(t.session['medzo-fullscreen-auto-off'], undefined);
+});
+
+test('подтверждённый выход через 400 мс снимает класс и фиксацию; следующее касание возвращает режим', async () => {
+  const t = make({ manualTimers: true });
+  t.tap();
+  await flush();
+  t.runTimers();
+  t.advance(30000);
+  t.systemExit();
+  assert.equal(t.pendingTimers(), 1, 'ждём подтверждения');
+  t.runTimers();
+  assert.ok(!t.classes.has('is-fullscreen'));
+  assert.equal(t.unlocks.length, 1);
+  t.tap();
+  await flush();
+  assert.equal(t.requests(), 2);
+});
+
+test('выход в первые секунды, пока окно без фокуса (шторка), — не отказ браузера', async () => {
+  const t = make({ manualTimers: true });
+  t.tap();
+  await flush();
+  t.runTimers();
+  t.advance(500);
+  t.blur();
+  t.systemExit();
+  t.runTimers();
+  t.focus();
+  assert.equal(t.session['medzo-fullscreen-auto-off'], undefined, 'автоматика не выключена');
+  t.tap();
+  await flush();
+  assert.equal(t.requests(), 2, 'касание вернуло полный экран');
+  // А тот же быстрый выход в фокусе — отскок: окно режим не держит.
+  const bounced = make({ manualTimers: true });
+  bounced.tap();
+  await flush();
+  bounced.runTimers();
+  bounced.advance(500);
+  bounced.systemExit();
+  bounced.runTimers();
+  assert.equal(bounced.session['medzo-fullscreen-auto-off'], '1');
+});
+
+test('Esc в полном экране — осознанный выход: касания режим не возвращают', async () => {
+  const t = make({ manualTimers: true });
+  t.tap();
+  await flush();
+  t.runTimers();
+  t.advance(30000);
+  t.fire('keydown', { key: 'Escape', target: { closest: () => null } });
+  t.systemExit();
+  assert.equal(t.session['medzo-fullscreen-wanted'], undefined, 'сразу, без ожидания 400 мс');
+  t.tap();
+  t.runTimers();
+  t.tap();
+  await flush();
+  assert.equal(t.requests(), 1);
+});
+
+test('кнопка в шапке: SVG-значки, подписи и видимость там, где полный экран возможен', async () => {
+  const mk = () => ({ hidden: true, attrs: {}, innerHTML: '', title: '', setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, hasAttribute(k) { return k in this.attrs; } });
+  const button = mk();
+  const t = make({ buttons: [button] });
+  assert.equal(button.hidden, false, 'видна сразу после загрузки');
+  assert.match(button.innerHTML, /^<svg class="icon icon--fs-enter"/);
+  assert.equal(button.title, 'Полный экран');
+  t.fs.toggle();
+  await flush();
+  assert.match(button.innerHTML, /icon--fs-exit/);
+  assert.equal(button.attrs['aria-label'], 'Выйти из полного экрана');
+  const pwaButton = mk();
+  make({ standalone: true, buttons: [pwaButton] });
+  assert.equal(pwaButton.hidden, true, 'в установленном приложении кнопки нет');
+
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const topbar = html.slice(html.indexOf('<header class="topbar'), html.indexOf('</header>'));
+  assert.match(topbar, /topbar-settings[\s\S]*class="icon-btn topbar-fullscreen"[^>]*data-fullscreen-toggle[^>]*hidden[\s\S]*data-action="toggle-theme"/);
+  assert.match(source, /closest\('\.topbar \[data-fullscreen-toggle\]'\)/, 'клик по кнопке в шапке переключает режим');
+});
+
+test('во фрейме без разрешения на полный экран (превью) кнопка видна и открывает сайт в новой вкладке', async () => {
+  const button = { hidden: true, attrs: {}, innerHTML: '', title: '', setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, hasAttribute(k) { return k in this.attrs; } };
+  const t = make({ framed: true, buttons: [button] });
+  assert.equal(t.fs.supported(), false, 'Fullscreen API во фрейме недоступен');
+  assert.equal(t.fs.framedBlocked(), true);
+  assert.equal(button.hidden, false, 'кнопка всё равно видна');
+  assert.match(button.title, /новой вкладке/);
+  t.fs.toggle();
+  assert.equal(t.requests(), 0);
+  assert.deepEqual(t.opened, [['https://medzo.test/#/', '_blank', 'noopener']]);
+  t.tap();
+  await flush();
+  assert.equal(t.requests(), 0, 'автоматически во фрейме ничего не просим');
+  // Обычная страница не во фрейме — обычное поведение.
+  assert.equal(make().fs.framedBlocked(), false);
+  // Установленное приложение — кнопки нет даже во фрейме.
+  const pwaButton = { ...button, hidden: true, attrs: {} };
+  make({ framed: true, standalone: true, buttons: [pwaButton] });
+  assert.equal(pwaButton.hidden, true);
+});
+

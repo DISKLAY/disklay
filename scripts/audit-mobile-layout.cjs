@@ -1,5 +1,5 @@
 /* Optional browser layout audit. Start the static site first; see README. */
-const { chromium } = require('./audit-browser.cjs');
+const { chromium, openHistologySection } = require('./audit-browser.cjs');
 const BASE_URL = process.env.AUDIT_BASE_URL || 'http://127.0.0.1:8001/';
 const cases = process.env.AUDIT_ZOOM_ONLY ? [{width:390, zoom:2}] : [195, 240, 320, 375, 768, 1001, 1024, 1100, 1101, 1280, 1600].map(width => ({ width, zoom: 1 }));
 if (!process.env.AUDIT_ZOOM_ONLY) cases.push({ width: 390, zoom: 2 });
@@ -29,7 +29,10 @@ const routes = ['', 'tests', 'train', 'exam', 'mistakes', 'theory', 'portfolio',
       async function startHisto(selector) {
         await page.locator(selector).click();
         const ok = page.locator('.modal [data-modal="ok"]');
-        await ok.waitFor({ timeout: 700 }).then(() => ok.click(), () => {});
+        // Курсор остался там, где был прошлый клик. Если он попал на нижний край
+        // кнопки окна, .btn:hover (translateY(-1px)) дёргает её туда-обратно
+        // бесконечно, и Playwright ждёт «стабильности» до таймаута. Уводим курсор.
+        await ok.waitFor({ timeout: 700 }).then(async () => { await page.mouse.move(0, 0); await ok.click(); }, () => {});
       }
       async function scan(label) {
         await page.waitForTimeout(100);
@@ -108,7 +111,7 @@ const routes = ['', 'tests', 'train', 'exam', 'mistakes', 'theory', 'portfolio',
           await scan('histology-self-check');
           await page.locator('[data-histo="setup"]:visible, #focusExit:visible').first().click();
           for (const tab of ['errors', 'stats', 'atlas', 'structures']) {
-            await page.locator(`[data-histo="section"][data-value="${tab}"]`).click();
+            await openHistologySection(page, tab);
             await scan('histology-' + tab);
             if (tab === 'atlas') {
               await page.locator('#atlasSearch').fill('трахея');
@@ -141,7 +144,7 @@ const routes = ['', 'tests', 'train', 'exam', 'mistakes', 'theory', 'portfolio',
           await scan('histology-structure-name-feedback');
           // The run is a focus screen on phones: leave it before switching sections.
           await page.locator('[data-histo="structure-setup"]:visible, #focusExit:visible').first().click();
-          await page.locator('[data-histo="section"][data-value="theory"]').click();
+          await openHistologySection(page, 'theory');
           await page.waitForSelector('[data-theory-filter]');
           await scan('histology-theory-setup');
           await startHisto('[data-histo="theory-start"]');

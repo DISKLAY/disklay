@@ -52,4 +52,12 @@ const chromium = {
     return browser;
   }
 };
-module.exports = {chromium};
+/* Раздел гистологии. На телефоне (до 700px) — вкладка в ленте .histo-nav,
+   на ПК и планшете лента скрыта (PR #75), и тот же раздел открывается из
+   боковой панели [data-histo-sidebar]. Кликаем то, что видно на этой ширине:
+   так аудит проверяет настоящий путь пользователя, а не скрытый элемент. */
+async function openHistologySection(page, section) {
+  await page.locator(`.histo-nav [data-histo="section"][data-value="${section}"]:visible, [data-histo-sidebar="${section}"]:visible`).first().click();
+}
+
+module.exports = {chromium, openHistologySection};

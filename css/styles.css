@@ -2615,3 +2615,14 @@ body { container: viewport-shell / inline-size; }
 }
 @keyframes course-backdrop-in { from { opacity: 0; } }
 @keyframes course-drawer-in { from { opacity: 0; transform: translateX(-24px); } }
+
+/* Полный экран: кнопка в шапке рядом с настройками и темой; значки — SVG как у остальных .icon-btn. */
+.topbar .topbar-fullscreen[hidden] { display: none; }
+/* Крайняя ширина (195px или телефон с масштабом 200%): пятая кнопка не помещается,
+   логотип обрезается. Тема дублируется в настройках («Оформление») — прячем её
+   переключатель, а кнопку полного экрана оставляем: другого места у неё нет. */
+@container (max-width: 250px) {
+  .topbar .topbar-fullscreen:not([hidden]) ~ [data-action="toggle-theme"] { display: none; }
+}
+.focus-bar__full { display: inline-grid; place-items: center; }
+.focus-bar__full .icon { width: 18px; height: 18px; }

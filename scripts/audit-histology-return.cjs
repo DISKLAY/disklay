@@ -1,5 +1,5 @@
 /* Optional browser audit: start the static server and provide playwright-core / Chromium. */
-const {chromium}=require('./audit-browser.cjs');
+const {chromium,openHistologySection}=require('./audit-browser.cjs');
 const assert=require('node:assert/strict');
 const base=process.env.AUDIT_BASE_URL || 'http://127.0.0.1:8001/';
 (async()=>{
@@ -10,7 +10,7 @@ const base=process.env.AUDIT_BASE_URL || 'http://127.0.0.1:8001/';
       page.on('pageerror',e=>errors.push(e.message));
       await page.goto(base+'#/histology');await page.waitForSelector('[data-histo="start"]');
       const prefix=kind==='run'?'':kind==='theory'?'theory-':'structure-';
-      if(kind!=='run'){await page.locator(`[data-histo="section"][data-value="${kind}"]`).click();await page.waitForSelector(`[data-histo="${prefix}start"]`);}
+      if(kind!=='run'){await openHistologySection(page,kind);await page.waitForSelector(`[data-histo="${prefix}start"]`);}
       await page.locator(`[data-histo="${prefix}start"]`).click();
       await page.locator(`[data-histo="${prefix}dont-know"]`).click();await page.waitForSelector('.histo-feedback');
       const title=await page.locator('.histo-feedback h3').innerText();
