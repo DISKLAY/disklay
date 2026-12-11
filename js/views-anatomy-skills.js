@@ -43,17 +43,40 @@
   }
   // «Повторить» слева (красная), «Знаю и покажу» справа (зелёная) — как «назад/вперёд».
   function markButtons(status){
-    return '<div class="ps-review-actions">'+[['again','Повторить'],['known','Знаю и покажу']].map(([value,label])=>'<button type="button" class="btn btn--lg ps-mark ps-mark--'+value+(status===value?' is-active':'')+'" data-ps="mark" data-value="'+value+'" aria-pressed="'+(status===value)+'">'+(status===value?'<span aria-hidden="true">✓ </span>':'')+label+'</button>').join('')+'</div>';
+    return '<div class="ps-review-actions">'+[['again','Повторить'],['known','Знаю и покажу']].map(([value,label])=>'<button type="button" class="btn btn--lg ps-mark ps-mark--'+value+(status===value?' is-active':'')+'" data-ps="mark" data-value="'+value+'" aria-pressed="'+(status===value)+'">'+(status===value?'<span class="ps-mark__tick" aria-hidden="true">✓ </span>':'')+label+'</button>').join('')+'</div>';
   }
+  function hintContent(item,shown){return shown?'<strong tabindex="-1" data-ps-hint-result>Ориентир:</strong> '+esc(item.hint):'<button type="button" class="ps-hint__button" data-ps="hint"><span aria-hidden="true">✧</span> Подсказка</button>';}
+  /* «Повторить», «Знаю и покажу», «Подсказка» и «Избранное» меняют только свои
+     фрагменты карточки: AT.rerender() заменил бы весь экран (новый корень,
+     анимация появления, сброс фокуса и прыжок прокрутки). */
+  function patchCard(view,action){
+    const s=game.state.session,item=game.current();if(!s||!item)return;
+    if(action==='mark'){
+      const status=s.answers[item.id];
+      view.querySelectorAll('[data-ps="mark"]').forEach(button=>{
+        const on=button.dataset.value===status,tick=button.querySelector('.ps-mark__tick');
+        button.classList.toggle('is-active',on);button.setAttribute('aria-pressed',String(on));
+        if(on&&!tick)button.insertAdjacentHTML('afterbegin','<span class="ps-mark__tick" aria-hidden="true">✓ </span>');else if(!on&&tick)tick.remove();
+      });
+    } else if(action==='favorite'){
+      const fav=!!game.state.favorites[item.id],button=view.querySelector('[data-ps="favorite"]');if(!button)return;
+      button.classList.toggle('is-active',fav);button.setAttribute('aria-pressed',String(fav));
+      button.setAttribute('aria-label',fav?'Убрать из избранного':'Добавить в избранное');button.textContent=fav?'★':'☆';
+    } else if(action==='hint'){
+      const box=view.querySelector('.ps-hint');if(box)box.innerHTML=hintContent(item,!!s.hints[item.id]);
+    }
+  }
+  // Повтор одинаковой фразы через неразрывный пробел, иначе экранный диктор промолчит.
+  function announce(view,message){const live=view.querySelector('[data-ps-live]');if(live)live.textContent=live.textContent===message?message+'\u00a0':message;}
   function runView(){
     const s=game.state.session,item=game.current();if(!s||!item){screen='setup';return setupView();}
     const status=s.answers[item.id],fav=!!game.state.favorites[item.id],showHint=!!s.hints[item.id];
     return '<div class="ps-run-top"><button type="button" class="ps-back" data-ps="setup">← К настройкам</button><span>НАВЫК '+(s.index+1)+' / '+s.order.length+'</span></div>'+
       '<div class="ps-progress" role="progressbar" aria-label="Позиция в подборке" aria-valuemin="1" aria-valuemax="'+s.order.length+'" aria-valuenow="'+(s.index+1)+'"><span style="width:'+((s.index+1)/s.order.length*100)+'%"></span></div>'+
-      '<article class="ps-card"><div class="ps-card-head"><span class="ps-eyebrow">НАВЫК № '+item.id+'</span><button class="ps-favorite'+(fav?' is-active':'')+'" data-ps="favorite" data-id="'+item.id+'" aria-label="'+(fav?'Убрать из избранного':'Добавить в избранное')+'" aria-pressed="'+fav+'" type="button">'+(fav?'★':'☆')+'</button></div>'+
+      '<article class="ps-card"><p class="visually-hidden" role="status" aria-live="polite" data-ps-live></p><div class="ps-card-head"><span class="ps-eyebrow">НАВЫК № '+item.id+'</span><button class="ps-favorite'+(fav?' is-active':'')+'" data-ps="favorite" data-id="'+item.id+'" aria-label="'+(fav?'Убрать из избранного':'Добавить в избранное')+'" aria-pressed="'+fav+'" type="button">'+(fav?'★':'☆')+'</button></div>'+
       '<h1 tabindex="-1" class="ps-term" lang="la">'+esc(item.latin)+'</h1>'+
       (s.index===0&&!coarsePointer?'<p class="ps-prompt kbd-hint"><kbd>1</kbd> знаю · <kbd>2</kbd> повторить · <kbd>H</kbd> подсказка · <kbd>←</kbd> <kbd>→</kbd> листать</p>':'')+
-      '<div class="ps-hint">'+(showHint?'<strong tabindex="-1" data-ps-hint-result>Ориентир:</strong> '+esc(item.hint):'<button type="button" class="ps-hint__button" data-ps="hint"><span aria-hidden="true">✧</span> Подсказка</button>')+'</div>'+
+      '<div class="ps-hint">'+hintContent(item,showHint)+'</div>'+
       '<div class="ps-review">'+markButtons(status)+'</div>'+
       '<details class="ps-notes"><summary>Заметка</summary><label class="visually-hidden" for="ps-note">Заметка к навыку</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">'+esc(game.state.notes[item.id]||'')+'</textarea></details>'+
       '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev"'+(s.index===0?' disabled':'')+'>←<span class="btn-text"> Назад</span></button><button type="button" class="btn btn--primary" data-ps="'+(s.index===s.order.length-1?'finish':'next')+'">'+(s.index===s.order.length-1?'К итогам':'<span class="btn-text">Далее </span>→')+'</button></div></article>';
@@ -129,16 +152,19 @@
         else if(a==='resume')screen=s&&s.finished?'summary':'run';
         else if(a==='resume-run'){game.resume();screen='run';}
         else if(a==='open-index' && s){game.resume();game.navigate(Number(btn.dataset.index)-s.index);screen='run';}
-        else if(a==='favorite')game.favorite(Number(btn.dataset.id));
-        else if(a==='hint')game.hint();
-        else if(a==='mark')game.mark(btn.dataset.value);
+        else if(a==='favorite'||a==='hint'||a==='mark'){
+          if(a==='favorite')game.favorite(Number(btn.dataset.id));else if(a==='hint')game.hint();else game.mark(btn.dataset.value);
+          patchCard(view,a);warn();
+          if(a==='hint')view.querySelector('[data-ps-hint-result]')?.focus({preventScroll:true});
+          else if(a==='favorite')announce(view,game.state.favorites[btn.dataset.id]?'Добавлено в избранное':'Убрано из избранного');
+          else{announce(view,btn.dataset.value==='known'?'Отмечено: знаю и покажу':'Отмечено: повторить');view.querySelector('[data-ps="next"], [data-ps="finish"]')?.focus({preventScroll:true});}
+          return;
+        }
         else if(a==='prev'||a==='next')game.navigate(a==='prev'?-1:1);
         else if(a==='finish'){game.finish();screen='summary';}
         else return;
         AT.rerender();warn();
         if(['prev','next','resume-run','open-index','resume'].includes(a)&&screen==='run')jumpTop();
-        else if(a==='hint')root.querySelector('[data-ps-hint-result]')?.focus({preventScroll:true});
-        else if(a==='mark'||a==='favorite')root.querySelector(a==='mark'?'[data-ps="mark"][data-value="'+btn.dataset.value+'"]':'[data-ps="favorite"]')?.focus({preventScroll:true});
       });
       view.addEventListener('keydown',e=>{
         const picker=e.target.closest('[data-picker]');if(!picker)return;const trigger=picker.querySelector('[data-picker-trigger]'),menu=picker.querySelector('.ps-picker__menu');
@@ -163,7 +189,7 @@
           if(e.key==='Enter'&&target instanceof Element&&target.closest('button,a,summary,[role="button"]'))return;
           button=view.querySelector('[data-ps="next"], [data-ps="finish"]');
         }
-        if(button&&!button.disabled){e.preventDefault();button.click();if(['mark','hint'].includes(button.dataset.ps))root.querySelector('.ps-term')?.focus({preventScroll:true});}
+        if(button&&!button.disabled){e.preventDefault();button.click();if(button.dataset.ps==='hint')root.querySelector('.ps-term')?.focus({preventScroll:true});}
       };
       document.addEventListener('keydown',hotkeys);if(AT.onCleanup)AT.onCleanup(()=>document.removeEventListener('keydown',hotkeys));
       view.addEventListener('input',e=>{
