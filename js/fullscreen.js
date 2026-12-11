@@ -246,7 +246,11 @@
     setTimeout(sync, 300);
   }
 
-  // Подписи кнопок [data-fullscreen-toggle] и класс на <html>.
+  // Значки кнопок [data-fullscreen-toggle] — в стиле остальных .icon-btn.
+  const ICON_ENTER = '<svg class="icon icon--fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  const ICON_EXIT = '<svg class="icon icon--fs-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+
+  // Подписи и значки кнопок [data-fullscreen-toggle] и класс на <html>.
   function sync() {
     const on = active();
     // Браузер выкинул страницу из полного экрана почти сразу после входа —
@@ -273,7 +277,10 @@
       button.setAttribute('aria-pressed', String(on));
       button.setAttribute('aria-label', on ? 'Выйти из полного экрана' : 'Полный экран');
       button.title = on ? 'Выйти из полного экрана' : 'Полный экран';
-      if (!button.hasAttribute('data-fullscreen-keep-text')) button.textContent = on ? '⤡' : '⤢';
+      if (!button.hasAttribute('data-fullscreen-keep-text') && button.getAttribute('data-fullscreen-icon') !== String(on)) {
+        button.innerHTML = on ? ICON_EXIT : ICON_ENTER;
+        button.setAttribute('data-fullscreen-icon', String(on));
+      }
     });
   }
 
@@ -293,6 +300,12 @@
   document.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') onGesture(e); }, true);
   document.addEventListener('fullscreenchange', sync);
   document.addEventListener('webkitfullscreenchange', sync);
+  // Кнопка в шапке: показать сразу, если полный экран здесь возможен.
+  // Скрипт подключён в конце <body>, шапка уже в DOM.
+  document.addEventListener('click', (e) => {
+    const button = e.target && e.target.closest && e.target.closest('.topbar [data-fullscreen-toggle]');
+    if (button) { e.preventDefault(); toggle(); }
+  });
 
   // Журнал событий экрана — для разбора зависаний на конкретных устройствах.
   const onFullscreenChange = () => log('fullscreenchange');
@@ -308,6 +321,7 @@
     else window.addEventListener('orientationchange', () => log('orientationchange'));
   }
   log('start', standalone() ? 'installed-app' : 'browser');
+  sync();
 
   /** study-sync.js: SDK Telegram загружен. */
   function telegramReady(app) {

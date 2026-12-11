@@ -2615,3 +2615,8 @@ body { container: viewport-shell / inline-size; }
 }
 @keyframes course-backdrop-in { from { opacity: 0; } }
 @keyframes course-drawer-in { from { opacity: 0; transform: translateX(-24px); } }
+
+/* Полный экран: кнопка в шапке рядом с настройками и темой; значки — SVG как у остальных .icon-btn. */
+.topbar .topbar-fullscreen[hidden] { display: none; }
+.focus-bar__full { display: inline-grid; place-items: center; }
+.focus-bar__full .icon { width: 18px; height: 18px; }
