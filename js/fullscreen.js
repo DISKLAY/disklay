@@ -8,6 +8,11 @@
    - Выход случился сам (шторка уведомлений, системный жест, браузер,
      перезагрузка вкладки) — следующее касание вернёт полный экран. «Хочет
      полный экран» помнится на вкладку: sessionStorage medzo-fullscreen-wanted.
+   - Шторка уведомлений на Android выкидывает страницу из полного экрана на
+     миг. Поэтому выход подтверждается через 400 мс: пока режим может
+     вернуться, класс html.is-fullscreen, значок кнопки и фиксация ориентации
+     не меняются. Выход в первые 2 с при окне без фокуса — не отказ браузера.
+     Осознанный выход — кнопка или Esc; всё остальное считается случайным.
    - Переключатель в настройках управляет только этим автоматическим
      поведением (первый вход и возврат); кнопка работает всегда.
 
@@ -51,6 +56,8 @@
   const WANTED = 'medzo-fullscreen-wanted';
   const PWA_FLAG = 'medzo-installed-app';
   const BOUNCE_MS = 2000;
+  const EXIT_GRACE_MS = 400; // выход считаем настоящим, только если режим не вернулся за это время
+  const ESC_MS = 1500;       // выход в течение этого времени после Esc — осознанный
   const DEBUG_KEY = 'medzo-debug-display';
   const JOURNAL_MAX = 60;
 
@@ -63,6 +70,13 @@
   let locked = false;     // мы зафиксировали ориентацию через screen.orientation.lock
   let tgLocked = false;   // то же в Telegram (WebApp.lockOrientation)
   let tgWasOn = false;    // Telegram уже сообщал, что окно в полном экране
+  let lockType = '';      // какую ориентацию фиксировали при входе
+  let shownOn = false;    // что сейчас показано: класс на <html> и кнопки
+  let exitPending = false; // браузер вышел, ждём подтверждения EXIT_GRACE_MS
+  let exitGen = 0;        // номер ожидания — вернувшийся режим отменяет таймер
+  let exitAt = 0;
+  let lastBlurAt = 0;     // окно теряло фокус (шторка, другое приложение)
+  let escAt = 0;          // человек нажал Esc в полном экране
   const journal = [];
 
   // Тип ориентации экрана сейчас: 'portrait' или 'landscape'.
@@ -206,7 +220,7 @@
     const done = (ok) => {
       pending = false;
       if (ok) {
-        enteredAt = Date.now(); setWanted(true);
+        enteredAt = Date.now(); lockType = keep; setWanted(true);
         if (reason === 'auto') markAutoDone();
         log('fullscreen-entered', (reason || 'button') + ' ' + keep); lockOrientation(keep);
       }
@@ -253,23 +267,68 @@
   // Подписи и значки кнопок [data-fullscreen-toggle] и класс на <html>.
   function sync() {
     const on = active();
-    // Браузер выкинул страницу из полного экрана почти сразу после входа —
-    // значит, окно его не держит (так ведут себя окна PWA и часть оболочек).
-    // Дальше не дёргаем экран на каждом касании.
-    if (!on && !telegram) {
-      if (enteredAt && !leaving && Date.now() - enteredAt < BOUNCE_MS) { log('fullscreen-bounce'); stopAuto(); }
-      // Вышли не кнопкой — «хочет полный экран» остаётся, следующее касание вернёт его.
-      if (enteredAt && !leaving) log('fullscreen-lost', wanted ? 'restore-on-tap' : '');
+    if (on) {
+      if (exitPending) {
+        // Короткий провал (шторка уведомлений): режим вернулся сам — раскладку не трогали.
+        exitPending = false; exitGen++;
+        log('fullscreen-drop-recovered');
+        if (!telegram && lockType && !locked) lockOrientation(lockType);
+      }
+      if (telegram) tgWasOn = true;
+      render(true);
+      return;
+    }
+    if (shownOn && !exitPending) {
+      // Выход ещё не подтверждён: класс, значок и фиксацию ориентации держим
+      // EXIT_GRACE_MS — шторка уведомлений на Android выкидывает страницу на миг.
+      exitPending = true;
+      exitAt = Date.now();
+      const deliberate = leaving || (escAt && exitAt - escAt < ESC_MS);
+      // Осознанный выход: касание в эти 400 мс уже не должно вернуть режим.
+      if (deliberate) setWanted(false);
+      const gen = ++exitGen;
+      setTimeout(() => { if (gen === exitGen) confirmExit(deliberate); }, EXIT_GRACE_MS);
+    }
+    render(shownOn);
+  }
+
+  // Окно было без фокуса (шторка, системный диалог, другое приложение) после входа.
+  function distracted() {
+    let unfocused = false;
+    try { unfocused = typeof document.hasFocus === 'function' && !document.hasFocus(); } catch (e) { /* старые движки */ }
+    return unfocused || document.visibilityState === 'hidden' || (!!enteredAt && lastBlurAt >= enteredAt);
+  }
+
+  function confirmExit(deliberate) {
+    exitPending = false;
+    if (active()) { render(true); return; }
+    if (!telegram) {
+      // Браузер выкинул страницу из полного экрана почти сразу после входа, и окно
+      // при этом было в фокусе, — значит, окно его не держит (часть оболочек).
+      // Дальше не дёргаем экран на каждом касании. Шторка или переключение
+      // приложений в первые секунды — не отказ.
+      const quick = !!enteredAt && exitAt - enteredAt < BOUNCE_MS;
+      if (quick && !deliberate) {
+        if (distracted()) log('fullscreen-drop-unfocused');
+        else { log('fullscreen-bounce'); stopAuto(); }
+      }
+      // Вышли не кнопкой и не Esc — «хочет полный экран» остаётся, следующее касание вернёт его.
+      if (!deliberate) log('fullscreen-lost', wanted ? 'restore-on-tap' : '');
       enteredAt = 0;
       leaving = false;
       unlockOrientation();
+    } else if (tgWasOn) {
+      // Telegram разворачивает окно асинхронно: снимаем фиксацию только после
+      // настоящего выхода (или отказа — см. fullscreenFailed), а не до входа.
+      tgWasOn = false;
+      telegramOrientation(false);
     }
-    // Telegram разворачивает окно асинхронно: снимаем фиксацию только после
-    // настоящего выхода (или отказа — см. fullscreenFailed), а не до входа.
-    if (telegram) {
-      if (on) tgWasOn = true;
-      else if (tgWasOn) { tgWasOn = false; telegramOrientation(false); }
-    }
+    render(false);
+  }
+
+  // Класс на <html> и кнопки — по показанному состоянию, а не по мгновенному.
+  function render(on) {
+    shownOn = on;
     root.classList.toggle('is-fullscreen', on);
     root.classList.toggle('tg-fullscreen', !!telegram && on);
     document.querySelectorAll('[data-fullscreen-toggle]').forEach(button => {
@@ -298,6 +357,9 @@
   }
   document.addEventListener('pointerup', onGesture, true);
   document.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') onGesture(e); }, true);
+  // Esc в полном экране — осознанный выход (если браузер вообще передаёт его странице).
+  document.addEventListener('keydown', e => { if ((e.key === 'Escape' || e.key === 'Esc') && active()) escAt = Date.now(); }, true);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lastBlurAt = Date.now(); });
   document.addEventListener('fullscreenchange', sync);
   document.addEventListener('webkitfullscreenchange', sync);
   // Кнопка в шапке: показать сразу, если полный экран здесь возможен.
@@ -316,6 +378,7 @@
   if (typeof window.addEventListener === 'function') {
     window.addEventListener('pageshow', (e) => log('pageshow', e && e.persisted ? 'bfcache' : ''));
     window.addEventListener('pagehide', () => log('pagehide'));
+    window.addEventListener('blur', () => { lastBlurAt = Date.now(); log('blur'); });
     const so = window.screen && window.screen.orientation;
     if (so && typeof so.addEventListener === 'function') so.addEventListener('change', () => log('orientationchange', so.type));
     else window.addEventListener('orientationchange', () => log('orientationchange'));
