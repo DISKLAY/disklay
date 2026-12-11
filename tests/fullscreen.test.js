@@ -12,10 +12,11 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'js', 'fullscreen.js'), 'utf8');
 
-function make({ coarse = true, standalone = false, telegramLaunch = false, store = {}, session = {}, search = '', referrer = '', minimalUi = false, bounce = false, reject = false, orientation = 'portrait-primary', lock = 'ok', manualTimers = false, buttons = [], focused = true } = {}) {
+function make({ coarse = true, standalone = false, telegramLaunch = false, store = {}, session = {}, search = '', referrer = '', minimalUi = false, bounce = false, reject = false, orientation = 'portrait-primary', lock = 'ok', manualTimers = false, buttons = [], focused = true, framed = false } = {}) {
   const listeners = {};
   const winListeners = {};
   const timers = [];
+  const opened = [];
   const classes = new Set();
   let requests = 0, exits = 0;
   const locks = [], unlocks = [];
@@ -32,6 +33,8 @@ function make({ coarse = true, standalone = false, telegramLaunch = false, store
   };
   const document = {
     fullscreenElement: null,
+    // Фрейм без allow="fullscreen": браузер сообщает fullscreenEnabled = false.
+    fullscreenEnabled: framed ? false : undefined,
     documentElement: {
       classList: { toggle(c, on) { if (on) classes.add(c); else classes.delete(c); } },
       requestFullscreen() {
@@ -58,7 +61,8 @@ function make({ coarse = true, standalone = false, telegramLaunch = false, store
     MedzoTelegramLaunch: telegramLaunch || undefined,
     navigator: {},
     matchMedia: (q) => ({ matches: q.includes('pointer: coarse') ? coarse : q.includes('standalone') ? standalone : q.includes('minimal-ui') ? minimalUi : false }),
-    location: { search },
+    location: { search, href: 'https://medzo.test/#/' },
+    open: (...args) => { opened.push(args); },
     screen: { orientation: screenOrientation },
     addEventListener(type, fn) { (winListeners[type] || (winListeners[type] = [])).push(fn); },
     sessionStorage: { getItem: (k) => (k in session ? session[k] : null), setItem: (k, v) => { session[k] = String(v); }, removeItem: (k) => { delete session[k]; } },
@@ -67,6 +71,8 @@ function make({ coarse = true, standalone = false, telegramLaunch = false, store
   let clock = 1e12;
   const FakeDate = { now: () => clock };
   const setTimeout = manualTimers ? (fn) => { timers.push(fn); } : (fn) => fn();
+  window.self = window;
+  window.top = framed ? {} : window;
   vm.runInNewContext(source, { window, document, localStorage, setTimeout, Promise, Date: FakeDate });
   const runTimers = () => { while (timers.length) timers.shift()(); };
   const fire = (type, event) => (listeners[type] || []).forEach(fn => fn(event || {}));
@@ -77,7 +83,7 @@ function make({ coarse = true, standalone = false, telegramLaunch = false, store
   const tap = () => (listeners.pointerup || []).forEach(fn => fn({ target: { closest: () => null } }));
   // Выход, который начали не мы: шторка, системный жест, браузер.
   const systemExit = () => { document.fullscreenElement = null; (listeners.fullscreenchange || []).forEach(fn => fn()); };
-  return { fs: window.MedzoFullscreen, document, store, session, classes, tap, systemExit, systemReturn, runTimers, pendingTimers: () => timers.length, fire, blur, focus, advance: (ms) => { clock += ms; }, listeners, window, requests: () => requests, exits: () => exits, locks, unlocks };
+  return { fs: window.MedzoFullscreen, document, store, session, classes, tap, opened, systemExit, systemReturn, runTimers, pendingTimers: () => timers.length, fire, blur, focus, advance: (ms) => { clock += ms; }, listeners, window, requests: () => requests, exits: () => exits, locks, unlocks };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -429,5 +435,26 @@ test('кнопка в шапке: SVG-значки, подписи и видим
   const topbar = html.slice(html.indexOf('<header class="topbar'), html.indexOf('</header>'));
   assert.match(topbar, /topbar-settings[\s\S]*class="icon-btn topbar-fullscreen"[^>]*data-fullscreen-toggle[^>]*hidden[\s\S]*data-action="toggle-theme"/);
   assert.match(source, /closest\('\.topbar \[data-fullscreen-toggle\]'\)/, 'клик по кнопке в шапке переключает режим');
+});
+
+test('во фрейме без разрешения на полный экран (превью) кнопка видна и открывает сайт в новой вкладке', async () => {
+  const button = { hidden: true, attrs: {}, innerHTML: '', title: '', setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, hasAttribute(k) { return k in this.attrs; } };
+  const t = make({ framed: true, buttons: [button] });
+  assert.equal(t.fs.supported(), false, 'Fullscreen API во фрейме недоступен');
+  assert.equal(t.fs.framedBlocked(), true);
+  assert.equal(button.hidden, false, 'кнопка всё равно видна');
+  assert.match(button.title, /новой вкладке/);
+  t.fs.toggle();
+  assert.equal(t.requests(), 0);
+  assert.deepEqual(t.opened, [['https://medzo.test/#/', '_blank', 'noopener']]);
+  t.tap();
+  await flush();
+  assert.equal(t.requests(), 0, 'автоматически во фрейме ничего не просим');
+  // Обычная страница не во фрейме — обычное поведение.
+  assert.equal(make().fs.framedBlocked(), false);
+  // Установленное приложение — кнопки нет даже во фрейме.
+  const pwaButton = { ...button, hidden: true, attrs: {} };
+  make({ framed: true, standalone: true, buttons: [pwaButton] });
+  assert.equal(pwaButton.hidden, true);
 });
 

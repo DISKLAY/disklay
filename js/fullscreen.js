@@ -162,6 +162,18 @@
     if (window.MedzoTelegramLaunch) return false;
     return domCapable() && !standalone();
   }
+  /* Страница встроена во фрейм, который не разрешает полный экран (нет
+     allow="fullscreen": так показывают превью и чужие встраивания). Fullscreen
+     API там недоступен совсем, поэтому кнопка открывает сайт в новой вкладке —
+     а там полный экран работает как обычно. Telegram и PWA сюда не попадают. */
+  function framedBlocked() {
+    if (telegram || window.MedzoTelegramLaunch || domCapable() || standalone()) return false;
+    try { return window.self !== window.top; } catch (e) { return true; }
+  }
+  function openOutsideFrame() {
+    log('open-new-tab', 'framed');
+    try { window.open(String(window.location.href), '_blank', 'noopener'); } catch (e) { /* всплывающие окна запрещены */ }
+  }
   function active() {
     if (telegram) return !!telegram.isFullscreen;
     return !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -253,6 +265,7 @@
   /** Кнопка «Полный экран / Выйти»: осознанный выбор. Выход кнопкой
       не возвращается автоматически, вход кнопкой — возвращается. */
   function toggle() {
+    if (framedBlocked()) { openOutsideFrame(); return; }
     // В Telegram выбор кнопкой, как и раньше, решает, разворачивать ли Mini App при запуске.
     if (telegram) setOptOut(active());
     if (active()) exit();
@@ -332,10 +345,12 @@
     root.classList.toggle('is-fullscreen', on);
     root.classList.toggle('tg-fullscreen', !!telegram && on);
     document.querySelectorAll('[data-fullscreen-toggle]').forEach(button => {
-      button.hidden = !supported();
+      const framed = framedBlocked();
+      button.hidden = !supported() && !framed;
       button.setAttribute('aria-pressed', String(on));
       button.setAttribute('aria-label', on ? 'Выйти из полного экрана' : 'Полный экран');
       button.title = on ? 'Выйти из полного экрана' : 'Полный экран';
+      if (framed) { button.title = 'Полный экран — откроется в новой вкладке'; button.setAttribute('aria-label', button.title); }
       if (!button.hasAttribute('data-fullscreen-keep-text') && button.getAttribute('data-fullscreen-icon') !== String(on)) {
         button.innerHTML = on ? ICON_EXIT : ICON_ENTER;
         button.setAttribute('data-fullscreen-icon', String(on));
@@ -412,7 +427,7 @@
   }
 
   window.MedzoFullscreen = {
-    supported, active, request, exit, toggle, sync, telegramReady, autoEligible, preferred, setPreferred,
+    supported, active, request, exit, toggle, sync, framedBlocked, telegramReady, autoEligible, preferred, setPreferred,
     installed: standalone, orientation, events: () => journal.slice(),
   };
 })();
