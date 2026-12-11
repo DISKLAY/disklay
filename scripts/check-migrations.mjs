@@ -103,6 +103,19 @@ try {
     assert.deepEqual(rows.map((r) => [r.display_name, Number(r.score)]), [['Честный', 40], ['Читер', 30]]);
   });
 
+  await check('планка score_floor: показывается, пока заработанное ниже; не даётся клиенту', async () => {
+    await asRole('service_role', `update public.medzo_leaderboard_members set score_floor=3021 where user_id='222'`);
+    let rows = (await asRole('service_role', 'select display_name, score from public.medzo_leaderboard_top()')).rows;
+    assert.deepEqual(rows.map((r) => [r.display_name, Number(r.score)]), [['Честный', 3021], ['Читер', 30]]);
+    await q(`update public.medzo_study_sync set snapshot=$1 where user_id='222'`, [JSON.stringify(snapshot(4000, 200))]);
+    rows = (await asRole('service_role', 'select display_name, score from public.medzo_leaderboard_top()')).rows;
+    assert.equal(Number(rows[0].score), 4000, 'заработанное выше планки — показывается оно');
+    await asRole('service_role', `update public.medzo_leaderboard_members set score_floor=0 where user_id='222'`);
+    await q(`update public.medzo_study_sync set snapshot=$1 where user_id='222'`, [JSON.stringify(snapshot(40, 10))]);
+    await assert.rejects(asRole('service_role', `update public.medzo_leaderboard_members set score_floor=-1 where user_id='222'`));
+    await assert.rejects(asRole('anon', `update public.medzo_leaderboard_members set score_floor=5000`));
+  });
+
   await check('режим разработчика не получает Telegram ID', async () => {
     await put('333', snapshot(5, 1));
     const rows = (await asRole('service_role', 'select * from public.medzo_dev_all_ratings()')).rows;
