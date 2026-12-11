@@ -116,3 +116,28 @@ test('нижняя панель анатомии: «Статистика» вм�
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
+
+test('логотип и «MEDZO» из любого раздела ведут на главную анатомии', async () => {
+  const session = JSON.stringify({ userId: '777', session: 'dev.token', expiresAt: Math.floor(Date.now() / 1000) + 3600, dev: true });
+  const app = await bootApp({
+    hash: '#/histology?section=atlas',
+    storage: { 'medzo-study-sync-session-v1': session },
+    functions: {
+      'medzo-study-sync': (body) => (body.action === 'get' ? { revision: 0, snapshot: { schema: 1, records: {} } }
+        : body.action === 'dev-stats' ? { overview: {}, leaders: [], allRatings: [] }
+          : body.action === 'histology-get' ? { overrides: {} } : { ok: true }),
+    },
+  });
+  try {
+    const brand = app.$('#subjectBrand');
+    for (const from of ['#/histology?section=atlas', '#/admin']) {
+      if (app.window.location.hash !== from) await app.go(from);
+      await app.waitFor(() => app.document.body.dataset.subject === (from === '#/admin' ? 'admin' : 'histology'), { message: 'раздел ' + from });
+      assert.equal(brand.getAttribute('href'), '#/', from + ': ссылка логотипа');
+      assert.equal(brand.getAttribute('aria-label'), 'Medzo — на главную');
+      app.click('#subjectBrand');
+      await app.waitFor(() => app.window.location.hash === '#/' && app.document.body.dataset.subject === 'anatomy', { message: 'главная после клика из ' + from });
+    }
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
