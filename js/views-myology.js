@@ -82,13 +82,18 @@
       if (box) box.innerHTML = hintContent(item, !!s.hints[item.id]);
     }
   }
+  // Повтор одинаковой фразы через неразрывный пробел, иначе экранный диктор промолчит.
+  function announce(view, message) {
+    const live = view.querySelector('[data-ps-live]');
+    if (live) live.textContent = live.textContent === message ? message + '\u00a0' : message;
+  }
   function runView() {
     const s = game.state.session, item = game.current();
     if (!s || !item) { screen = 'setup'; return setupView(); }
     const status = s.answers[item.id], fav = !!game.state.favorites[item.id], showHint = !!s.hints[item.id];
     return '<div class="ps-run-top"><button type="button" class="ps-back" data-ps="setup">← К настройкам</button><span>НАВЫК ' + (s.index + 1) + ' / ' + s.order.length + '</span></div>' +
       '<div class="ps-progress" role="progressbar" aria-label="Позиция в подборке" aria-valuemin="1" aria-valuemax="' + s.order.length + '" aria-valuenow="' + (s.index + 1) + '"><span style="width:' + ((s.index + 1) / s.order.length * 100) + '%"></span></div>' +
-      '<article class="ps-card"><div class="ps-card-head"><span class="ps-eyebrow">НАВЫК № ' + item.id + '</span><button class="ps-favorite' + (fav ? ' is-active' : '') + '" data-ps="favorite" data-id="' + item.id + '" aria-label="' + (fav ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + fav + '" type="button">' + (fav ? '★' : '☆') + '</button></div>' +
+      '<article class="ps-card"><p class="visually-hidden" role="status" aria-live="polite" data-ps-live></p><div class="ps-card-head"><span class="ps-eyebrow">НАВЫК № ' + item.id + '</span><button class="ps-favorite' + (fav ? ' is-active' : '') + '" data-ps="favorite" data-id="' + item.id + '" aria-label="' + (fav ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + fav + '" type="button">' + (fav ? '★' : '☆') + '</button></div>' +
       '<h1 tabindex="-1" class="ps-term" lang="la">' + esc(item.latin) + '</h1>' +
       (s.index === 0 && !coarsePointer ? '<p class="ps-prompt kbd-hint"><kbd>1</kbd> знаю · <kbd>2</kbd> повторить · <kbd>H</kbd> подсказка · <kbd>←</kbd> <kbd>→</kbd> листать</p>' : '') +
       '<div class="ps-hint">' + hintContent(item, showHint) + '</div>' +
@@ -286,6 +291,8 @@
           if (action === 'favorite') game.favorite(Number(btn.dataset.id)); else if (action === 'hint') game.hint(); else game.mark(btn.dataset.value);
           patchCard(view, action); warn();
           if (action === 'hint') view.querySelector('[data-ps-hint-result]')?.focus({ preventScroll: true });
+          else if (action === 'favorite') announce(view, game.state.favorites[btn.dataset.id] ? 'Добавлено в избранное' : 'Убрано из избранного');
+          else { announce(view, btn.dataset.value === 'known' ? 'Отмечено: знаю и покажу' : 'Отмечено: повторить'); view.querySelector('[data-ps="next"], [data-ps="finish"]')?.focus({ preventScroll: true }); }
           return;
         }
         else if (action === 'prev' || action === 'next') game.navigate(action === 'prev' ? -1 : 1);
@@ -317,7 +324,7 @@
           if (event.key === 'Enter' && target instanceof Element && target.closest('button,a,summary,[role="button"]')) return;
           button = view.querySelector('[data-ps="next"], [data-ps="finish"]');
         }
-        if (button && !button.disabled) { event.preventDefault(); button.click(); if (['mark', 'hint'].includes(button.dataset.ps)) root.querySelector('.ps-term')?.focus({ preventScroll: true }); }
+        if (button && !button.disabled) { event.preventDefault(); button.click(); if (button.dataset.ps === 'hint') root.querySelector('.ps-term')?.focus({ preventScroll: true }); }
       };
       document.addEventListener('keydown', hotkeys); if (AT.onCleanup) AT.onCleanup(() => document.removeEventListener('keydown', hotkeys));
       view.addEventListener('input', event => {
