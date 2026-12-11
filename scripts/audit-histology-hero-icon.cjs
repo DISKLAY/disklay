@@ -1,5 +1,5 @@
 /* Ensure the decorative histology-slide icon follows the theme and doesn't affect navigation. */
-const {chromium}=require('./audit-browser.cjs');
+const {chromium,openHistologySection}=require('./audit-browser.cjs');
 const assert=require('node:assert/strict');
 const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
 (async()=>{
@@ -21,7 +21,7 @@ const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
     assert.equal(style.stroke,style.color);assert.ok(style.rect.width>=60 && style.rect.height>=50);
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),`${width}/${theme}/${appearance} overflow`);
-   await page.locator('[data-histo="section"][data-value="atlas"]').click();await page.waitForSelector('[data-atlas-item]',{state:'attached'});
+   await openHistologySection(page,'atlas');await page.waitForSelector('[data-atlas-item]',{state:'attached'});
    assert.deepEqual(errors,[]);await page.close();
    console.log(`${width}/${theme}/${appearance}: OK`);
   }
