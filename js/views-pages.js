@@ -685,7 +685,7 @@
         ({ auto: 'Как в системе', light: 'Светлая', dark: 'Тёмная' })[t] + '</button>').join('') +
       '</div>' +
       (fullscreenAvailable()
-        ? '<div class="setting-row"><div class="setting-row__text"><strong>Полный экран</strong><span>На телефоне и планшете сайт разворачивается на весь экран при первом касании.</span></div>' +
+        ? '<div class="setting-row"><div class="setting-row__text"><strong>Автоматический полный экран</strong><span>Если полный экран слетел сам — шторка уведомлений, системный жест, перезагрузка, — следующее касание вернёт его. Включить или выключить режим можно кнопкой в шапке.</span></div>' +
           '<label class="switch"><input type="checkbox" data-fullscreen-pref' + (window.MedzoFullscreen.preferred() ? ' checked' : '') + '>' +
           '<span class="switch__track"><span class="switch__thumb"></span></span></label></div>'
         : '') +

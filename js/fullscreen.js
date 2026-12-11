@@ -1,10 +1,15 @@
 /* Полный экран на телефонах и планшетах — по всему сайту.
 
-   Браузер разрешает Fullscreen API только по жесту пользователя, поэтому
-   первое касание страницы разворачивает её на весь экран. Если человек сам
-   выключил полный экран кнопкой (в фокус-режиме или в настройках), выбор
-   запоминается и больше не навязывается; системный выход (жест «назад»)
-   выбором не считается — следующее касание вернёт полный экран.
+   Браузер разрешает Fullscreen API только по жесту пользователя.
+   - Самое первое касание на устройстве разворачивает страницу на весь экран
+     (один раз: localStorage medzo-fullscreen-auto-done). Дальше сами режим
+     не предлагаем — ни в новой сессии, ни после перезагрузки.
+   - Человек сам вышел (кнопка «Выйти из полного экрана») — не возвращаем.
+   - Выход случился сам (шторка уведомлений, системный жест, браузер,
+     перезагрузка вкладки) — следующее касание вернёт полный экран. «Хочет
+     полный экран» помнится на вкладку: sessionStorage medzo-fullscreen-wanted.
+   - Переключатель в настройках управляет только этим автоматическим
+     поведением (первый вход и возврат); кнопка работает всегда.
 
    В Telegram Mini App работает свой метод: WebApp.requestFullscreen()
    (Bot API 8.0+, только Android и iOS); отступы под кнопки Telegram задают
@@ -42,6 +47,8 @@
   const MOBILE_QUERY = '(pointer: coarse) and (max-width: 1366px)';
   const MAX_FAILURES = 2;
   const SESSION_OFF = 'medzo-fullscreen-auto-off';
+  const AUTO_DONE = 'medzo-fullscreen-auto-done';
+  const WANTED = 'medzo-fullscreen-wanted';
   const PWA_FLAG = 'medzo-installed-app';
   const BOUNCE_MS = 2000;
   const DEBUG_KEY = 'medzo-debug-display';
@@ -88,6 +95,18 @@
   }
   let autoOff = session(SESSION_OFF) === '1';
   function stopAuto() { autoOff = true; session(SESSION_OFF, '1'); }
+  // Человек в этой вкладке хочет полный экран: вошёл и сам не выходил.
+  let wanted = session(WANTED) === '1';
+  function setWanted(on) {
+    wanted = on;
+    try { if (on) window.sessionStorage.setItem(WANTED, '1'); else window.sessionStorage.removeItem(WANTED); } catch (e) { /* до перезагрузки */ }
+  }
+  function autoDone() {
+    try { return localStorage.getItem(AUTO_DONE) === '1'; } catch (e) { return false; }
+  }
+  function markAutoDone() {
+    try { localStorage.setItem(AUTO_DONE, '1'); } catch (e) { /* хранилище недоступно */ }
+  }
 
   // Метка из start_url манифеста и запуск из Android-приложения запоминаются
   // на сессию: внутренние переходы и перезагрузки метку уже не несут.
@@ -167,7 +186,9 @@
     try { fn.call(app); tgLocked = on; log('telegram-orientation', on ? 'lock' : 'unlock'); } catch (e) { /* старый клиент */ }
   }
 
-  function request() {
+  /* reason: 'auto' — первое касание или возврат после случайного выхода;
+     'button' — кнопка. Успешный вход любого рода значит «хочет полный экран». */
+  function request(reason) {
     if (telegram) {
       if (!telegramCapable(telegram)) return Promise.resolve(false);
       telegramOrientation(true);
@@ -184,7 +205,11 @@
     const keep = orientation();
     const done = (ok) => {
       pending = false;
-      if (ok) { enteredAt = Date.now(); log('fullscreen-entered', keep); lockOrientation(keep); }
+      if (ok) {
+        enteredAt = Date.now(); setWanted(true);
+        if (reason === 'auto') markAutoDone();
+        log('fullscreen-entered', (reason || 'button') + ' ' + keep); lockOrientation(keep);
+      }
       else { failures++; log('fullscreen-refused', failures); if (failures >= MAX_FAILURES) stopAuto(); }
       return ok;
     };
@@ -203,6 +228,7 @@
     }
     if (!active()) return;
     leaving = true;
+    setWanted(false);
     unlockOrientation();
     try {
       const result = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen && document.webkitExitFullscreen();
@@ -210,10 +236,13 @@
     } catch (e) { /* уже вышли */ }
   }
 
-  /** Кнопка «Полный экран»: осознанный выбор, запоминается. */
+  /** Кнопка «Полный экран / Выйти»: осознанный выбор. Выход кнопкой
+      не возвращается автоматически, вход кнопкой — возвращается. */
   function toggle() {
-    if (active()) { setOptOut(true); exit(); }
-    else { setOptOut(false); request(); }
+    // В Telegram выбор кнопкой, как и раньше, решает, разворачивать ли Mini App при запуске.
+    if (telegram) setOptOut(active());
+    if (active()) exit();
+    else request('button');
     setTimeout(sync, 300);
   }
 
@@ -225,6 +254,8 @@
     // Дальше не дёргаем экран на каждом касании.
     if (!on && !telegram) {
       if (enteredAt && !leaving && Date.now() - enteredAt < BOUNCE_MS) { log('fullscreen-bounce'); stopAuto(); }
+      // Вышли не кнопкой — «хочет полный экран» остаётся, следующее касание вернёт его.
+      if (enteredAt && !leaving) log('fullscreen-lost', wanted ? 'restore-on-tap' : '');
       enteredAt = 0;
       leaving = false;
       unlockOrientation();
@@ -246,16 +277,17 @@
     });
   }
 
+  // Автоматический вход: самый первый на устройстве или возврат после случайного выхода.
   function autoEligible() {
-    return !telegram && !window.MedzoTelegramLaunch && !autoOff && matches(MOBILE_QUERY) && supported() && !optedOut() && failures < MAX_FAILURES;
+    return !telegram && !window.MedzoTelegramLaunch && !autoOff && matches(MOBILE_QUERY) && supported() && !optedOut() &&
+      failures < MAX_FAILURES && (!autoDone() || wanted);
   }
 
-  // Первое касание (и любое после системного выхода) разворачивает страницу.
   function onGesture(e) {
     if (!autoEligible() || active()) return;
     // Касание по самой кнопке переключения решает за себя.
     if (e.target && e.target.closest && e.target.closest('[data-fullscreen-toggle]')) return;
-    request().then(sync);
+    request('auto').then(sync);
   }
   document.addEventListener('pointerup', onGesture, true);
   document.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') onGesture(e); }, true);
@@ -292,12 +324,14 @@
     sync();
   }
 
-  /** Настройки: «Полный экран» включён, если человек его не выключал. */
+  /** Настройки: автоматический полный экран (первый вход и возврат после
+      случайного выхода). Сам режим переключатель не включает и не выключает —
+      для этого кнопка. */
   function preferred() { return !optedOut(); }
   function setPreferred(on) {
     setOptOut(!on);
-    if (on) { autoOff = false; failures = 0; try { window.sessionStorage.removeItem(SESSION_OFF); } catch (e) { /* нет хранилища */ } request().then(sync); }
-    else { exit(); setTimeout(sync, 300); }
+    if (on) { autoOff = false; failures = 0; try { window.sessionStorage.removeItem(SESSION_OFF); } catch (e) { /* нет хранилища */ } }
+    sync();
   }
 
   window.MedzoFullscreen = {
