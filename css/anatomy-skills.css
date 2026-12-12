@@ -98,6 +98,19 @@
 .ps-notes textarea { width:100%; min-width:0; min-height:90px; border:1px solid var(--border-strong); border-radius:10px; padding:10px; margin:8px 0; background:var(--surface-2); color:var(--text); resize:vertical; }
 .ps-notes small { display:block; color:var(--muted); }
 .ps-pagination { justify-content:space-between; border-top:1px solid var(--border); padding-top:18px; }
+/* Листание подборки — частое действие: крупные цели (высота от 52px).
+   Вертикальные отступы держат высоту строки сами, без опоры на min-height:
+   иначе compactButtons() в app.js примет кнопку за перенесённую и спрячет
+   подпись. На ПК кнопки крупные, но не растянуты. */
+.ps-pagination .btn { min-width:160px; min-height:52px; padding:16px 26px; font-size:1rem; font-weight:750; }
+.ps-pagination__arrow { line-height:1; }
+/* Телефон: подписи скрыты (styles.css, .btn-text), две кнопки-стрелки в один
+   ряд на всю ширину, стрелки крупные. */
+@media (max-width:700px) {
+  .ps-pagination { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ps-pagination .btn { width:100%; min-width:0; padding:12px; }
+  .ps-pagination__arrow { font-size:1.6rem; }
+}
 .ps-summary-list { display:grid; gap:7px; margin-top:15px; }
 .ps-summary-item { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:11px 12px; border:1px solid var(--border); border-radius:11px; background:var(--surface-2); }
 /* Итоги подборки: «знаю и покажу» — зелёным, «повторить» — красным. */

@@ -79,7 +79,7 @@
       '<div class="ps-hint">'+hintContent(item,showHint)+'</div>'+
       '<div class="ps-review">'+markButtons(status)+'</div>'+
       '<details class="ps-notes"><summary>Заметка</summary><label class="visually-hidden" for="ps-note">Заметка к навыку</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">'+esc(game.state.notes[item.id]||'')+'</textarea></details>'+
-      '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev"'+(s.index===0?' disabled':'')+'>←<span class="btn-text"> Назад</span></button><button type="button" class="btn btn--primary" data-ps="'+(s.index===s.order.length-1?'finish':'next')+'">'+(s.index===s.order.length-1?'К итогам':'<span class="btn-text">Далее </span>→')+'</button></div></article>';
+      '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev" aria-label="Назад"'+(s.index===0?' disabled':'')+'><span class="ps-pagination__arrow" aria-hidden="true">←</span><span class="btn-text"> Назад</span></button><button type="button" class="btn btn--primary" data-ps="'+(s.index===s.order.length-1?'finish"':'next" aria-label="Далее"')+'>'+(s.index===s.order.length-1?'К итогам':'<span class="btn-text">Далее </span><span class="ps-pagination__arrow" aria-hidden="true">→</span>')+'</button></div></article>';
   }
   function summaryView(){
     const s=game.state.session;if(!s){screen='setup';return setupView();}
