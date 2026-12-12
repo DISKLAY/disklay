@@ -102,3 +102,25 @@ for (const bank of BANKS) {
     } finally { app.close(); }
   });
 }
+
+for (const bank of BANKS) {
+  test('навыки, ' + bank.name + ': кнопки листания со стрелками подписаны для скринридера', async () => {
+    const { app } = await openRun(bank);
+    try {
+      const prev = app.$('.ps-pagination [data-ps="prev"]'), next = app.$('.ps-pagination [data-ps="next"]');
+      assert.equal(prev.getAttribute('aria-label'), 'Назад');
+      assert.equal(next.getAttribute('aria-label'), 'Далее');
+      // На телефоне подпись скрыта — стрелка декоративная, имя кнопке даёт aria-label.
+      for (const button of [prev, next]) {
+        assert.equal(button.querySelector('.ps-pagination__arrow').getAttribute('aria-hidden'), 'true');
+        assert.ok(button.querySelector('.btn-text'), 'подпись для широких экранов');
+      }
+      // «К итогам» — обычная подпись без стрелки и без лишнего aria-label.
+      while (app.$('.ps-pagination [data-ps="next"]')) app.click('.ps-pagination [data-ps="next"]');
+      const finish = app.$('.ps-pagination [data-ps="finish"]');
+      assert.equal(finish.textContent, 'К итогам');
+      assert.equal(finish.hasAttribute('aria-label'), false);
+      assert.deepEqual(app.errors, []);
+    } finally { app.close(); }
+  });
+}
