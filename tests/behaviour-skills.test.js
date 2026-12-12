@@ -1,0 +1,104 @@
+/* Карточка навыка: «Повторить», «Знаю и покажу», «Подсказка» и «Избранное»
+   меняют только свою карточку — без перерисовки страницы (AT.rerender), с тем же
+   корнем, прокруткой и сохранением прогресса. Проверяется в настоящем
+   приложении (tests/helpers/app-dom.cjs) для остеологии и миологии. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { bootApp } = require('./helpers/app-dom.cjs');
+
+const BANKS = [
+  { name: 'остеология (вход из тренировки)', hash: '#/anatomy-skills', storage: { 'anatomy-colloquium-selected': '1' }, key: 'anatomy-practical-skills-1-v1', sync: 'changed' },
+  { name: 'миология (вход из теории)', hash: '#/anatomy-skills?colloquium=2&from=theory', storage: {}, key: 'medzo-myology-skills-v1', sync: 'myologyChanged' }
+];
+
+/** Открывает подборку и подменяет счётчики: перерисовки, прокрутки, синхронизации. */
+async function openRun(bank) {
+  const app = await bootApp({ hash: bank.hash, storage: bank.storage });
+  await app.waitFor(() => app.$('[data-ps="start"]:not([disabled])'), { message: 'кнопка «Начать»' });
+  app.click('[data-ps="start"]');
+  await app.waitFor(() => app.$('.ps-card [data-ps="mark"]'), { message: 'карточка навыка' });
+  await app.settle();
+  const { window } = app, spy = { rerender: 0, scroll: 0, sync: 0 };
+  const rerender = window.AT.rerender;
+  window.AT.rerender = (...args) => { spy.rerender++; return rerender(...args); };
+  window.scrollTo = () => { spy.scroll++; };
+  window.HTMLElement.prototype.scrollIntoView = () => { spy.scroll++; };
+  window.document.documentElement.scrollTop = 640;
+  const original = window.MedzoStudySync[bank.sync];
+  window.MedzoStudySync[bank.sync] = (...args) => { spy.sync++; return original.apply(window.MedzoStudySync, args); };
+  return { app, spy, root: app.$('#app .view'), card: app.$('.ps-card') };
+}
+
+const saved = (app, key) => JSON.parse(app.window.localStorage.getItem(key) || '{}');
+
+for (const bank of BANKS) {
+  test('навыки, ' + bank.name + ': оценка меняет только карточку, фокус на «Далее»', async () => {
+    const { app, spy, root, card } = await openRun(bank);
+    try {
+      const id = app.window.document.querySelector('[data-ps="favorite"]').dataset.id;
+      app.click('[data-ps="mark"][data-value="again"]');
+      assert.equal(spy.rerender, 0, 'страница не перерисована');
+      assert.equal(spy.scroll, 0, 'прокрутка не тронута');
+      assert.equal(app.window.document.documentElement.scrollTop, 640);
+      assert.equal(app.$('#app .view'), root, 'корень страницы тот же');
+      assert.equal(app.$('.ps-card'), card, 'карточка та же');
+      assert.equal(app.$('[data-value="again"]').getAttribute('aria-pressed'), 'true');
+      assert.ok(app.$('[data-value="again"]').classList.contains('is-active'));
+      assert.equal(app.$('[data-value="known"]').getAttribute('aria-pressed'), 'false');
+      assert.match(app.text('[data-value="again"]'), /^✓/);
+      assert.equal(app.text('[data-ps-live]'), 'Отмечено: повторить');
+      assert.equal(app.window.document.activeElement, app.$('.ps-pagination [data-ps="next"], .ps-pagination [data-ps="finish"]'), 'фокус на следующей кнопке');
+      assert.equal(saved(app, bank.key).session.answers[id], 'again', 'оценка сохранена');
+      assert.ok(spy.sync > 0, 'облачная синхронизация уведомлена');
+
+      // Горячая клавиша 1 — «Знаю и покажу» — тоже без перерисовки.
+      const sync = spy.sync;
+      app.window.document.body.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true, cancelable: true }));
+      assert.equal(spy.rerender, 0);
+      assert.equal(app.$('[data-value="known"]').getAttribute('aria-pressed'), 'true');
+      assert.equal(app.$('[data-value="again"]').getAttribute('aria-pressed'), 'false');
+      assert.equal(app.$$('.ps-mark__tick').length, 1, 'галочка только у выбранной оценки');
+      assert.equal(app.text('[data-ps-live]'), 'Отмечено: знаю и покажу');
+      assert.equal(app.window.document.activeElement.closest('.ps-pagination') !== null, true);
+      assert.equal(saved(app, bank.key).session.answers[id], 'known');
+      assert.ok(spy.sync > sync);
+
+      // «Далее» по-прежнему переходит к следующему навыку.
+      app.click('.ps-pagination [data-ps="next"], .ps-pagination [data-ps="finish"]');
+      assert.equal(spy.rerender, 1);
+      assert.deepEqual(app.errors, []);
+    } finally { app.close(); }
+  });
+
+  test('навыки, ' + bank.name + ': подсказка и избранное без перерисовки', async () => {
+    const { app, spy, root, card } = await openRun(bank);
+    try {
+      const id = app.$('[data-ps="favorite"]').dataset.id;
+      app.click('[data-ps="hint"]');
+      assert.equal(app.$('[data-ps="hint"]'), null, 'кнопка подсказки сменилась ориентиром');
+      assert.equal(app.window.document.activeElement, app.$('[data-ps-hint-result]'));
+      assert.equal(saved(app, bank.key).session.hints[id], true);
+
+      app.click('[data-ps="favorite"]');
+      const star = app.$('[data-ps="favorite"]');
+      assert.equal(star.getAttribute('aria-pressed'), 'true');
+      assert.equal(star.getAttribute('aria-label'), 'Убрать из избранного');
+      assert.equal(star.textContent, '★');
+      assert.equal(app.text('[data-ps-live]'), 'Добавлено в избранное');
+      assert.equal(saved(app, bank.key).favorites[id], true);
+      app.click(star);
+      assert.equal(star.getAttribute('aria-pressed'), 'false');
+      assert.equal(star.textContent, '☆');
+      assert.equal(app.text('[data-ps-live]'), 'Убрано из избранного');
+      assert.equal(saved(app, bank.key).favorites[id], undefined);
+
+      assert.equal(spy.rerender, 0);
+      assert.equal(spy.scroll, 0);
+      assert.equal(app.window.document.documentElement.scrollTop, 640);
+      assert.equal(app.$('#app .view'), root);
+      assert.equal(app.$('.ps-card'), card);
+      assert.ok(spy.sync >= 3);
+      assert.deepEqual(app.errors, []);
+    } finally { app.close(); }
+  });
+}
