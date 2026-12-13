@@ -375,13 +375,13 @@ test('новогоднее оформление рубиново-красное,
   assert.ok(contrast(light[1], '#ffffff') >= 4.5 && contrast(light[1], light[3]) >= 4.5, 'светлая тема: основной цвет на белом и на мягкой подложке');
   assert.ok(contrast(dark[1], '#111728') >= 4.5 && contrast(dark[1], dark[2]) >= 4.5, 'тёмная тема: основной цвет на поверхности и на мягкой подложке');
   assert.ok(contrast('#ffffff', button[1]) >= 4.5 && contrast('#ffffff', button[2]) >= 4.5, 'белый текст на кнопке');
-  const files = ['css/styles.css', 'js/game.js', ...['newyear-bow.svg', 'newyear-garland.svg', 'newyear-garland-glow.svg', 'season-newyear.svg'].map(f => 'assets/' + f)];
+  const files = ['css/styles.css', 'js/game.js', ...['newyear-bow.svg', 'newyear-garland.svg', ...['red', 'yellow', 'green', 'blue'].map(c => 'newyear-garland-lit-' + c + '.svg'), 'season-newyear.svg'].map(f => 'assets/' + f)];
   for (const file of files) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /#(?:a8262c|c0352f|f6a39b|8c1f25|8f1a27|7c1622|6d1a20|c8312f|d13a34|d6372f|ff5a4e)\b/i, file + ': прежние оранжево-красные оттенки заменены');
 });
 
 test('новогоднее оформление: зимний фон, главный блок-подарок, снег на краях блоков, гирлянда под верхней строкой и иногда падающий снег', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
-  for (const file of ['newyear-snowcap.svg', 'newyear-garland.svg', 'newyear-garland-glow.svg']) {
+  for (const file of ['newyear-snowcap.svg', 'newyear-garland.svg', ...['red', 'yellow', 'green', 'blue'].map(c => 'newyear-garland-lit-' + c + '.svg')]) {
     const image = fs.readFileSync(path.join(__dirname, '..', 'assets', file), 'utf8');
     assert.match(image, /<svg\b/);
     assert.doesNotMatch(image, /<(?:script|animate|foreignObject)\b|https?:\/\/(?!www\.w3\.org)/i, file + ': статичный локальный рисунок');
@@ -404,9 +404,8 @@ test('новогоднее оформление: зимний фон, главн
   assert.doesNotMatch(paper, /<script\b|https?:\/\/(?!www\.w3\.org)/i);
   assert.match(css, /\[data-accent="newyear"\] \.hero:not\(\.hero--credit\)::after \{[^}]*newyear-bow\.svg/, 'бант на пересечении лент');
   assert.match(css, /:not\(\[data-accent="newyear"\]\) \.hero:not\(\.hero--credit\) \{/, 'общий фон главного блока не перекрывает упаковку');
-  const garland = css.match(/\[data-accent="newyear"\] \.topbar::after \{([^}]*)\}/);
-  assert.ok(garland && /newyear-garland\.svg/.test(garland[1]) && /pointer-events: none/.test(garland[1]), 'гирлянда под верхней строкой');
-  assert.match(css, /\[data-theme="dark"\]\[data-accent="newyear"\] \.topbar::after \{[^}]*newyear-garland-glow\.svg/, 'в тёмной теме гирлянда светится');
+  const garland = css.match(/\[data-accent="newyear"\] \.garland \{([^}]*)\}/);
+  assert.ok(garland && /top: calc\(100% - 3px\)/.test(garland[1]) && /pointer-events: none/.test(garland[1]), 'гирлянда под верхней строкой (подробно — tests/garland.test.js)');
   const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{\n  \/\* Снег идёт[\s\S]*?\n\}\n/);
   assert.ok(motion, 'падающий снег только без «уменьшения движения»');
   assert.match(motion[0], /\[data-accent="newyear"\] body::after \{[^}]*pointer-events: none[^}]*animation: newyear-snow-fall [^,]+, newyear-snow-spells/);

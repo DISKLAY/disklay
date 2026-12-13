@@ -152,6 +152,15 @@
         <img id="topbarProfilePhoto" alt="" hidden>
       </a>
     </div>
+    <div class="garland" data-garland data-garland-mode="slow-blink">
+      <button type="button" class="garland__switch" aria-label="Гирлянда: режим медленное мигание"><svg viewBox="0 0 22 13" aria-hidden="true" focusable="false"><rect x=".5" y=".5" width="21" height="12" rx="3.2" fill="#18191b" stroke="#050505"/><path d="M3.4 1.6H18.6" stroke="#fff" stroke-opacity=".08" stroke-linecap="round"/><circle cx="11" cy="6.5" r="2.5" fill="#262729" stroke="#8d9096" stroke-width=".7"/></svg></button>
+      <span class="garland__tip" aria-hidden="true"></span>
+      <span class="garland__layer garland__layer--off" aria-hidden="true"></span>
+      <span class="garland__layer garland__layer--lit garland__layer--red" aria-hidden="true"></span>
+      <span class="garland__layer garland__layer--lit garland__layer--yellow" aria-hidden="true"></span>
+      <span class="garland__layer garland__layer--lit garland__layer--green" aria-hidden="true"></span>
+      <span class="garland__layer garland__layer--lit garland__layer--blue" aria-hidden="true"></span>
+    </div>
   </header>
   <a href="#/profile" id="syncAlert" class="sync-alert" aria-live="polite" hidden></a>
   <div id="offlineBanner" class="offline-banner" role="status" aria-live="polite" hidden><strong id="offlineBannerTitle">Офлайн-режим.</strong><span id="offlineBannerText"> Прогресс этой сессии не сохраняется и пропадёт после перезагрузки.</span> <button type="button" id="offlineReload" class="offline-banner__btn" hidden>Обновить</button></div>
@@ -245,6 +254,7 @@
   <script src="js/course-drawer.js?v=20261213-1"></script>
   <script src="js/teacher-reviews.js?v=20261213-1"></script>
   <script src="js/fullscreen.js?v=20261213-1"></script>
+  <script src="js/garland.js?v=20261213-1"></script>
   <script src="js/focus-mode.js?v=20261213-1"></script>
   <script src="js/image-zoom.js?v=20261213-1"></script>
   <script src="js/app.js?v=20261213-1"></script>

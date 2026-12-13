@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 30">
+  <!-- Включённая лампочка (red) гирлянды «Нового года»: ореол радиальным градиентом (без фильтров) и яркая колба поверх погашенной из newyear-garland.svg. -->
+  <defs><radialGradient id="h"><stop offset="0" stop-color="#ff4f73" stop-opacity=".55"/><stop offset=".45" stop-color="#ff4f73" stop-opacity=".24"/><stop offset="1" stop-color="#ff4f73" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="23" cy="18.5" r="11" fill="url(#h)"/>
+  <g stroke="#3b2a17" stroke-width="1.1" stroke-linejoin="round"><g transform="translate(21 10.4) rotate(-14)"><path d="M0 2C4.4 4.6 4.8 11.5 .3 14.6-4.3 11.8-4.1 4.8 0 2Z" fill="#ff2d55"/><path d="M-1.6 5.6C-2 7.4-1.8 9-1 10.4" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round" opacity=".8"/></g></g>
+</svg>
