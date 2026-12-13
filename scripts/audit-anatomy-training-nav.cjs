@@ -1,16 +1,16 @@
 /* Serve the repository and set PLAYWRIGHT_MODULE / CHROMIUM_PATH.
-   Training strip («Базы · Тесты · Экзамен · Навыки · Билеты · Ошибки»): which
+   Training strip («Базы · Тесты · Экзамен · Навыки · Билеты»): which
    tabs a base shows, that each tab opens its screen and is marked current,
-   that theory pages are outside the strip, and that sidebars have no
-   duplicate icons. */
+   that theory pages are outside the strip, that old «Ошибки» links open the
+   «Только ошибки» mode in «Тесты», and that sidebars have no duplicate icons. */
 const {chromium}=require('./audit-browser.cjs');
 const assert=require('node:assert/strict');
 const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
 const NAV='Разделы тренировки по анатомии';
-const SCREENS={'Базы':'.test-groups','Тесты':'[data-topic-picker]','Экзамен':'.exam-plan','Навыки':'.ps-builder','Билеты':'.oral-rating','Ошибки':'.page-head'};
+const SCREENS={'Базы':'.test-groups','Тесты':'[data-topic-picker]','Экзамен':'.exam-plan','Навыки':'.ps-builder','Билеты':'.oral-rating'};
 // Materials per base (AT.baseMaterials): base 1 has skills 1 + tickets,
 // base 2 has skills 2, no tickets and no exam.
-const BASES={'1':['Базы','Тесты','Экзамен','Навыки','Билеты','Ошибки'],'2':['Базы','Тесты','Экзамен','Навыки','Ошибки']};
+const BASES={'1':['Базы','Тесты','Экзамен','Навыки','Билеты'],'2':['Базы','Тесты','Экзамен','Навыки']};
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});try{
  for(const width of [195,390,768,1440])for(const theme of ['light','dark']){
   const p=await browser.newPage({viewport:{width,height:850}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
@@ -34,6 +34,9 @@ const BASES={'1':['Базы','Тесты','Экзамен','Навыки','Би�
     if(label==='Билеты')assert.equal(await p.locator('[data-ticket-rate="practical"][data-index="1"][data-value="known"]').getAttribute('aria-pressed'),'true');
    }
   }
+  // The separate «Ошибки» page is gone: old links open «Только ошибки» in «Тесты».
+  await p.goto(base+'#/mistakes');await p.waitForFunction(()=>location.hash==='#/train?scope=wrong');await p.waitForSelector('[data-scope="wrong"].is-active');
+  assert.equal(await tab('Тесты').getAttribute('aria-current'),'page');
   // Theory pages are reference material: no training strip, «Теория» is current.
   for(const hash of ['#/anatomy-oral?section=notes','#/anatomy-oral?section=cards','#/anatomy-oral?section=tickets&from=theory','#/anatomy-skills?colloquium=2&from=theory','#/myology']){
    await p.goto(base+hash);await p.waitForSelector('.view');await overflow();

@@ -3,7 +3,7 @@ const { chromium, openHistologySection } = require('./audit-browser.cjs');
 const BASE_URL = process.env.AUDIT_BASE_URL || 'http://127.0.0.1:8001/';
 const cases = process.env.AUDIT_ZOOM_ONLY ? [{width:390, zoom:2}] : [195, 240, 320, 375, 768, 1001, 1024, 1100, 1101, 1280, 1600].map(width => ({ width, zoom: 1 }));
 if (!process.env.AUDIT_ZOOM_ONLY) cases.push({ width: 390, zoom: 2 });
-const routes = ['', 'tests', 'train', 'exam', 'mistakes', 'theory', 'portfolio', 'stats', 'rewards', 'profile', 'settings?section=key', 'settings', 'histology'];
+const routes = ['', 'tests', 'train', 'exam', 'theory', 'portfolio', 'stats', 'rewards', 'profile', 'settings?section=key', 'settings', 'histology'];
 
 (async () => {
   const browser = await chromium.launch({
@@ -224,7 +224,7 @@ const routes = ['', 'tests', 'train', 'exam', 'mistakes', 'theory', 'portfolio',
           AT.recordAttempt(q, false, [1]);
           AT.save(true);
         });
-        for (const name of ['portfolio', 'mistakes', 'stats']) {
+        for (const name of ['portfolio', 'train?scope=wrong', 'stats']) {
           await route(name);
           await scan(name + '-populated');
         }
