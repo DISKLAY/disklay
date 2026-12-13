@@ -302,7 +302,14 @@ async function accountActions(body,id,db,env,reply){
     if(!isDev(id,env))return reply(403,{error:'forbidden'});
     const rows=await db('rpc/medzo_dev_activity_days',{method:'POST',body:JSON.stringify({p_days:30})});
     const days=(Array.isArray(rows)?rows:[]).filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.day))).map(r=>({day:String(r.day),active:Math.max(0,Number(r.active)||0)}));
-    return reply(200,{days,timezone:'Europe/Moscow'});
+    // Дни каждого человека — для списка «Активность по дням»; до миграции
+    // medzo_activity_users поле null, ряд при этом работает.
+    let users=null;
+    try{
+      const list=await db('rpc/medzo_dev_activity_users',{method:'POST',body:JSON.stringify({p_days:30})});
+      users=(Array.isArray(list)?list:[]).filter(r=>r&&/^u_[0-9a-f]{10}$/.test(String(r.account_ref))&&Array.isArray(r.days)).map(r=>({account_ref:r.account_ref,days:r.days.map(String).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d))}));
+    }catch(_){users=null;}
+    return reply(200,{days,users,timezone:'Europe/Moscow'});
   }
   return null;
 }

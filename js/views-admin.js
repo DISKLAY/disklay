@@ -82,13 +82,12 @@
   const seenAt = (r) => stamp(r && r.updated_at);
   /** Регистрация — первое сохранение прогресса аккаунтом (created_at в medzo_study_sync). */
   const joinedAt = (r) => stamp(r && r.created_at);
-  const BASES = [['seen', 'Последняя активность'], ['joined', 'Регистрация']];
+  const BASES = [['seen', 'Последняя активность'], ['joined', 'Регистрация'], ['daily', 'Активность по дням']];
+  const BASIS_IDS = BASES.map(([id]) => id);
   const STRIP_DAYS = 14;
-  const STRIPS = [
-    ['seen', 'Последняя активность', 'когда человек занимался в последний раз'],
-    ['joined', 'Регистрации', 'первое сохранение в облако'],
-    ['server', 'Активность по дням', 'все, кто занимался в этот день'],
-  ];
+  const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  /** День 'YYYY-MM-DD' (с сервера, по Москве) → полдень этого дня по местному времени. */
+  const atDay = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime(); };
   const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
   /** «Сегодня», «Вчера» или «3 декабря» (+ год, если не текущий). */
@@ -130,7 +129,7 @@
   function loadView() {
     try {
       const v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null') || {};
-      return { sort: ['recent', 'oldest', 'score'].includes(v.sort) ? v.sort : 'recent', period: typeof v.period === 'string' && (PERIODS.some(([id]) => id === v.period) || /^day:\d{4}-\d{2}-\d{2}$/.test(v.period)) ? v.period : 'all', basis: v.basis === 'joined' ? 'joined' : 'seen' };
+      return { sort: ['recent', 'oldest', 'score'].includes(v.sort) ? v.sort : 'recent', period: typeof v.period === 'string' && (PERIODS.some(([id]) => id === v.period) || /^day:\d{4}-\d{2}-\d{2}$/.test(v.period)) ? v.period : 'all', basis: BASIS_IDS.includes(v.basis) ? v.basis : 'seen' };
     } catch (_) { return { sort: 'recent', period: 'all', basis: 'seen' }; }
   }
 
@@ -156,10 +155,7 @@
               '<label class="admin-field">День <input type="date" data-admin-day aria-label="Активность в конкретный день"></label>' +
               '<label class="admin-field">Сортировка <select data-admin-sort aria-label="Сортировка"><option value="recent">Сначала недавние</option><option value="oldest">Сначала давние</option><option value="score">По очкам</option></select></label>' +
             '</div>' +
-            '<div class="admin-activity-grid">' + STRIPS.map(([id, title, hint]) =>
-              '<figure class="admin-activity-box" data-admin-strip="' + id + '"><figcaption class="admin-activity-box__head"><b>' + title + '</b><span class="muted small">' + hint + '</span></figcaption>' +
-              '<div class="admin-activity" data-admin-activity="' + id + '" role="' + (id === 'server' ? 'img' : 'group') + '" aria-label="' + title + ' по дням за 14 дней"></div>' +
-              (id === 'server' ? '<p class="muted small admin-dates__note" data-admin-chart-note hidden></p>' : '') + '</figure>').join('') + '</div>' +
+            '<div class="admin-activity" data-admin-activity role="group" aria-label="Активность по дням за 14 дней"></div>' +
             '<p class="muted small admin-dates__note" data-admin-note></p>' +
           '</div>' +
           '<p class="muted small" data-admin-count></p>' +
@@ -168,59 +164,63 @@
         '</section>';
       const rowsBox = host.querySelector('[data-admin-rows]'), search = host.querySelector('[data-admin-search]'), only = host.querySelector('[data-admin-only]');
       const sortSel = host.querySelector('[data-admin-sort]'), dayInput = host.querySelector('[data-admin-day]');
-      const basisSel = host.querySelector('[data-admin-basis]');
+      const basisSel = host.querySelector('[data-admin-basis]'), activity = host.querySelector('[data-admin-activity]');
       const dateOf = (r) => (view.basis === 'joined' ? joinedAt(r) : seenAt(r));
-      // Три полосы за 14 дней в одном формате. «Последняя активность» и
-      // «Регистрации» считаются по списку (последний вход / первое сохранение
-      // человека), клик по дню фильтрует список по этой дате. «Активность по
-      // дням» — ряд с сервера (medzo_activity_days): все, кто занимался в этот
-      // день, а не только в последний раз; список она не фильтрует.
-      const stripDays = (now, countOf) => {
+      // Полоса за 14 дней — по той же дате, что и список (переключатель «Дата»).
+      // «Последняя активность» и «Регистрация» считаются по списку, «Активность
+      // по дням» — ряд с сервера (medzo_activity_days): все, кто занимался в
+      // этот день, а не только в последний раз. Клик по дню — фильтр списка.
+      const drawActivity = (s, source, now) => {
+        const counts = {};
+        if (view.basis === 'daily') {
+          const series = s.getDevActivity ? s.getDevActivity() : null;
+          if (Array.isArray(series)) for (const d of series) if (d && DAY_RE.test(d.day)) counts[d.day] = Math.max(0, Number(d.active) || 0);
+        } else for (const r of source) { const t = dateOf(r); if (t !== null) counts[dayKey(t)] = (counts[dayKey(t)] || 0) + 1; }
+        activity.setAttribute('aria-label', BASES.find(([id]) => id === view.basis)[1] + ' по дням за 14 дней');
         const days = [];
-        for (let i = STRIP_DAYS - 1; i >= 0; i--) { const t = dayStart(now) - i * DAY_MS + 12 * 3600000; days.push({ t, key: dayKey(t), n: countOf(dayKey(t)) }); }
-        return days;
-      };
-      const stripHtml = (days, now, basis) => {
+        for (let i = STRIP_DAYS - 1; i >= 0; i--) { const t = dayStart(now) - i * DAY_MS + 12 * 3600000; days.push({ t, key: dayKey(t), n: counts[dayKey(t)] || 0 }); }
         const max = Math.max(1, ...days.map((d) => d.n));
-        return days.map((d) => {
-          const date = new Date(d.t), title = esc(fullDay(d.t, now) + ': ' + d.n + ' чел.');
-          const inner = '<span class="admin-activity__n">' + (d.n || '') + '</span>' +
+        activity.innerHTML = days.map((d) => {
+          const on = view.period === 'day:' + d.key, date = new Date(d.t);
+          const title = fullDay(d.t, now) + ': ' + d.n + ' чел.';
+          return '<button type="button" class="admin-activity__day' + (on ? ' is-active' : '') + (d.n ? '' : ' is-empty') + '" data-admin-activity-day="' + d.key + '" aria-pressed="' + on + '" title="' + esc(title) + '" aria-label="' + esc(title) + '">' +
+            '<span class="admin-activity__n">' + (d.n || '') + '</span>' +
             '<span class="admin-activity__bar" style="height:' + (d.n ? Math.max(8, Math.round(d.n / max * 100)) : 2) + '%"></span>' +
-            '<span class="admin-activity__label">' + WEEKDAYS[date.getDay()] + '<b>' + date.getDate() + '</b></span>';
-          if (!basis) return '<span class="admin-activity__day is-static' + (d.n ? '' : ' is-empty') + '" data-admin-chart-day="' + d.key + '" title="' + title + '">' + inner + '</span>';
-          const on = view.basis === basis && view.period === 'day:' + d.key;
-          return '<button type="button" class="admin-activity__day' + (on ? ' is-active' : '') + (d.n ? '' : ' is-empty') + '" data-admin-activity-day="' + d.key + '" data-admin-activity-basis="' + basis + '" aria-pressed="' + on + '" title="' + title + '" aria-label="' + title + '">' + inner + '</button>';
+            '<span class="admin-activity__label">' + WEEKDAYS[date.getDay()] + '<b>' + date.getDate() + '</b></span></button>';
         }).join('');
-      };
-      const drawStrips = (s, source, now) => {
-        for (const [basis, dateFn] of [['seen', seenAt], ['joined', joinedAt]]) {
-          const counts = {};
-          for (const r of source) { const t = dateFn(r); if (t !== null) counts[dayKey(t)] = (counts[dayKey(t)] || 0) + 1; }
-          host.querySelector('[data-admin-activity="' + basis + '"]').innerHTML = stripHtml(stripDays(now, (k) => counts[k] || 0), now, basis);
-        }
-        const series = s.getDevActivity ? s.getDevActivity() : null;
-        const box = host.querySelector('[data-admin-activity="server"]'), note = host.querySelector('[data-admin-chart-note]');
-        const active = {};
-        if (Array.isArray(series)) for (const d of series) if (d && /^\d{4}-\d{2}-\d{2}$/.test(d.day)) active[d.day] = Math.max(0, Number(d.active) || 0);
-        const ready = Object.keys(active).length > 0;
-        box.hidden = !ready;
-        note.hidden = ready;
-        if (!ready) { box.innerHTML = ''; note.innerHTML = icon('clock') + ' ' + (s.isDevLoading ? 'Загружаем…' : 'Появится после обновления сервера: миграция medzo_activity_days и новая версия функции.'); return; }
-        const days = stripDays(now, (k) => active[k] || 0);
-        box.innerHTML = stripHtml(days, now, null);
-        box.setAttribute('aria-label', 'Активность по дням за 14 дней: ' + days.map((d) => fullDay(d.t, now) + ' — ' + d.n).join(', ') + '.');
       };
       const draw = () => {
         const s = ctx.sync; if (!s || !rowsBox.isConnected) return;
-        const now = Date.now(), dated = tab === 'all';
+        const now = Date.now(), dated = tab === 'all', daily = dated && view.basis === 'daily';
         const source = tab === 'optin' ? (s.getDevLeaders ? s.getDevLeaders() : []) : (s.getDevAllRatings ? s.getDevAllRatings() : []);
         const q = search.value.trim().toLowerCase();
-        let rows = source.filter((r) => (!q || String(r.display_name || '').toLowerCase().includes(q) || String(r.account_ref || '').toLowerCase().includes(q)) && (!only.checked || r.in_leaderboard) && (!dated || inPeriod(dateOf(r), view.period, now)));
-        if (dated && view.sort === 'score') rows = rows.slice().sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
-        else if (dated) {
+        // «Активность по дням»: дни каждого человека за 30 дней (с сервера, по account_ref).
+        const userDays = daily && s.getDevActivityUsers ? s.getDevActivityUsers() : null;
+        const daysOf = {};
+        if (Array.isArray(userDays)) for (const u of userDays) if (u && typeof u.account_ref === 'string' && Array.isArray(u.days)) daysOf[u.account_ref] = u.days.filter((k) => DAY_RE.test(k)).sort();
+        const activeDays = (r) => daysOf[r.account_ref] || [];
+        // Строки списка: по одной на человека, а в «Активности по дням» — по одной
+        // на каждый его день (человек виден под каждым днём, когда занимался).
+        const entriesOf = (r) => {
+          if (!dated) return [{ r, t: null }];
+          if (!daily) return [{ r, t: dateOf(r) }];
+          const list = activeDays(r);
+          return list.length ? list.map((k) => ({ r, t: atDay(k) })) : [{ r, t: null }];
+        };
+        let rows = [];
+        for (const r of source) {
+          if ((q && !String(r.display_name || '').toLowerCase().includes(q) && !String(r.account_ref || '').toLowerCase().includes(q)) || (only.checked && !r.in_leaderboard)) continue;
+          for (const e of entriesOf(r)) if (!dated || inPeriod(e.t, view.period, now)) rows.push(e);
+        }
+        if (dated && view.sort === 'score') {
+          // По очкам — каждый человек один раз (в «Активности по дням» — с последним днём периода).
+          const latest = new Map();
+          for (const e of rows) { const p = latest.get(e.r); if (!p || (e.t || 0) > (p.t || 0)) latest.set(e.r, e); }
+          rows = [...latest.values()].sort((a, b) => (Number(b.r.score) || 0) - (Number(a.r.score) || 0));
+        } else if (dated) {
           // Без даты — в конце при любом направлении; при равных датах — по очкам.
           const dir = view.sort === 'recent' ? -1 : 1;
-          rows = rows.slice().sort((a, b) => { const x = dateOf(a), y = dateOf(b); if (x === null || y === null) return (x === null) - (y === null); return (x - y) * dir || Number(b.score) - Number(a.score); });
+          rows.sort((a, b) => { const x = a.t, y = b.t; if (x === null || y === null) return (x === null) - (y === null); return (x - y) * dir || Number(b.r.score) - Number(a.r.score); });
         }
         only.parentElement.hidden = !dated;
         host.querySelector('[data-admin-dates]').hidden = !dated;
@@ -229,39 +229,57 @@
         sortSel.value = view.sort;
         basisSel.value = view.basis;
         const joinedKnown = source.some((r) => joinedAt(r) !== null);
-        host.querySelector('[data-admin-th="seen"]').textContent = view.basis === 'joined' ? 'Регистрация' : 'Последняя активность';
-        host.querySelector('[data-admin-note]').innerHTML = icon('clock') + ' ' + (view.basis === 'joined'
-          ? (joinedKnown || !source.length ? 'Регистрация — первое сохранение прогресса в облако после входа. Для аккаунтов, созданных до 6 декабря 2026, — самая ранняя известная отметка (точная — для входа по логину).' : 'Дата регистрации появится после обновления сервера (миграция created_at).')
-          : 'Последняя активность — последнее сохранение прогресса в облако, то есть когда человек последний раз занимался с входом в аккаунт.');
+        host.querySelector('[data-admin-th="seen"]').textContent = view.basis === 'daily' ? 'Дни активности' : view.basis === 'joined' ? 'Регистрация' : 'Последняя активность';
+        host.querySelector('[data-admin-note]').innerHTML = icon('clock') + ' ' + (view.basis === 'daily'
+          ? (userDays || !source.length ? 'Активность по дням — в какие дни человек сохранял прогресс в облако (по московскому времени, за последние 30 дней). Человек показан под каждым днём, когда занимался. История собирается с обновления сервера.' : 'Список по дням появится после обновления сервера: миграция medzo_activity_users и новая версия функции.')
+          : view.basis === 'joined'
+            ? (joinedKnown || !source.length ? 'Регистрация — первое сохранение прогресса в облако после входа. Для аккаунтов, созданных до 6 декабря 2026, — самая ранняя известная отметка (точная — для входа по логину).' : 'Дата регистрации появится после обновления сервера (миграция created_at).')
+            : 'Последняя активность — последнее сохранение прогресса в облако, то есть когда человек последний раз занимался с входом в аккаунт.');
         dayInput.value = view.period.startsWith('day:') ? view.period.slice(4) : '';
         dayInput.max = dayKey(now);
         host.querySelector('[data-admin-th="seen"]').setAttribute('aria-sort', dated && view.sort !== 'score' ? (view.sort === 'recent' ? 'descending' : 'ascending') : 'none');
         host.querySelector('[data-admin-th="score"]').setAttribute('aria-sort', !dated || view.sort === 'score' ? 'descending' : 'none');
-        if (dated) drawStrips(s, source, now);
+        if (dated) drawActivity(s, source, now);
         const periodText = !dated || view.period === 'all' ? '' : ' · ' + (view.period.startsWith('day:') ? dayLabel(Date.parse(view.period.slice(4) + 'T12:00:00'), now).toLowerCase() : PERIODS.find(([id]) => id === view.period)[1].toLowerCase());
-        host.querySelector('[data-admin-count]').textContent = s.isDevLoading && !source.length ? 'Загружаем…' : 'Показано: ' + Math.min(rows.length, 500) + ' из ' + source.length + periodText;
+        const people = new Set(rows.map((e) => e.r)).size;
+        host.querySelector('[data-admin-count]').textContent = s.isDevLoading && !source.length ? 'Загружаем…' : 'Показано: ' + Math.min(people, 500) + ' из ' + source.length + periodText;
         const cols = dated ? 4 : 3;
         const grouped = dated && view.sort !== 'score';
+        // «3 дн. за 30» и «последний — вчера» для строки «Активности по дням».
+        const dailyText = (r) => {
+          const list = activeDays(r);
+          return list.length ? { main: list.length + ' дн. за 30', sub: 'последний — ' + dayLabel(atDay(list[list.length - 1]), now).toLowerCase() } : { main: '—', sub: 'нет за 30 дней' };
+        };
+        const keyOf = (e) => (e.t === null ? 'none' : dayKey(e.t));
         let lastDay = null, html = '';
-        rows.slice(0, 500).forEach((r, i) => {
-          const name = r.display_name || r.account_ref || 'Участник', t = dated ? dateOf(r) : null;
+        rows.slice(0, 500).forEach((e, i) => {
+          const r = e.r, t = e.t, name = r.display_name || r.account_ref || 'Участник';
           const joined = joinedAt(r), joinedNote = dated && view.basis === 'seen' && joined !== null ? ' · рег. ' + esc(dayLabel(joined, now).toLowerCase()) : '';
           if (grouped) {
-            const key = t === null ? 'none' : dayKey(t);
+            const key = keyOf(e);
             if (key !== lastDay) {
               lastDay = key;
-              const n = rows.filter((x) => { const y = dateOf(x); return (y === null ? 'none' : dayKey(y)) === key; }).length;
-              html += '<tr class="admin-day" data-admin-day-group="' + key + '"><th colspan="' + cols + '" scope="colgroup">' + (t === null ? 'Без даты' : esc(fullDay(t, now))) + '<span class="admin-day__n">' + n + '</span></th></tr>';
+              const n = rows.filter((x) => keyOf(x) === key).length;
+              html += '<tr class="admin-day" data-admin-day-group="' + key + '"><th colspan="' + cols + '" scope="colgroup">' + (t === null ? (daily ? 'Нет активности за 30 дней' : 'Без даты') : esc(fullDay(t, now))) + '<span class="admin-day__n">' + n + '</span></th></tr>';
             }
           }
-          const when = t === null ? '—' : (grouped ? timeOf(t) : esc(dayLabel(t, now).toLowerCase() + ', ' + timeOf(t)));
-          const whenFull = t === null ? '' : esc(new Date(t).toLocaleString('ru-RU'));
           const badge = r.in_leaderboard === true ? '<span class="badge badge--ok">в рейтинге</span>' : r.in_leaderboard === false ? '<span class="badge badge--muted">не в рейтинге</span>' : '';
+          let small = '', cell = '';
+          if (daily) {
+            const d = dailyText(r);
+            small = esc(d.main + ' · ' + d.sub);
+            cell = '<td class="admin-seen">' + esc(d.main) + '<small>' + esc(d.sub) + '</small></td>';
+          } else if (dated) {
+            const when = t === null ? '—' : (grouped ? timeOf(t) : esc(dayLabel(t, now).toLowerCase() + ', ' + timeOf(t)));
+            const whenFull = t === null ? '' : esc(new Date(t).toLocaleString('ru-RU'));
+            small = (t === null ? 'нет даты' : esc(dayLabel(t, now).toLowerCase() + ', ' + timeOf(t))) + joinedNote;
+            cell = '<td class="admin-seen"' + (whenFull ? ' title="' + whenFull + '"' : '') + '>' + (t === null ? '—' : '<time datetime="' + esc(new Date(t).toISOString()) + '">' + when + '</time><small>' + esc(ago(t, now)) + joinedNote + '</small>') + '</td>';
+          }
           html += '<tr><td>' + (i + 1) + '</td><td><span class="admin-user">' + (validPhoto(r.photo) ? '<img alt="" src="data:image/jpeg;base64,' + r.photo + '">' : '<span class="admin-user__ph" aria-hidden="true">' + esc(String(name).slice(0, 1).toUpperCase()) + '</span>') + '<span>' + esc(name) + ' ' + badge +
-            (dated ? '<small class="admin-user__seen">' + (t === null ? 'нет даты' : esc(dayLabel(t, now).toLowerCase() + ', ' + timeOf(t))) + joinedNote + '</small>' : '') + '</span></span></td><td class="num">' + fmt(Number(r.score)) + '</td>' +
-            (dated ? '<td class="admin-seen"' + (whenFull ? ' title="' + whenFull + '"' : '') + '>' + (t === null ? '—' : '<time datetime="' + esc(new Date(t).toISOString()) + '">' + when + '</time><small>' + esc(ago(t, now)) + joinedNote + '</small>') + '</td>' : '') + '</tr>';
+            (dated ? '<small class="admin-user__seen">' + small + '</small>' : '') + '</span></span></td><td class="num">' + fmt(Number(r.score)) + '</td>' + cell + '</tr>';
         });
-        rowsBox.innerHTML = html || '<tr><td colspan="' + cols + '" class="muted">' + (s.isDevLoading ? 'Загружаем…' : dated && view.period !== 'all' && !q ? (view.basis === 'joined' ? 'В этот период никто не зарегистрировался' : 'В этот период никто не занимался') : 'Никого не найдено') + '</td></tr>';
+        const empty = s.isDevLoading ? 'Загружаем…' : daily && !userDays && source.length ? 'Нужно обновить сервер — см. подсказку выше' : dated && view.period !== 'all' && !q ? (view.basis === 'joined' ? 'В этот период никто не зарегистрировался' : 'В этот период никто не занимался') : 'Никого не найдено';
+        rowsBox.innerHTML = html || '<tr><td colspan="' + cols + '" class="muted">' + empty + '</td></tr>';
         host.querySelector('[data-admin-status]').textContent = (s.getDevStatus && s.getDevStatus()) || '';
       };
       const setPeriod = (period) => { view.period = period; saveView(); draw(); };
@@ -271,16 +289,12 @@
         const p = ev.target.closest('[data-admin-period]');
         if (p) setPeriod(p.dataset.adminPeriod);
         const d = ev.target.closest('[data-admin-activity-day]');
-        if (d) {
-          // Клик по дню — фильтр по этой дате (и по дате этой полосы); повторный клик снимает фильтр.
-          const period = 'day:' + d.dataset.adminActivityDay, basis = d.dataset.adminActivityBasis === 'joined' ? 'joined' : 'seen';
-          if (view.basis === basis && view.period === period) setPeriod('all');
-          else { view.basis = basis; setPeriod(period); }
-        }
+        // Повторный клик по выбранному дню снимает фильтр.
+        if (d) setPeriod(view.period === 'day:' + d.dataset.adminActivityDay ? 'all' : 'day:' + d.dataset.adminActivityDay);
         if (ev.target.closest('[data-admin-refresh]') && ctx.sync && ctx.sync.loadDevStats) ctx.sync.loadDevStats(true);
       });
       sortSel.addEventListener('change', () => { view.sort = sortSel.value; saveView(); draw(); });
-      basisSel.addEventListener('change', () => { view.basis = basisSel.value === 'joined' ? 'joined' : 'seen'; saveView(); draw(); });
+      basisSel.addEventListener('change', () => { view.basis = BASIS_IDS.includes(basisSel.value) ? basisSel.value : 'seen'; saveView(); draw(); });
       dayInput.addEventListener('change', () => setPeriod(/^\d{4}-\d{2}-\d{2}$/.test(dayInput.value) ? 'day:' + dayInput.value : 'all'));
       search.addEventListener('input', draw); only.addEventListener('change', draw);
       if (ctx.sync && ctx.sync.onChange) ctx.sync.onChange(draw);
