@@ -1669,11 +1669,11 @@ kbd {
 [data-accent="autumn"] { --primary: #9c3c22; --primary-strong: #7c2f1b; --primary-soft: #fff0e5; --primary-border: #e9c0a8; --season-art: url('../assets/season-autumn.svg'); }
 [data-accent="winter"] { --primary: #245f8c; --primary-strong: #1b4c71; --primary-soft: #eaf4fb; --primary-border: #b7d6e9; --season-art: url('../assets/season-winter.svg'); }
 [data-accent="spring"] { --primary: #a03456; --primary-strong: #80233f; --primary-soft: #fcecf1; --primary-border: #ecc1cf; --season-art: url('../assets/season-spring.svg'); }
-[data-accent="newyear"] { --primary: #a8262c; --primary-strong: #841c22; --primary-soft: #fbeeec; --primary-border: #e7c3a6; --season-art: url('../assets/season-newyear.svg'); }
+[data-accent="newyear"] { --primary: #b3122f; --primary-strong: #8a0c24; --primary-soft: #fbe9ed; --primary-border: #ebb8c4; --season-art: url('../assets/season-newyear.svg'); }
 [data-theme="dark"][data-accent="autumn"] { --primary: #f3a67e; --primary-strong: #ffc2a4; --primary-soft: #3d251c; --primary-border: #79523e; }
 [data-theme="dark"][data-accent="winter"] { --primary: #8bd2f4; --primary-strong: #b5e4fa; --primary-soft: #172d3d; --primary-border: #355d73; }
 [data-theme="dark"][data-accent="spring"] { --primary: #f3a4ba; --primary-strong: #ffc4d4; --primary-soft: #3a202e; --primary-border: #754555; }
-[data-theme="dark"][data-accent="newyear"] { --primary: #f6a39b; --primary-strong: #ffd27a; --primary-soft: #2f1d1c; --primary-border: #6f4a2e; }
+[data-theme="dark"][data-accent="newyear"] { --primary: #f58aa0; --primary-strong: #ffd27a; --primary-soft: #33161e; --primary-border: #74344a; }
 [data-accent="autumn"] body { background-image: radial-gradient(900px 520px at 8% -12%, rgba(218, 118, 53, .15), transparent 60%), radial-gradient(760px 460px at 96% 4%, rgba(195, 74, 54, .09), transparent 62%); }
 [data-accent="winter"] body { background-image: radial-gradient(900px 520px at 8% -12%, rgba(93, 169, 212, .16), transparent 60%), radial-gradient(760px 460px at 96% 4%, rgba(102, 146, 202, .10), transparent 62%); }
 [data-accent="spring"] body { background-image: radial-gradient(900px 520px at 8% -12%, rgba(230, 130, 163, .14), transparent 60%), radial-gradient(760px 460px at 96% 4%, rgba(109, 172, 118, .11), transparent 62%); }
@@ -1696,7 +1696,7 @@ kbd {
 [data-accent="autumn"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #b5502e, #8a341f); box-shadow: 0 10px 24px -14px rgba(150, 58, 31, .8); }
 [data-accent="winter"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #327cab, #245b88); box-shadow: 0 10px 24px -14px rgba(34, 94, 139, .8); }
 [data-accent="spring"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #ba4a6e, #8c294a); box-shadow: 0 10px 24px -14px rgba(151, 49, 86, .8); }
-[data-accent="newyear"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #c0352f, #8c1f25); box-shadow: 0 10px 24px -14px rgba(140, 31, 37, .8), inset 0 -2px 0 rgba(224, 177, 44, .55); }
+[data-accent="newyear"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #c8183b, #8f0e27); box-shadow: 0 10px 24px -14px rgba(143, 14, 39, .8), inset 0 -2px 0 rgba(224, 177, 44, .55); }
 
 .appearance-preview--autumn, .appearance-preview--winter, .appearance-preview--spring, .appearance-preview--newyear { position: relative; overflow: hidden; }
 .appearance-preview--autumn::after, .appearance-preview--winter::after, .appearance-preview--spring::after, .appearance-preview--newyear::after {
@@ -1706,7 +1706,7 @@ kbd {
 .appearance-preview--autumn::after { background-image: url('../assets/season-autumn.svg'); }
 .appearance-preview--winter::after { background-image: url('../assets/season-winter.svg'); }
 .appearance-preview--spring::after { background-image: url('../assets/season-spring.svg'); }
-.appearance-preview--newyear { background: linear-gradient(125deg, #a8262c, #6d1a20 55%, #1f5a37); }
+.appearance-preview--newyear { background: linear-gradient(125deg, #b3122f, #6e0a1e 55%, #1f5a37); }
 .appearance-preview--newyear::after { background-image: url('../assets/season-newyear.svg'); }
 
 /* Новый год: снег на верхнем крае блоков, рисованная гирлянда под верхней строкой
@@ -1728,7 +1728,7 @@ kbd {
 [data-accent="newyear"] .hero:not(.hero--credit) {
   --gift-v: right 191px top 0 / 28px 100% no-repeat;
   --gift-h: left 0 bottom 12px / 100% 26px no-repeat;
-  --gift-ribbon: #8f1a27;
+  --gift-ribbon: #9a1230;
   --gift-paper: #2e6a40;
   --gift-shade: rgba(14, 40, 24, .42);
   padding-bottom: 54px;
@@ -1741,7 +1741,7 @@ kbd {
     url('../assets/newyear-paper.svg') 0 0 / 88px 123px,
     var(--gift-paper);
 }
-[data-theme="dark"][data-accent="newyear"] .hero:not(.hero--credit) { --gift-ribbon: #7c1622; --gift-paper: #214d2f; --gift-shade: rgba(4, 16, 9, .55); border-color: #183a23; }
+[data-theme="dark"][data-accent="newyear"] .hero:not(.hero--credit) { --gift-ribbon: #82102a; --gift-paper: #214d2f; --gift-shade: rgba(4, 16, 9, .55); border-color: #183a23; }
 [data-accent="newyear"] .hero:not(.hero--credit) :is(.eyebrow, .hero__ring-note, .ring__label span) { color: rgba(245, 242, 232, .8); }
 [data-accent="newyear"] .hero:not(.hero--credit) .eyebrow__dot { background: #f1c75b; box-shadow: 0 0 0 4px rgba(241, 199, 91, .2); }
 [data-accent="newyear"] .hero:not(.hero--credit) .hero__module { color: #f8d9a8; }
