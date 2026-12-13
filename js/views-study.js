@@ -97,6 +97,38 @@
 
   /* ---------------------------------------------------------------- главная */
 
+  /* «Новый год»: чип в главном блоке — отсчёт до 1 января или поздравление.
+     Все даты — от today() (Date.now(), местная дата устройства), чтобы тесты могли подставить день. */
+  const today = () => new Date(Date.now());
+  // Целых дней до ближайшего 1 января: 31 декабря — 1, 1 января — 0.
+  function daysToNewYear(now) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (day.getMonth() === 0 && day.getDate() === 1) return 0;
+    return Math.round((new Date(now.getFullYear() + 1, 0, 1) - day) / 86400000);
+  }
+  function daysWord(n) {
+    const last = n % 10, tens = n % 100;
+    if (last === 1 && tens !== 11) return n + ' день';
+    if (last >= 2 && last <= 4 && (tens < 12 || tens > 14)) return n + ' дня';
+    return n + ' дней';
+  }
+  function newYearChipText(now) {
+    const month = now.getMonth(), date = now.getDate();
+    if (month === 11) return date === 31 ? 'Сегодня новогодняя ночь! Хороших праздников' : 'До Нового года ' + daysWord(daysToNewYear(now));
+    if (month !== 0) return '';
+    if (date === 1) return 'С Новым годом!';
+    if (date <= 5) return 'С Новым годом! Отдыхайте и набирайтесь сил';
+    if (date <= 7) return 'С Рождеством!';
+    return '';
+  }
+  views.newYear = { today, daysToNewYear, daysWord, chipText: newYearChipText };
+  function heroEyebrow() {
+    const eyebrow = '<span class="eyebrow"><span class="eyebrow__dot"></span>Анатомия человека · ' + esc(courseLabel()) + '</span>';
+    const chip = AT.colloquium.kind !== 'credit' && AT.game && AT.game.profile().appearance === 'newyear' ? newYearChipText(today()) : '';
+    // Чип стоит в строке с eyebrow; не поместился — уходит на скрытую вторую строку, кнопки не сдвигаются.
+    return chip ? '<div class="hero__eyebrow-row">' + eyebrow + '<span class="hero__newyear">' + esc(chip) + '</span></div>' : eyebrow;
+  }
+
   let titanIntroPlayed = false;
   let rickIntroPlayed = false;
   let breakingIntroPlayed = false;
@@ -120,7 +152,7 @@
       '<section class="hero' + (AT.colloquium.kind === 'credit' ? ' hero--credit' : '') + '">' +
       '<div class="hero__titan-media" aria-hidden="true"></div>' +
       '<div class="hero__body">' +
-      '<span class="eyebrow"><span class="eyebrow__dot"></span>Анатомия человека · ' + esc(courseLabel()) + '</span>' +
+      heroEyebrow() +
       '<h1>Анатомия</h1>' +
       '<p class="hero__module">' + esc(AT.colloquium.name) + '</p>' +
       '<div class="hero__actions">' +
