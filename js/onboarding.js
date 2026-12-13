@@ -129,7 +129,9 @@
     const histologyHome = /^#\/histology(?:\?|$)/.test(hash) && root.querySelector('.histo-hero');
     if (anatomyHome || histologyHome) { shownThisPage = true; if (observer) observer.disconnect(); open(); }
   }
-  window.MedzoTour = { open };
+  // done(): экскурсия пройдена раньше, а не на этой странице — после неё
+  // можно показывать другие подсказки (например, о настройках).
+  window.MedzoTour = { open, done: () => hasSeen() && !shownThisPage };
   observer = new MutationObserver(maybeOpen);
   observer.observe(root, {childList:true});
   window.addEventListener('hashchange', maybeOpen);

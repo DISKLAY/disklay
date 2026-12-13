@@ -1,7 +1,8 @@
 /* Existing browser audits exercise a returning visitor; the first-visit flow
    has its own isolated audit-onboarding.cjs. */
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
-const markTourSeen = () => { try { localStorage.setItem('medzo-tour-seen-v1', '1'); } catch (_) {} };
+// The one-time settings hint is treated as already shown for the same reason.
+const markTourSeen = () => { try { localStorage.setItem('medzo-tour-seen-v1', '1'); if (!localStorage.getItem('medzo-settings-tip-v1')) localStorage.setItem('medzo-settings-tip-v1', 'hint'); } catch (_) {} };
 // Audits focused on study-sync predate the oral and myology sync services.
 // Give every context in-memory defaults for them (and a stub for feedback) so
 // unrelated audits never hit the real backend; an audit's own context.route()
