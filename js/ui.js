@@ -300,6 +300,95 @@
     }
   }
 
+  /* ------------------------------------------- новогодний подарок (акция) */
+
+  // Только для этого браузера. Значения:
+  // нет — подарок здесь не выдавали (или оформление уже было куплено);
+  // 'new' — подарок выдан, окно ещё не показывали;
+  // 'shown' — окно показали, точка у «Награды» остаётся до первого визита;
+  // 'seen' — раздел «Награды» открывали: точки и окна больше не будет.
+  const GIFT_KEY = 'medzo-newyear-gift-v1';
+  const GIFT_DELAY = 600;
+  let giftTimer = null;
+
+  function giftState() {
+    try {
+      return localStorage.getItem(GIFT_KEY) || '';
+    } catch (e) {
+      return 'seen';
+    }
+  }
+
+  function setGiftState(value) {
+    try {
+      localStorage.setItem(GIFT_KEY, value);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** Точка у карточки «Новый год» и у ссылок на «Награды», пока подарок не увидели. */
+  function giftFresh() {
+    const state = giftState();
+    return state === 'new' || state === 'shown';
+  }
+
+  function updateGiftDot() {
+    const fresh = giftFresh();
+    // На телефоне ссылки скрыты в свёрнутой навигации — точка и на её кнопке.
+    const toggle = document.getElementById('courseToggle');
+    if (toggle) {
+      const dot = toggle.querySelector('.gift-dot');
+      if (fresh && !dot) toggle.insertAdjacentHTML('beforeend', '<span class="gift-dot" aria-hidden="true"></span>');
+      else if (!fresh && dot) dot.remove();
+    }
+    document.querySelectorAll('[data-sidebar-route="rewards"]').forEach((link) => {
+      let dot = link.querySelector('.gift-dot');
+      if (fresh && !dot) {
+        dot = document.createElement('span');
+        dot.className = 'gift-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        link.appendChild(dot);
+      } else if (!fresh && dot) {
+        dot.remove();
+      }
+      const label = link.textContent.trim();
+      link.setAttribute('aria-label', fresh ? label + ' (новое: подарок «Новый год»)' : label);
+    });
+  }
+
+  async function showGift() {
+    giftTimer = null;
+    const tour = window.MedzoTour;
+    if (giftState() !== 'new' || !onHomeScreen() || !tour || !tour.done() ||
+        document.querySelector('dialog[open], [aria-modal="true"]')) return;
+    if (!setGiftState('shown')) return;
+    const apply = await confirmDialog({
+      title: 'Подарок: оформление «Новый год»',
+      text: 'Дарим новогоднее оформление всем бесплатно — оно уже ваше и останется навсегда. Акция до 15 января. Оформление можно сменить в разделе «Награды».',
+      confirm: 'Применить',
+      cancel: 'Позже',
+    });
+    if (!apply) return;
+    const result = window.AT.game.selectAppearance('newyear');
+    toast(result.ok ? 'Оформление «Новый год» применено' : result.message, result.ok ? undefined : 'warn');
+    if (window.AT.rerender) window.AT.rerender();
+  }
+
+  /** При запуске: выдаёт подарок, пока идёт акция. После синхронизации страница
+   *  перезагружается, поэтому подарок возвращается, даже если облако его не знало. */
+  function claimNewYearGift() {
+    if (window.AT.game.grantNewYearGift() && giftState() === '') setGiftState('new');
+  }
+
+  /** Вызывается после каждой отрисовки страницы. */
+  function newYearGift(routeName) {
+    if (routeName === 'rewards' && giftFresh()) setGiftState('seen');
+    updateGiftDot();
+    if (!giftTimer && giftState() === 'new') giftTimer = setTimeout(showGift, GIFT_DELAY);
+  }
+
   // Метки хранятся в метаданных базы и не меняют ключ или результаты.
   function keyWarning(q, module) {
     const bank = module || window.AT.colloquium;
@@ -326,5 +415,8 @@
     confirmDialog,
     plural,
     settingsTip,
+    giftState,
+    claimNewYearGift,
+    newYearGift,
   };
 })();
