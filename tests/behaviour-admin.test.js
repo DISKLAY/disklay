@@ -119,17 +119,8 @@ test('пользователи: сортировка и фильтр по дат
     app.click('[data-admin-period="30"]');
     assert.equal(names().length, 5, 'без даты не попадает в период');
 
-    // Полоса активности: 14 дней, клик по дню — фильтр, повторный клик — снять.
-    const bars = app.$$('[data-admin-activity-day]');
-    assert.equal(bars.length, 14);
-    assert.equal(bars[13].querySelector('.admin-activity__n').textContent, '2');
-    assert.equal(bars[9].querySelector('.admin-activity__n').textContent, '1');
-    app.click(bars[9]);
-    assert.equal(names().join(), 'Недельный');
-    assert.equal(app.$('[data-admin-day]').value, bars[9].dataset.adminActivityDay, 'выбранный день виден и в поле даты');
-    assert.equal(app.$('[data-admin-activity-day].is-active').dataset.adminActivityDay, bars[9].dataset.adminActivityDay);
-    app.click('[data-admin-activity-day].is-active');
-    assert.equal(names().length, 6);
+    // Прежней полосы «последней активности» по дням больше нет — только список.
+    assert.equal(app.$$('[data-admin-activity-day]').length, 0);
 
     // Конкретный день через поле даты; пустой день объясняет, почему пусто.
     const day = app.$('[data-admin-day]');
@@ -183,7 +174,6 @@ test('пользователи: дата регистрации — перекл
     assert.equal(names().join(), 'Новичок');
     app.click('[data-admin-period="7"]');
     assert.equal(names().join(), 'Новичок,Середняк');
-    assert.equal(app.$$('[data-admin-activity-day]')[13].querySelector('.admin-activity__n').textContent, '1');
     app.click('[data-admin-period="yesterday"]');
     assert.match(app.text('[data-admin-rows]'), /никто не зарегистрировался/);
     assert.equal(JSON.parse(app.window.localStorage.getItem('medzo-admin-users-view-v1')).basis, 'joined');
@@ -205,6 +195,51 @@ test('пользователи: без created_at с сервера режим �
   try {
     await app.waitFor(() => /миграция created_at/.test(app.text('[data-admin-note]')), { message: 'подсказка про миграцию' });
     assert.match(app.text('[data-admin-rows]'), /Старый/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('пользователи: график активности по дням — ряд с сервера за 30 дней; без миграции — подсказка', async () => {
+  const key = (daysAgo) => { const d = new Date(); d.setDate(d.getDate() - daysAgo); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const days = Array.from({ length: 30 }, (_, i) => ({ day: key(29 - i), active: i === 29 ? 4 : i === 22 ? 8 : i % 5 === 0 ? 2 : 0 }));
+  const make = (activity) => functions({
+    'medzo-study-sync': (body) => {
+      if (body.action === 'get') return { revision: 0, snapshot: { schema: 1, records: {} } };
+      if (body.action === 'dev-stats') return { overview: {}, leaders: [], allRatings: [{ account_ref: 'u_x', display_name: 'Аня', score: 1, updated_at: new Date().toISOString(), in_leaderboard: false }] };
+      if (body.action === 'dev-activity') return activity ? { days: activity, timezone: 'Europe/Moscow' } : { __status: 503, body: { error: 'unavailable' } };
+      if (body.action === 'leaderboard-get') return { leaders: [], member: null };
+      if (body.action === 'histology-get') return { overrides: {} };
+      return { ok: true };
+    },
+  });
+  let f = make(days);
+  let app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  try {
+    await app.waitFor(() => app.$$('[data-admin-chart-day]').length === 30, { message: '30 столбиков' });
+    assert.ok(app.calls.some((c) => c.action === 'dev-activity'), 'ряд запрошен отдельным действием');
+    const bars = app.$$('[data-admin-chart-day]');
+    assert.equal(bars[29].dataset.adminChartDay, key(0), 'последний столбик — сегодня');
+    assert.equal(bars[29].querySelector('.admin-chart__n').textContent, '4');
+    assert.match(bars[29].title, /^Сегодня, .*: 4 чел\.$/);
+    assert.equal(bars[22].querySelector('.admin-chart__bar').style.height, '100%', 'максимум — во всю высоту');
+    assert.equal(bars[29].querySelector('.admin-chart__bar').style.height, '50%');
+    assert.ok(bars[1].classList.contains('is-empty'));
+    assert.equal(bars.filter((b) => b.querySelector('.admin-chart__label').textContent).length, 5, 'дата у каждого седьмого дня');
+    assert.match(app.text('[data-admin-chart-sum]'), /^в среднем 0,8 в день · максимум 8$/);
+    assert.match(app.$('[data-admin-chart-bars]').getAttribute('aria-label'), /максимум 8/);
+    assert.match(app.text('[data-admin-chart-note]'), /История собирается с обновления сервера/);
+    assert.equal(app.$$('[data-admin-chart] button').length, 0, 'график не фильтрует список');
+    assert.match(app.text('[data-admin-rows]'), /Аня/, 'список с последней активностью на месте');
+    assert.equal(app.text('[data-admin-th="seen"]'), 'Последняя активность');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+
+  f = make(null);
+  app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  try {
+    await app.waitFor(() => /миграция medzo_activity_days/.test(app.text('[data-admin-chart-note]')), { message: 'подсказка про миграцию' });
+    assert.equal(app.$('[data-admin-chart-bars]').hidden, true);
+    assert.match(app.text('[data-admin-rows]'), /Аня/, 'остальная статистика работает');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
