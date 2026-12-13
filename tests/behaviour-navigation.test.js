@@ -10,7 +10,7 @@ const current = (app, selector) => app.$$(selector + '[aria-current="page"]').ma
 test('выбор базы в «Базах» сохраняется, ведёт к тестам и меняет ленту тренировки', async () => {
   let app = await bootApp({ hash: '#/tests' });
   try {
-    assert.deepEqual(strip(app), ['Базы', 'Тесты', 'Экзамен', 'Навыки', 'Билеты', 'Ошибки']);
+    assert.deepEqual(strip(app), ['Базы', 'Тесты', 'Экзамен', 'Навыки', 'Билеты']);
     app.click('[data-test-base="2"]');
     // Другой банк вопросов подключается перезагрузкой страницы.
     await app.waitFor(() => app.reloadRequested, { message: 'перезагрузка' });
@@ -20,7 +20,7 @@ test('выбор базы в «Базах» сохраняется, ведёт �
     await app.waitFor(() => app.$('[data-topic-picker]'), { message: 'экран тестов' });
     assert.equal(app.window.AT.colloquium.id, '2');
     // У миологии есть экзамен (формат тестирующей системы), но нет билетов.
-    assert.deepEqual(strip(app), ['Базы', 'Тесты', 'Экзамен', 'Навыки', 'Ошибки']);
+    assert.deepEqual(strip(app), ['Базы', 'Тесты', 'Экзамен', 'Навыки']);
     assert.deepEqual(current(app, '.anatomy-training-nav a'), ['Тесты']);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
@@ -109,9 +109,9 @@ test('нижняя панель анатомии: «Статистика» вм�
     app.click('[data-mobile-nav="stats"]');
     await app.waitFor(() => app.window.location.hash === '#/stats' && app.$('.mobile-nav [aria-current="page"]')?.dataset.mobileNav === 'stats', { message: '«Статистика» открыта и отмечена' });
     assert.match(app.text('#app'), /Статистика/);
-    // «Ошибки» по-прежнему в ленте тренировки; на их экране отмечена «Тренировка».
-    await app.go('#/mistakes');
-    assert.ok(strip(app).includes('Ошибки'));
+    // Вкладки «Ошибки» нет: ошибки отрабатываются в «Тестах», отмечена «Тренировка».
+    await app.go('#/train?scope=wrong');
+    assert.ok(!strip(app).includes('Ошибки'));
     assert.equal(app.$('.mobile-nav [aria-current="page"]').dataset.mobileNav, 'tests');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }

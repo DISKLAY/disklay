@@ -49,7 +49,7 @@ test('тренировка: ответ, проверка, разбор и пер
   } finally { app.close(); }
 });
 
-test('ошибочный ответ попадает в «Ошибки» и подсвечивает пропущенные варианты', async () => {
+test('ошибочный ответ подсвечивает пропущенные варианты и отрабатывается по старой ссылке «Ошибки»', async () => {
   const app = await bootApp({ hash: '#/train' });
   try {
     app.click('[data-action="start-train"]');
@@ -65,9 +65,17 @@ test('ошибочный ответ попадает в «Ошибки» и по
     const qid = AT.currentSession().ids[0];
     assert.equal(AT.currentSession().results[qid].correct, false);
 
-    await app.go('#/mistakes');
-    const num = AT.dataset.questions.find((q) => q.id === qid).num;
-    await app.waitFor(() => app.text('#app').includes(String(num)), { message: 'вопрос в ошибках' });
+    // Старая ссылка на «Ошибки» открывает режим «Только ошибки» в «Тестах».
+    app.window.location.hash = '#/mistakes';
+    await app.waitFor(() => app.window.location.hash === '#/train?scope=wrong' && app.$('[data-scope="wrong"].is-active'), { message: 'режим «Только ошибки»' });
+    assert.match(app.text('#app'), /Доступно по текущему фильтру: 1/);
+    assert.equal(app.$('.anatomy-training-nav [aria-current="page"]').textContent, 'Тесты');
+    // Прошлый тест не закончен: «Начать новый тест» просит подтверждения.
+    app.click('[data-action="start-train"]');
+    await app.waitFor(() => app.$('.modal [data-modal="ok"]'), { message: 'подтверждение нового теста' });
+    app.click('.modal [data-modal="ok"]');
+    await app.waitFor(() => AT.currentSession() && AT.currentSession().ids.length === 1 && app.$('.runner'), { message: 'отработка ошибки' });
+    assert.deepEqual(Array.from(AT.currentSession().ids), [qid]);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
@@ -89,5 +97,20 @@ test('выбор нескольких тем в тестах не закрыва
     await app.waitFor(() => app.window.AT.currentSession());
     const AT = app.window.AT, session = AT.currentSession();
     assert.ok(session.ids.every((id) => chosen.includes(AT.dataset.questions.find((q) => q.id === id).topic)), 'только выбранные темы');
+  } finally { app.close(); }
+});
+
+test('без ошибок старая ссылка «Ошибки» не тупик: объяснение и другие режимы; статистика ведёт в тот же режим', async () => {
+  const app = await bootApp({ hash: '#/mistakes' });
+  try {
+    await app.waitFor(() => app.window.location.hash === '#/train?scope=wrong' && app.$('[data-scope="wrong"].is-active'), { message: 'режим «Только ошибки»' });
+    assert.match(app.text('#app'), /Ошибок в выбранных темах нет/);
+    assert.equal(app.$('[data-action="start-train"]').disabled, true);
+    app.click('[data-scope="smart"]');
+    await app.waitFor(() => !app.$('[data-action="start-train"]').disabled, { message: '«Умная очередь» доступна' });
+    assert.ok(!app.$$('.anatomy-training-nav a').some((a) => a.textContent === 'Ошибки'), 'вкладки «Ошибки» нет');
+    await app.go('#/stats');
+    assert.equal(app.$$('#app a[href="#/mistakes"]').length, 0);
+    assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
