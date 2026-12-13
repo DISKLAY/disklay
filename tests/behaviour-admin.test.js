@@ -119,8 +119,8 @@ test('пользователи: сортировка и фильтр по дат
     app.click('[data-admin-period="30"]');
     assert.equal(names().length, 5, 'без даты не попадает в период');
 
-    // Полоса «Последняя активность»: 14 дней, клик по дню — фильтр, повторный клик — снять.
-    const bars = app.$$('[data-admin-activity-basis="seen"]');
+    // Полоса активности: 14 дней, клик по дню — фильтр, повторный клик — снять.
+    const bars = app.$$('[data-admin-activity-day]');
     assert.equal(bars.length, 14);
     assert.equal(bars[13].querySelector('.admin-activity__n').textContent, '2');
     assert.equal(bars[9].querySelector('.admin-activity__n').textContent, '1');
@@ -130,8 +130,6 @@ test('пользователи: сортировка и фильтр по дат
     assert.equal(app.$('[data-admin-activity-day].is-active').dataset.adminActivityDay, bars[9].dataset.adminActivityDay);
     app.click('[data-admin-activity-day].is-active');
     assert.equal(names().length, 6);
-    assert.equal(app.$$('[data-admin-activity-basis="joined"]').length, 14, 'рядом — полоса регистраций');
-    assert.equal(app.$$('[data-admin-strip]').length, 3, 'три полосы: последняя активность, регистрации, активность по дням');
 
     // Конкретный день через поле даты; пустой день объясняет, почему пусто.
     const day = app.$('[data-admin-day]');
@@ -177,12 +175,6 @@ test('пользователи: дата регистрации — перекл
     assert.match(app.text('[data-admin-note]'), /Последняя активность/);
     assert.doesNotMatch(app.text('#app'), /не хранится/);
 
-    // Клик по дню в полосе «Регистрации» переключает и дату списка на регистрацию.
-    app.click(app.$$('[data-admin-activity-basis="joined"]')[13]);
-    assert.equal(app.$('[data-admin-basis]').value, 'joined');
-    assert.equal(names().join(), 'Новичок');
-    assert.equal(app.$$('[data-admin-activity-day].is-active').length, 1, 'выделен день только в своей полосе');
-    app.click('[data-admin-activity-day].is-active');
     pick('joined');
     assert.equal(names().join(), 'Новичок,Середняк,Ветеран', 'сначала недавно зарегистрированные');
     assert.equal(app.text('[data-admin-th="seen"]'), 'Регистрация');
@@ -191,7 +183,7 @@ test('пользователи: дата регистрации — перекл
     assert.equal(names().join(), 'Новичок');
     app.click('[data-admin-period="7"]');
     assert.equal(names().join(), 'Новичок,Середняк');
-    assert.equal(app.$$('[data-admin-activity-basis="joined"]')[13].querySelector('.admin-activity__n').textContent, '1');
+    assert.equal(app.$$('[data-admin-activity-day]')[13].querySelector('.admin-activity__n').textContent, '1');
     app.click('[data-admin-period="yesterday"]');
     assert.match(app.text('[data-admin-rows]'), /никто не зарегистрировался/);
     assert.equal(JSON.parse(app.window.localStorage.getItem('medzo-admin-users-view-v1')).basis, 'joined');
@@ -217,47 +209,68 @@ test('пользователи: без created_at с сервера режим �
   } finally { app.close(); }
 });
 
-test('пользователи: «Активность по дням» — третья полоса в том же формате, ряд с сервера; без миграции — подсказка', async () => {
+test('пользователи: «Дата: Активность по дням» — полоса из ряда сервера, человек под каждым своим днём; без миграции — подсказка', async () => {
   const key = (daysAgo) => { const d = new Date(); d.setDate(d.getDate() - daysAgo); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const days = Array.from({ length: 30 }, (_, i) => ({ day: key(29 - i), active: i === 29 ? 4 : i === 22 ? 8 : i === 5 ? 50 : 0 }));
-  const make = (activity) => functions({
+  const series = Array.from({ length: 30 }, (_, i) => ({ day: key(29 - i), active: i === 29 ? 2 : i === 27 ? 1 : i === 20 ? 1 : 0 }));
+  const now = new Date().toISOString();
+  const allRatings = [
+    { account_ref: 'u_aaaaaaaaaa', display_name: 'Аня', score: 30, updated_at: now, created_at: now, in_leaderboard: true },
+    { account_ref: 'u_bbbbbbbbbb', display_name: 'Борис', score: 20, updated_at: now, created_at: now, in_leaderboard: false },
+    { account_ref: 'u_cccccccccc', display_name: 'Вера', score: 10, updated_at: now, created_at: now, in_leaderboard: false },
+  ];
+  const users = [{ account_ref: 'u_aaaaaaaaaa', days: [key(9), key(2), key(0)] }, { account_ref: 'u_bbbbbbbbbb', days: [key(0)] }];
+  const make = (withUsers) => functions({
     'medzo-study-sync': (body) => {
       if (body.action === 'get') return { revision: 0, snapshot: { schema: 1, records: {} } };
-      if (body.action === 'dev-stats') return { overview: {}, leaders: [], allRatings: [{ account_ref: 'u_x', display_name: 'Аня', score: 1, updated_at: new Date().toISOString(), in_leaderboard: false }] };
-      if (body.action === 'dev-activity') return activity ? { days: activity, timezone: 'Europe/Moscow' } : { __status: 503, body: { error: 'unavailable' } };
+      if (body.action === 'dev-stats') return { overview: {}, leaders: [], allRatings };
+      if (body.action === 'dev-activity') return { days: series, users: withUsers ? users : null, timezone: 'Europe/Moscow' };
       if (body.action === 'leaderboard-get') return { leaders: [], member: null };
       if (body.action === 'histology-get') return { overrides: {} };
       return { ok: true };
     },
   });
-  let f = make(days);
-  let app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  const pick = (app, v) => { const b = app.$('[data-admin-basis]'); b.value = v; b.dispatchEvent(new app.window.Event('change', { bubbles: true })); };
+  const names = (app) => app.$$('[data-admin-rows] tr:not(.admin-day) .admin-user > span:last-child').map((x) => x.firstChild.textContent.trim());
+  let app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: make(true).handlers });
   try {
-    await app.waitFor(() => app.$$('[data-admin-chart-day]').length === 14, { message: '14 столбиков' });
-    assert.ok(app.calls.some((c) => c.action === 'dev-activity'), 'ряд запрошен отдельным действием');
-    const bars = app.$$('[data-admin-chart-day]');
-    assert.equal(bars[13].dataset.adminChartDay, key(0), 'последний столбик — сегодня');
-    assert.equal(bars[13].querySelector('.admin-activity__n').textContent, '4');
-    assert.match(bars[13].title, /^Сегодня, .*: 4 чел\.$/);
-    assert.equal(bars[6].querySelector('.admin-activity__bar').style.height, '100%', 'максимум из 14 дней — во всю высоту (день за 24 дня назад не в окне)');
-    assert.equal(bars[13].querySelector('.admin-activity__bar').style.height, '50%');
-    assert.ok(bars[0].classList.contains('is-empty'));
-    assert.match(bars[13].querySelector('.admin-activity__label').textContent, /^(пн|вт|ср|чт|пт|сб|вс)\d+$/, 'подпись как у остальных полос: день недели и число');
-    assert.match(app.$('[data-admin-activity="server"]').getAttribute('aria-label'), /— 8/);
-    assert.equal(app.$('[data-admin-chart-note]').hidden, true);
-    assert.equal(app.$$('[data-admin-strip="server"] button').length, 0, 'серверная полоса не фильтрует список');
-    assert.match(app.text('[data-admin-rows]'), /Аня/, 'список с последней активностью на месте');
-    assert.equal(app.$$('[data-admin-activity-basis="seen"]')[13].querySelector('.admin-activity__n').textContent, '1');
+    await app.waitFor(() => names(app).length === 3, { message: 'список загружен' });
+    assert.equal(app.$$('[data-admin-activity]').length, 1, 'одна полоса, как раньше');
+    assert.deepEqual(app.$$('[data-admin-basis] option').map((o) => o.textContent), ['Последняя активность', 'Регистрация', 'Активность по дням']);
+    assert.equal(app.$$('[data-admin-activity-day]')[13].querySelector('.admin-activity__n').textContent, '3', 'по последней активности сегодня все трое');
+
+    pick(app, 'daily');
+    const bars = app.$$('[data-admin-activity-day]');
+    assert.equal(bars.length, 14);
+    assert.equal(bars[13].querySelector('.admin-activity__n').textContent, '2', 'полоса — ряд с сервера');
+    assert.equal(bars[11].querySelector('.admin-activity__n').textContent, '1');
+    assert.match(app.$('[data-admin-activity]').getAttribute('aria-label'), /^Активность по дням/);
+    assert.equal(app.text('[data-admin-th="seen"]'), 'Дни активности');
+    assert.match(app.text('[data-admin-note]'), /под каждым днём/);
+    assert.deepEqual(names(app), ['Аня', 'Борис', 'Аня', 'Аня', 'Вера'], 'по дням, сначала недавние; Аня — под каждым своим днём, Вера — без активности в конце');
+    assert.deepEqual(app.$$('[data-admin-day-group]').map((g) => g.dataset.adminDayGroup), [key(0), key(2), key(9), 'none']);
+    assert.match(app.text('[data-admin-day-group="none"]'), /Нет активности за 30 дней/);
+    assert.match(app.text('[data-admin-rows]'), /3 дн\. за 30/);
+    assert.match(app.text('[data-admin-rows]'), /последний — сегодня/);
+    assert.match(app.text('[data-admin-count]'), /^Показано: 3 из 3$/, 'считаются люди, а не строки');
+
+    app.click(bars[11]);
+    assert.deepEqual(names(app), ['Аня'], 'клик по дню — кто занимался в этот день');
+    assert.equal(app.$('[data-admin-day]').value, key(2));
+    app.click('[data-admin-activity-day].is-active');
+    app.click('[data-admin-period="7"]');
+    assert.deepEqual(names(app), ['Аня', 'Борис', 'Аня'], 'за 7 дней — только дни в периоде');
+    const sort = app.$('[data-admin-sort]'); sort.value = 'score'; sort.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+    assert.deepEqual(names(app), ['Аня', 'Борис'], 'по очкам — каждый один раз');
+    assert.equal(JSON.parse(app.window.localStorage.getItem('medzo-admin-users-view-v1')).basis, 'daily', 'выбор запоминается');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 
-  f = make(null);
-  app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true), 'medzo-admin-users-view-v1': JSON.stringify({ basis: 'daily', period: 'all', sort: 'recent' }) }, functions: make(false).handlers });
   try {
-    await app.waitFor(() => /миграция medzo_activity_days/.test(app.text('[data-admin-chart-note]')), { message: 'подсказка про миграцию' });
-    assert.equal(app.$('[data-admin-activity="server"]').hidden, true);
-    assert.equal(app.$$('[data-admin-activity-basis="seen"]').length, 14, 'прежние полосы работают и без миграции');
-    assert.match(app.text('[data-admin-rows]'), /Аня/, 'остальная статистика работает');
+    await app.waitFor(() => /миграция medzo_activity_users/.test(app.text('[data-admin-note]')), { message: 'подсказка про миграцию' });
+    assert.equal(app.$$('[data-admin-activity-day]')[13].querySelector('.admin-activity__n').textContent, '2', 'полоса работает и без списка по дням');
+    pick(app, 'seen');
+    assert.equal(names(app).length, 3, 'другие режимы работают');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });

@@ -22,7 +22,7 @@ async function widget(fields) {
 
 function harness(extraEnv = {}) {
   const sessions = new Map(), overrides = new Map(), activity = new Set(), calls = [];
-  let activityDown = false;
+  let activityDown = false, activityUsersDown = false;
   let deleted = [];
   const fetchFn = async (url, opts = {}) => {
     calls.push({ url, opts });
@@ -47,6 +47,11 @@ function harness(extraEnv = {}) {
       if (activity.has(k)) return Response.json([]);
       activity.add(k); return Response.json([row]);
     }
+    if (u.pathname.endsWith('/rpc/medzo_dev_activity_users')) {
+      if (activityUsersDown) return new Response('{"message":"function does not exist"}', { status: 404 });
+      assert.deepEqual(JSON.parse(opts.body), { p_days: 30 });
+      return Response.json([{ account_ref: 'u_0123456789', days: ['2026-12-12', '2026-12-13', 'bad'] }, { account_ref: '4101', days: ['2026-12-13'] }]);
+    }
     if (u.pathname.endsWith('/rpc/medzo_dev_activity_days')) {
       assert.deepEqual(JSON.parse(opts.body), { p_days: 30 });
       return Response.json([{ day: '2026-12-12', active: '3' }, { day: '2026-12-13', active: 0 }, { day: 'bad', active: 1 }]);
@@ -69,7 +74,7 @@ function harness(extraEnv = {}) {
     body: raw !== undefined ? raw : JSON.stringify(body)
   }));
   const login = async (user) => (await (await call({ action: 'login', initData: await initData(user) })).json()).session;
-  return { call, login, overrides, sessions, calls, activity, set activityDown(v) { activityDown = v; }, get deleted() { return deleted; } };
+  return { call, login, overrides, sessions, calls, activity, set activityDown(v) { activityDown = v; }, set activityUsersDown(v) { activityUsersDown = v; }, get deleted() { return deleted; } };
 }
 
 const point = (over = {}) => ({ id: 'p1', name: 'Ядро', aliases: ['nucleus'], x: 10, y: 20, ...over });
@@ -114,7 +119,15 @@ test('ряд активности за 30 дней — только разраб
   assert.equal((await h.call({ action: 'dev-activity' }, user)).status, 403);
   const response = await h.call({ action: 'dev-activity' }, dev);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { days: [{ day: '2026-12-12', active: 3 }, { day: '2026-12-13', active: 0 }], timezone: 'Europe/Moscow' });
+  assert.deepEqual(await response.json(), {
+    days: [{ day: '2026-12-12', active: 3 }, { day: '2026-12-13', active: 0 }],
+    users: [{ account_ref: 'u_0123456789', days: ['2026-12-12', '2026-12-13'] }],
+    timezone: 'Europe/Moscow',
+  }, 'дни людей — только под обезличенным account_ref');
+  h.activityUsersDown = true;
+  const old = await (await h.call({ action: 'dev-activity' }, dev)).json();
+  assert.equal(old.users, null, 'до миграции medzo_activity_users — users: null');
+  assert.equal(old.days.length, 2, 'ряд при этом работает');
   const closed = harness({ MEDZO_DEV_IDS: undefined });
   assert.equal((await closed.call({ action: 'dev-activity' }, await closed.login(DEV))).status, 403);
 });
