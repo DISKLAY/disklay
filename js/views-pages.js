@@ -1,5 +1,5 @@
 /* ============================================================================
-   views-pages.js — ошибки, статистика, ключ ответов, настройки
+   views-pages.js — портфель, статистика, ключ ответов, настройки
    ========================================================================== */
 (function () {
   'use strict';
@@ -13,7 +13,6 @@
   const uiState = (AT.uiState = AT.uiState || {
     keySearch: '',
     keyFilter: 'all',
-    mistakesSearch: '',
     lastImport: '',
     keyByPosition: false,
   });
@@ -59,115 +58,6 @@
       });
     };
     return {title: 'Портфель избранного', html, mount};
-  };
-
-  /* ---------------------------------------------------------------- ошибки */
-
-  views.mistakes = function () {
-    const items = analytics.mistakes();
-    const q = uiState.mistakesSearch.trim().toLowerCase();
-    const list = q
-      ? items.filter((item) => item.text.toLowerCase().indexOf(q) !== -1 || String(item.num).indexOf(q) !== -1)
-      : items;
-
-    let html = '<div class="view">';
-    html += '<div class="page-head"><h1>Работа над ошибками</h1>' +
-      '<p>Вопросы, где вы ошибались и ещё не закрепили ответ двумя верными подряд.</p></div>';
-
-    if (!items.length) {
-      html += emptyState('sparkles', 'Ошибок нет',
-        'Отличная работа. Продолжайте тренировки, чтобы закрепить материал.',
-        '<a class="btn btn--primary" href="#/train">Тренироваться</a>');
-      html += '</div>';
-      return { title: 'Ошибки', html };
-    }
-
-    html += '<div class="toolbar">' +
-      '<button class="btn btn--primary" data-action="train-mistakes">' + icon('play') + 'Тренировать все (' + items.length + ')</button>' +
-      '<label class="search"><span class="search__icon">' + icon('search') + '</span>' +
-      '<input type="search" placeholder="Поиск по тексту или номеру" value="' + esc(uiState.mistakesSearch) + '" data-action="search-mistakes"></label>' +
-      '</div>';
-
-    html += '<div class="mistake-list">';
-    list.forEach((item) => {
-      const p = analytics.progressOf(item.id);
-      const answer = keyApi.forQuestion(item);
-      const topic = dataset.topic(item.topic);
-      html += '<article class="mistake">' +
-        '<div class="mistake__head"><span class="badge">№ ' + esc(item.num) + '</span>' +
-        '<span class="badge badge--soft">' + esc(topic.title) + '</span>' + keyWarningBadge(item) +
-        '<span class="mistake__stat">ошибок: ' + p.wrong + ' · попыток: ' + p.attempts + '</span></div>' +
-        '<h3 class="mistake__text">' + esc(item.text) + '</h3>' +
-        '<div class="mistake__answers">' +
-        (answer
-          ? '<span class="mistake__label">Верно:</span>' + answer.answers.map((i) =>
-            '<span class="answer-pill">' + i + '. ' + esc(item.options[i - 1]) + '</span>').join('')
-          : '<span class="muted small">Ключ для этого вопроса не заполнен</span>') +
-        '</div>' +
-        (p.lastSelected && p.lastSelected.length
-          ? '<div class="mistake__answers mistake__answers--mine"><span class="mistake__label">Вы отвечали:</span>' +
-          p.lastSelected.map((i) => '<span class="answer-pill answer-pill--muted">' + i + '. ' + esc(item.options[i - 1]) + '</span>').join('') + '</div>'
-          : '') +
-        '<div class="mistake__actions">' +
-        '<button class="btn btn--sm btn--ghost" data-action="train-one" data-qid="' + item.id + '">' + icon('play') + 'Отработать</button>' +
-        '<button class="btn btn--sm btn--ghost" data-action="mark-mastered" data-qid="' + item.id + '">' + icon('check') + 'Считаю выученным</button>' +
-        '</div></article>';
-    });
-    html += '</div>';
-
-    if (!list.length) html += '<p class="muted center">Ничего не найдено по запросу.</p>';
-    html += '</div>';
-
-    const mount = (root) => {
-      root.addEventListener('click', (e) => {
-        const el = e.target.closest('[data-action]');
-        if (!el) return;
-        const action = el.getAttribute('data-action');
-        if (action === 'train-mistakes') {
-          const ids = analytics.mistakes().map((item) => item.id);
-          if (!ids.length) return;
-          AT.startSession({ mode: 'train', ids: utils.shuffle(ids), scope: 'wrong', topicIds: ['all'], label: 'Работа над ошибками' });
-          AT.go('#/run');
-        } else if (action === 'train-one') {
-          AT.startSession({
-            mode: 'train',
-            ids: [el.getAttribute('data-qid')],
-            scope: 'single',
-            topicIds: ['all'],
-            label: 'Один вопрос',
-          });
-          AT.go('#/run');
-        } else if (action === 'mark-mastered') {
-          const qid = el.getAttribute('data-qid');
-          const state = AT.getState();
-          const p = state.progress[qid] || { attempts: 0, correct: 0, wrong: 0, streak: 0 };
-          p.streak = 2;
-          p.last = 'correct';
-          // Иначе недавняя ошибка вернула бы вопрос в «На сегодня» через 10 минут.
-          if (window.MedzoReview && p.attempts) p.srs = window.MedzoReview.mastered(p, Date.now());
-          state.progress[qid] = p;
-          AT.save(true);
-          AT.rerender();
-          toast('Вопрос убран из списка ошибок');
-        }
-      });
-
-      const search = root.querySelector('[data-action="search-mistakes"]');
-      if (search) {
-        search.addEventListener('input', () => {
-          uiState.mistakesSearch = search.value;
-          const pos = search.selectionStart;
-          AT.rerender();
-          const next = document.querySelector('[data-action="search-mistakes"]');
-          if (next) {
-            next.focus();
-            try { next.setSelectionRange(pos, pos); } catch (err) { /* ignore */ }
-          }
-        });
-      }
-    };
-
-    return { title: 'Ошибки', html, mount };
   };
 
   // Shared invitation on each subject's main screen. Participation remains opt-in.
@@ -247,7 +137,7 @@
           esc(worst.topic.title) + ' · ' + worst.accuracy + '%</span></div></div>' +
           '<a class="btn btn--ghost btn--block" href="#/train?topic=' + worst.topic.id + '">Повторить тему</a>';
       }
-      html += '<a class="btn btn--ghost btn--block" href="#/mistakes">Разобрать ошибки (' + analytics.mistakes().length + ')</a>';
+      html += '<a class="btn btn--ghost btn--block" href="#/train?scope=wrong">Разобрать ошибки (' + analytics.mistakes().length + ')</a>';
     }
     html += '</section></div>';
 

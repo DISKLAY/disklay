@@ -31,7 +31,7 @@ test('во всех коллоквиумах загружены вопросы, 
       assert.ok(key.length && key.every((value) => value >= 1 && value <= q.options.length));
       assert.equal(AT.gradeQuestion(q, key).correct, true);
     }
-    for (const view of ['dashboard', 'trainSetup', 'examSetup', 'mistakes', 'stats', 'key', 'settings']) {
+    for (const view of ['dashboard', 'trainSetup', 'examSetup', 'stats', 'key', 'settings']) {
       assert.ok(AT.views[view]().html, view + ' for ' + id);
     }
   }

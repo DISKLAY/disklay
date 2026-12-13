@@ -54,7 +54,6 @@
     exam: 'examSetup',
     run: 'run',
     summary: 'summary',
-    mistakes: 'mistakes',
     portfolio: 'portfolio',
     stats: 'stats',
     rewards: 'rewards',
@@ -231,7 +230,7 @@
       { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
       { key: 'tests', label: 'Тренировка', icon: 'train', href: '#/tests' },
       { key: 'theory', label: 'Теория', icon: 'book', href: '#/theory' },
-      // «Ошибки» остаются в ленте тренировки (Базы · Тесты · … · Ошибки).
+      // Ошибки отрабатываются в «Тестах» (режим «Только ошибки»).
       { key: 'stats', label: 'Статистика', icon: 'stats', href: '#/stats' },
     ],
     // Верхней ленты разделов у гистологии нет: здесь четыре основных режима,
@@ -308,7 +307,7 @@
     const subject = document.getElementById('contextSubject');
     const page = document.getElementById('contextPage');
     updateContextBase(route, histology);
-    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', mistakes:'Ошибки', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель'};
+    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель'};
     const histologyLabels = {setup:'Препараты', atlas:'Атлас', structures:'Структуры', theory:'Тесты по теории', errors:'Ошибки', stats:'Статистика'};
     if (route.name === 'admin') {
       const section = AT.admin && (AT.admin.get(route.params.section) || AT.admin.list()[0]);
@@ -407,13 +406,12 @@
     if (m.tickets) {
       sections.push({ key: 'tickets', label: 'Билеты', href: '#/anatomy-oral?section=tickets', match: r => r.name === 'anatomy-oral' && r.params.section === 'tickets' });
     }
-    sections.push({ key: 'mistakes', label: 'Ошибки', href: '#/mistakes' });
     return sections;
   }
   // Экраны, которые относятся к тренировке: у них общая лента разделов.
   function trainingRoute(route) {
     if (isTheoryRoute(route)) return false;
-    return ['tests', 'train', 'exam', 'mistakes', 'anatomy-skills', 'run', 'summary'].includes(route.name) ||
+    return ['tests', 'train', 'exam', 'anatomy-skills', 'run', 'summary'].includes(route.name) ||
       trainingSections().some(section => section.match && section.match(route));
   }
   function trainingNav(route) {
@@ -491,6 +489,12 @@
     lastRenderedHash = location.hash;
     const route = parseHash();
     currentRoute = route;
+    // Отдельной страницы «Ошибки» больше нет: старые ссылки и закладки ведут
+    // в «Тесты» с режимом «Только ошибки».
+    if (route.name === 'mistakes') {
+      location.replace('#/train?scope=wrong');
+      return false;
+    }
     const viewName = ROUTES[route.name] || 'notFound';
     if (viewName !== 'histology' && AT.views.histology && AT.views.histology.onLeave) AT.views.histology.onLeave();
     syncSubject(viewName === 'histology', route.params.section, viewName === 'admin');
@@ -509,11 +513,12 @@
 
     // Параметры тренировки остаются в адресе: ссылками с темой и избранным
     // можно делиться, и они переживают перезагрузку страницы.
-    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || route.params.scope === 'favorites' || route.params.scope === 'due')) {
+    const urlScope = ['favorites', 'due', 'wrong'].includes(route.params.scope) ? route.params.scope : '';
+    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || urlScope)) {
       if (route.params.topic) AT.setup.train.topics = route.params.topic === 'all' ? ['all'] : [route.params.topic];
-      if (route.params.scope === 'favorites' || route.params.scope === 'due') AT.setup.train.scope = route.params.scope;
-      // Повторение на сегодня — по всем темам базы.
-      if (route.params.scope === 'due' && !route.params.topic) AT.setup.train.topics = ['all'];
+      if (urlScope) AT.setup.train.scope = urlScope;
+      // Повторение на сегодня и работа над ошибками — по всем темам базы.
+      if ((urlScope === 'due' || urlScope === 'wrong') && !route.params.topic) AT.setup.train.topics = ['all'];
       // «Ещё порция» сверх дневной (#/train?scope=due&more=1).
       AT.setup.train.extra = route.params.scope === 'due' && route.params.more === '1';
     }

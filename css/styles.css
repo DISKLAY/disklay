@@ -1145,21 +1145,6 @@ kbd {
 .search input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
 .search input::placeholder { color: var(--muted); }
 
-.mistake-list { display: flex; flex-direction: column; gap: 10px; }
-.mistake {
-  padding: 18px 20px;
-  border-radius: var(--r-lg);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: var(--shadow-xs);
-}
-.mistake__head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-.mistake__stat { margin-left: auto; font-size: .76rem; color: var(--muted); }
-.mistake__text { font-size: 1rem; margin-bottom: 12px; }
-.mistake__answers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
-.mistake__label { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: 4px; }
-.mistake__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-
 /* ------------------------------------------------------------ статистика */
 
 .topic-progress { display: flex; flex-direction: column; gap: 16px; margin-top: 6px; }

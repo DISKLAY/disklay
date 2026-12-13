@@ -421,7 +421,7 @@
       '<div class="panel__block"><div class="panel__label">Сколько вопросов</div>' +
       limitPicker(s.limit, [10, 20, 30, 50, 0]) +
       (!available && s.scope === 'due' ? dueEmptyHint(s) :
-      '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.scope === 'favorites' ? 'Нет избранных вопросов в выбранных темах. Отметьте вопрос звёздочкой во время тренировки или в разборе.' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p>') + '</div>' +
+      '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.scope === 'favorites' ? 'Нет избранных вопросов в выбранных темах. Отметьте вопрос звёздочкой во время тренировки или в разборе.' : s.scope === 'wrong' ? 'Ошибок в выбранных темах нет: каждая уходит отсюда после двух верных ответов подряд. Попробуйте «Умную очередь».' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p>') + '</div>' +
 
       '<div class="panel__footer">' +
       '<button class="btn btn--primary btn--lg" data-action="start-train"' + (available ? '' : ' disabled') + '>' +
