@@ -357,6 +357,28 @@ test('новогодний фоновый рисунок — ёлка, шары,
   assert.match(css, /\[data-accent="newyear"\] \{[^}]*season-newyear\.svg/);
 });
 
+test('новогоднее оформление рубиново-красное, без оранжевого подтона, текст контрастный', () => {
+  const root = path.join(__dirname, '..');
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const hue = hex => { const [r, g, b] = rgb(hex), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+  const lum = hex => { const [r, g, b] = rgb(hex).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+  const light = css.match(/\[data-accent="newyear"\] \{ --primary: (#[0-9a-f]{6}); --primary-strong: (#[0-9a-f]{6}); --primary-soft: (#[0-9a-f]{6});/);
+  const dark = css.match(/\[data-theme="dark"\]\[data-accent="newyear"\] \{ --primary: (#[0-9a-f]{6});[^}]*--primary-soft: (#[0-9a-f]{6});/);
+  const button = css.match(/\[data-accent="newyear"\] \.btn--primary:not\(\.btn--credit\) \{ --btn-bg: linear-gradient\(135deg, (#[0-9a-f]{6}), (#[0-9a-f]{6})\)/);
+  const ribbon = css.match(/--gift-ribbon: (#[0-9a-f]{6});/);
+  const catalog = app({}, '1').game.appearances.newyear.color;
+  const reds = [light[1], light[2], dark[1], button[1], button[2], ribbon[1], catalog];
+  for (const color of reds) assert.ok(hue(color) >= 345 && hue(color) <= 355, color + ': оттенок ' + hue(color).toFixed(1) + '° — малиново-красный');
+  assert.ok(contrast(light[1], '#ffffff') >= 4.5 && contrast(light[1], light[3]) >= 4.5, 'светлая тема: основной цвет на белом и на мягкой подложке');
+  assert.ok(contrast(dark[1], '#111728') >= 4.5 && contrast(dark[1], dark[2]) >= 4.5, 'тёмная тема: основной цвет на поверхности и на мягкой подложке');
+  assert.ok(contrast('#ffffff', button[1]) >= 4.5 && contrast('#ffffff', button[2]) >= 4.5, 'белый текст на кнопке');
+  const files = ['css/styles.css', 'js/game.js', ...['newyear-bow.svg', 'newyear-garland.svg', 'newyear-garland-glow.svg', 'season-newyear.svg'].map(f => 'assets/' + f)];
+  for (const file of files) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /#(?:a8262c|c0352f|f6a39b|8c1f25|8f1a27|7c1622|6d1a20|c8312f|d13a34|d6372f|ff5a4e)\b/i, file + ': прежние оранжево-красные оттенки заменены');
+});
+
 test('новогоднее оформление: зимний фон, главный блок-подарок, снег на краях блоков, гирлянда под верхней строкой и иногда падающий снег', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
   for (const file of ['newyear-snowcap.svg', 'newyear-garland.svg', 'newyear-garland-glow.svg']) {
@@ -375,7 +397,7 @@ test('новогоднее оформление: зимний фон, главн
   const gift = css.match(/\[data-accent="newyear"\] \.hero:not\(\.hero--credit\) \{([^}]*)\}/);
   assert.ok(gift && /--gift-v: right 191px/.test(gift[1]) && /--gift-h: left 0 bottom 12px/.test(gift[1]), 'лента крест-накрест несимметрично: вертикальная ближе к правому краю, горизонтальная у нижнего');
   assert.ok(/--gift-paper: #2e6a40/.test(gift[1]) && /newyear-paper\.svg/.test(gift[1]), 'зелёная упаковочная бумага с узором');
-  assert.ok(/--gift-ribbon: #8f1a27/.test(gift[1]) && (gift[1].match(/linear-gradient\(var\(--gift-ribbon\), var\(--gift-ribbon\)\)/g) || []).length === 2, 'лента однотонная');
+  assert.ok(/--gift-ribbon: #9a1230/.test(gift[1]) && (gift[1].match(/linear-gradient\(var\(--gift-ribbon\), var\(--gift-ribbon\)\)/g) || []).length === 2, 'лента однотонная');
   const paper = fs.readFileSync(path.join(__dirname, '..', 'assets', 'newyear-paper.svg'), 'utf8');
   assert.match(paper, /M40 0 L80 56 L40 112 L0 56 Z/, 'ромбы');
   assert.match(paper, /stroke-dasharray/, 'пунктирная рамка ромба');
