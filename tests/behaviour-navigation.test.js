@@ -203,3 +203,14 @@ test('бейдж базы в одну строку: обрезается мно�
   assert.match(css, /\.context-nav \{ flex-wrap: nowrap; container-type: inline-size; \}/);
   assert.match(css, /@container \(max-width: 200px\) \{ \.context-nav__base \{ display: none; \} \}/);
 });
+
+test('«Награды»: подсказка раздела без устаревшей фразы о возврате валюты за усиления', async () => {
+  const app = await bootApp({ hash: '#/rewards' });
+  try {
+    await app.waitFor(() => app.$('.rewards-context'), { message: 'подсказка раздела наград' });
+    const text = app.text('.rewards-context');
+    assert.equal(text, 'Валюта, достижения, оформление и личный рейтинг общие для всех баз на этом устройстве. Самооценка без ключа не начисляет очки.');
+    assert.doesNotMatch(app.text('#app'), /усилени[яй] возвращен|по последним ценам магазина|остаток активного бонуса/i);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});

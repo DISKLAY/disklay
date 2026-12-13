@@ -23,6 +23,9 @@ const measure=page=>page.evaluate(()=>{
    await page.locator('[data-ps="start"]').click();await page.waitForSelector('.ps-pagination');
    // Второй навык: обе кнопки активны.
    await page.locator('[data-ps="next"]').click();await page.waitForFunction(()=>!document.querySelector('[data-ps="prev"]').disabled);
+   // После «Далее» вид в requestAnimationFrame переводит фокус на термин (jumpTop):
+   // ждём его, иначе на медленной машине он перехватит фокус посреди проверки ниже.
+   await page.waitForFunction(()=>document.activeElement&&document.activeElement.classList.contains('ps-term'));
    const m=await measure(page),phone=width<=700;
    assert.ok(m.overflow<=0,`${where}: горизонтальная прокрутка ${m.overflow}px`);
    assert.deepEqual(m.buttons.map(b=>b.ps),['prev','next'],where);
@@ -38,9 +41,10 @@ const measure=page=>page.evaluate(()=>{
 
    // Состояния — те же, что у остальных кнопок: кольцо фокуса с клавиатуры,
    // выключенная «Назад» на первом навыке полупрозрачна и не нажимается.
-   await page.locator('[data-ps="prev"]').focus();await page.keyboard.press('Tab');await page.keyboard.press('Shift+Tab');
-   const ring=await page.evaluate(()=>{const s=getComputedStyle(document.activeElement);return {ps:document.activeElement.dataset.ps,style:s.outlineStyle,width:s.outlineWidth};});
-   assert.deepEqual(ring,{ps:'prev',style:'solid',width:'2px'},`${where}: видимый фокус`);
+   // До «Назад» — обычными Tab от термина, как человек с клавиатуры.
+   for(let i=0;i<40&&!(await page.evaluate(()=>document.activeElement&&document.activeElement.dataset.ps==='prev'));i++)await page.keyboard.press('Tab');
+   const ring=await page.evaluate(()=>{const el=document.activeElement,s=getComputedStyle(el);return {ps:el.dataset.ps,visible:el.matches(':focus-visible'),style:s.outlineStyle,width:s.outlineWidth};});
+   assert.deepEqual(ring,{ps:'prev',visible:true,style:'solid',width:'2px'},`${where}: видимый фокус (${JSON.stringify(ring)})`);
    await page.locator('[data-ps="prev"]').click();await page.waitForFunction(()=>document.querySelector('[data-ps="prev"]').disabled);
    const disabled=await page.evaluate(()=>{const s=getComputedStyle(document.querySelector('[data-ps="prev"]'));return {opacity:s.opacity,events:s.pointerEvents};});
    assert.deepEqual(disabled,{opacity:'0.45',events:'none'},`${where}: выключенная «Назад»`);
