@@ -50,10 +50,11 @@ function functionsFetch(handlers, calls) {
  * @param {boolean} [options.seenTour] mark the first-visit tour as seen (default true)
  * @param {boolean} [options.seenSettingsHint] the one-time settings hint was already shown (default true)
  * @param {object} [options.functions] { 'medzo-study-sync': body => response, ... }
+ * @param {boolean} [options.reducedMotion] matchMedia reports prefers-reduced-motion: reduce
  * @param {boolean} [options.offline] navigator.onLine is false at start (app.setOnline() changes it)
  */
 async function bootApp(options = {}) {
-  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, functions = {}, offline = false } = options;
+  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, functions = {}, offline = false, reducedMotion = false } = options;
   let onLine = !offline;
   const errors = [], calls = [];
   let reloadRequested = false;
@@ -79,7 +80,7 @@ async function bootApp(options = {}) {
       const small = /max-width:\s*(\d+)px/;
       window.matchMedia = (query) => {
         const m = String(query).match(small);
-        const matches = phone ? (!!m && Number(m[1]) >= 390) || /coarse/.test(query) : false;
+        const matches = (reducedMotion && /prefers-reduced-motion:\s*reduce/.test(query)) || (phone ? (!!m && Number(m[1]) >= 390) || /coarse/.test(query) : false);
         return { matches, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
       };
       // Browser APIs jsdom lacks but the app relies on (sync hashing, cloning).
