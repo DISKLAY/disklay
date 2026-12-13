@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="112" viewBox="0 0 80 112">
+  <path d="M40 0 L80 56 L40 112 L0 56 Z" fill="#22553a" fill-opacity=".55"/>
+  <path d="M40 0 L80 56 L40 112 L0 56 Z" fill="none" stroke="#d4b468" stroke-opacity=".55" stroke-width=".8"/>
+  <path d="M40 12 L71.5 56 L40 100 L8.5 56 Z" fill="none" stroke="#d4b468" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="0 4.6"/>
+  <g fill="#d4b468" fill-opacity=".6">
+    <path d="M40 41 L46 49 L43 49 L48 56 L44 56 L50 64.5 L30 64.5 L36 56 L32 56 L37 49 L34 49 Z"/>
+    <rect x="38.4" y="64.5" width="3.2" height="4" rx=".6"/>
+    <path d="M40 36 L41 38.6 L43.6 38.8 L41.6 40.4 L42.3 43 L40 41.5 L37.7 43 L38.4 40.4 L36.4 38.8 L39 38.6 Z"/>
+  </g>
+  <g fill="#d4b468" fill-opacity=".55" stroke="#d4b468" stroke-opacity=".55">
+    <g transform="translate(0 0)">
+      <ellipse cx="-1" cy="1" rx="8.5" ry="3.6"/>
+      <path d="M5 0 L8.6 -7.5 L12.8 -7.6 L12.2 -5.6 L9.6 -5 L8.4 1.6 Z"/>
+      <path d="M-9.2 -.4 L-11.4 -2.2 L-10 .8 Z"/>
+      <path d="M-7.6 3 L-8.6 11 M-5 3.6 L-5.2 11 M3.4 3.6 L4 11 M6 2.6 L7.4 11" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M9.4 -7.6 L7.6 -13.6 M8.4 -10.6 L5.6 -12.4 M11.2 -7.8 L12.6 -13.8 M11.9 -10.8 L14.8 -12" fill="none" stroke-width="1.1" stroke-linecap="round"/>
+    </g><g transform="translate(80 0)">
+      <ellipse cx="-1" cy="1" rx="8.5" ry="3.6"/>
+      <path d="M5 0 L8.6 -7.5 L12.8 -7.6 L12.2 -5.6 L9.6 -5 L8.4 1.6 Z"/>
+      <path d="M-9.2 -.4 L-11.4 -2.2 L-10 .8 Z"/>
+      <path d="M-7.6 3 L-8.6 11 M-5 3.6 L-5.2 11 M3.4 3.6 L4 11 M6 2.6 L7.4 11" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M9.4 -7.6 L7.6 -13.6 M8.4 -10.6 L5.6 -12.4 M11.2 -7.8 L12.6 -13.8 M11.9 -10.8 L14.8 -12" fill="none" stroke-width="1.1" stroke-linecap="round"/>
+    </g><g transform="translate(0 112)">
+      <ellipse cx="-1" cy="1" rx="8.5" ry="3.6"/>
+      <path d="M5 0 L8.6 -7.5 L12.8 -7.6 L12.2 -5.6 L9.6 -5 L8.4 1.6 Z"/>
+      <path d="M-9.2 -.4 L-11.4 -2.2 L-10 .8 Z"/>
+      <path d="M-7.6 3 L-8.6 11 M-5 3.6 L-5.2 11 M3.4 3.6 L4 11 M6 2.6 L7.4 11" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M9.4 -7.6 L7.6 -13.6 M8.4 -10.6 L5.6 -12.4 M11.2 -7.8 L12.6 -13.8 M11.9 -10.8 L14.8 -12" fill="none" stroke-width="1.1" stroke-linecap="round"/>
+    </g><g transform="translate(80 112)">
+      <ellipse cx="-1" cy="1" rx="8.5" ry="3.6"/>
+      <path d="M5 0 L8.6 -7.5 L12.8 -7.6 L12.2 -5.6 L9.6 -5 L8.4 1.6 Z"/>
+      <path d="M-9.2 -.4 L-11.4 -2.2 L-10 .8 Z"/>
+      <path d="M-7.6 3 L-8.6 11 M-5 3.6 L-5.2 11 M3.4 3.6 L4 11 M6 2.6 L7.4 11" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M9.4 -7.6 L7.6 -13.6 M8.4 -10.6 L5.6 -12.4 M11.2 -7.8 L12.6 -13.8 M11.9 -10.8 L14.8 -12" fill="none" stroke-width="1.1" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>
