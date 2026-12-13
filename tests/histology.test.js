@@ -219,7 +219,7 @@ test('тест по одному препарату, восстановлени�
 test('гистологические ссылки доступны из меню и поддерживают историю и активную тренировку',()=>{
   const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),view=fs.readFileSync(path.join(ROOT,'js/views-histology.js'),'utf8'),drawer=fs.readFileSync(path.join(ROOT,'js/course-drawer.js'),'utf8');
   for(const section of ['setup','atlas','structures','theory','errors','stats'])assert.ok(html.includes(`data-histo-sidebar="${section}"`));
-  assert.match(view,/href="#\/histology\?section=/);assert.match(view,/lastSectionHash/);assert.match(view,/histology\.openSection/);assert.match(drawer,/histology\.openSection/);
+  const app=fs.readFileSync(path.join(ROOT,'js/app.js'),'utf8');assert.match(app,/histology: \[\s*\{ key: 'setup'[^\]]*key: 'atlas'[^\]]*key: 'structures'[^\]]*key: 'theory'[^\]]*\]/,'нижняя панель: препараты, атлас, структуры, тесты');assert.match(view,/lastSectionHash/);assert.match(view,/histology\.openSection/);assert.match(drawer,/histology\.openSection/);
   assert.match(view,/data-atlas-group/);assert.match(view,/theory-filter-slide/);assert.match(view,/Замечание к источнику/);
 });
 
@@ -352,9 +352,8 @@ test('знак микроатласа изображает гистологич�
   assert.match(css, /\.histo-hero__slide \{[^}]*width: 84px/);
 });
 
-test('верхняя лента разделов гистологии скрыта там, где видна боковая панель с теми же разделами',()=>{
-  const css=fs.readFileSync(path.join(ROOT,'css/histology.css'),'utf8');
-  assert.match(css,/@media \(min-width: 701px\) \{\s*\.histo-nav \{ display:none; \}/);
+test('верхней ленты разделов гистологии нет ни на одной ширине: разделы — в боковой и нижней панелях',()=>{
+  for(const file of ['css/histology.css','css/styles.css','js/views-histology.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT,file),'utf8'),/histo-nav|function navigation/,file);
   const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
   for(const id of ['setup','atlas','structures','theory','errors','stats']) assert.ok(html.includes('data-histo-sidebar="'+id+'"'),id);
   const styles=fs.readFileSync(path.join(ROOT,'css/styles.css'),'utf8');
