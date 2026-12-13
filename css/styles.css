@@ -1712,16 +1712,18 @@ kbd {
 /* Новый год: снег на верхнем крае блоков, рисованная гирлянда под верхней строкой
    (в тёмной теме светится) и иногда падающий снег. Всё декоративное: не ловит
    клики, при «уменьшении движения» снег не падает. */
-[data-accent="newyear"] :is(.hero, .card, .stat-card, .mode-card, .rating-invite, .game-overview, .appearance-card) { position: relative; }
+[data-accent="newyear"] :is(.hero, .card, .stat-card, .mode-card, .rating-invite, .game-overview, .appearance-card, .question, .ps-panel, .ps-card, .ps-resume, .ps-catalog, .ps-stats > div) { position: relative; }
 [data-accent="newyear"] :is(.hero, .mode-card) { overflow: visible; }
-[data-accent="newyear"] :is(.hero, .card, .stat-card, .mode-card, .rating-invite, .game-overview, .appearance-card)::before {
+/* Сугроб на карточке вопроса не закрывает тонкую полосу прогресса над ней. */
+[data-accent="newyear"] .runner .question { margin-top: 12px; }
+[data-accent="newyear"] :is(.hero, .card, .stat-card, .mode-card, .rating-invite, .game-overview, .appearance-card, .question, .ps-panel, .ps-card, .ps-resume, .ps-catalog, .ps-stats > div)::before {
   content: ""; position: absolute; z-index: 2; top: -9px; left: 14px; right: 14px; height: 16px; pointer-events: none;
   background: url('../assets/newyear-snowcap.svg') left top / 120px 16px repeat-x;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
   filter: drop-shadow(0 -1px 1px rgba(40, 62, 96, .2)) drop-shadow(0 1px 1.5px rgba(40, 62, 96, .28));
 }
-[data-theme="dark"][data-accent="newyear"] :is(.hero, .card, .stat-card, .mode-card, .rating-invite, .game-overview, .appearance-card)::before { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)) brightness(.94); }
+[data-theme="dark"][data-accent="newyear"] :is(.hero, .card, .stat-card, .mode-card, .rating-invite, .game-overview, .appearance-card, .question, .ps-panel, .ps-card, .ps-resume, .ps-catalog, .ps-stats > div)::before { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)) brightness(.94); }
 /* Главный блок — подарок, вид сверху: зелёная бумага с золотыми ромбами, оленями и ёлками, однотонная бордовая лента
    крест-накрест несимметрично (вертикальная ближе к правому краю — в промежутке между
    текстом и кольцом прогресса, горизонтальная — у нижнего края, под кнопками), бант на пересечении. */
@@ -1745,6 +1747,13 @@ kbd {
 [data-accent="newyear"] .hero:not(.hero--credit) :is(.eyebrow, .hero__ring-note, .ring__label span) { color: rgba(245, 242, 232, .8); }
 [data-accent="newyear"] .hero:not(.hero--credit) .eyebrow__dot { background: #f1c75b; box-shadow: 0 0 0 4px rgba(241, 199, 91, .2); }
 [data-accent="newyear"] .hero:not(.hero--credit) .hero__module { color: #f8d9a8; }
+/* Чип «До Нового года N дней» / поздравление (js/views-study.js) — в строке с eyebrow.
+   Высота строки та же, что у eyebrow без чипа (одна строка — 1.55rem, на телефоне eyebrow
+   в две строки), поэтому заголовок и кнопки не сдвигаются. Не поместился — переносится
+   на вторую строку нулевой высоты (отрицательный нижний отступ) и обрезается. */
+[data-accent="newyear"] .hero__eyebrow-row { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; column-gap: 12px; overflow: hidden; overflow: visible clip; }
+[data-accent="newyear"] .hero__eyebrow-row .eyebrow { min-height: 1.55rem; }
+[data-accent="newyear"] .hero__newyear { display: inline-flex; align-items: center; height: 1.25rem; margin: .15rem 0 -1.4rem; padding: 0 9px; border: 1px solid rgba(241, 199, 91, .45); border-radius: var(--r-full); background: rgba(14, 38, 22, .45); color: #f1c75b; font-size: .74rem; font-weight: 600; line-height: 1; letter-spacing: .02em; white-space: nowrap; pointer-events: none; }
 [data-accent="newyear"] .hero:not(.hero--credit) .ring__track { stroke: rgba(245, 242, 232, .2); }
 [data-accent="newyear"] .hero:not(.hero--credit) .ring__value { stroke: #f1c75b; }
 [data-accent="newyear"] .hero:not(.hero--credit) .btn--ghost { --btn-fg: #f5f2e8; --btn-border: rgba(245, 242, 232, .55); --btn-bg: rgba(20, 45, 26, .25); }
@@ -1846,6 +1855,21 @@ kbd {
   }
   [data-theme="dark"][data-accent="newyear"] body::after { filter: blur(.4px); }
 }
+/* «Леденцовый» прогресс (и полоса подборки в навыках .ps-progress): красно-белые полосы под 45° (полоса 8 px) на светлом треке,
+   в тёмной теме трек тёмный. Цветовые варианты --ok/--mid/--low не трогаются. Полосы
+   медленно сдвигаются (transform псевдоэлемента, 8 с) только без «уменьшения движения». */
+[data-accent="newyear"] :is(.progress:not(.progress--ok):not(.progress--mid):not(.progress--low), .ps-progress) { background: #f1e6e9; }
+[data-theme="dark"][data-accent="newyear"] :is(.progress:not(.progress--ok):not(.progress--mid):not(.progress--low), .ps-progress) { background: #2a1d24; }
+[data-accent="newyear"] :is(.progress:not(.progress--ok):not(.progress--mid):not(.progress--low), .ps-progress) span { position: relative; overflow: hidden; background: #fff; }
+[data-accent="newyear"] :is(.progress:not(.progress--ok):not(.progress--mid):not(.progress--low), .ps-progress) span::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -22.627px; right: 0; pointer-events: none;
+  background: repeating-linear-gradient(45deg, #b3122f 0 8px, #fff 8px 16px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-accent="newyear"] :is(.progress:not(.progress--ok):not(.progress--mid):not(.progress--low), .ps-progress) span::before { animation: newyear-candy 8s linear infinite; }
+}
+/* Сдвиг ровно на период полос по горизонтали (16 px / cos 45° ≈ 22.627 px) — шов не виден. */
+@keyframes newyear-candy { from { transform: translateX(0); } to { transform: translateX(22.627px); } }
 @keyframes newyear-snow-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 720px, 0); } }
 @keyframes newyear-snow-spells { 0% { opacity: 0; } 6%, 34% { opacity: .9; } 44%, 100% { opacity: 0; } }
 
@@ -1897,7 +1921,7 @@ kbd {
 /* Декоративные цвета следуют выбранному оформлению; цвета верных и неверных ответов остаются смысловыми. */
 [data-accent]:not([data-accent="default"]) { --violet: var(--primary); --violet-soft: var(--primary-soft); --teal: var(--primary); --teal-soft: var(--primary-soft); }
 [data-accent]:not([data-accent="default"]):not([data-accent="anime"]):not([data-accent="rickmorty"]):not([data-accent="breakingbad"]):not([data-accent="patriotic"]):not([data-accent="newyear"]) .hero:not(.hero--credit) { background: radial-gradient(520px 300px at 88% 0%, color-mix(in srgb, var(--primary) 15%, transparent), transparent 65%), radial-gradient(620px 380px at 6% 100%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 62%), var(--surface); }
-[data-accent]:not([data-accent="default"]) .progress:not(.progress--ok):not(.progress--mid):not(.progress--low) span { background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 65%, white)); }
+[data-accent]:not([data-accent="default"]):not([data-accent="newyear"]) .progress:not(.progress--ok):not(.progress--mid):not(.progress--low) span { background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 65%, white)); }
 [data-accent]:not([data-accent="default"]) .rewards-hero { background: linear-gradient(125deg, color-mix(in srgb, var(--primary) 24%, #161927), color-mix(in srgb, var(--primary) 38%, #211a2a)); }
 /* Нейтральные поверхности и подписи тоже учитывают выбранную палитру. */
 [data-accent]:not([data-accent="default"]) {
