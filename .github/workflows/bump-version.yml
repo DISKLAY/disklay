@@ -1,0 +1,53 @@
+name: Версия кэша
+
+# После мержа в main: если файлы приложения изменились после последнего
+# поднятия версии кэша (npm run check:fresh), поднимает её и открывает PR.
+# PR не мержится автоматически. Коммит бота меняет только метки ?v=, VERSION
+# и .cache-fingerprint, поэтому после его мержа проверка проходит и петли нет.
+# Нужна настройка репозитория: Settings → Actions → General →
+# «Allow GitHub Actions to create and approve pull requests».
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: bump-version
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Проверить свежесть версии кэша
+        id: fresh
+        run: |
+          if npm run check:fresh; then echo "stale=false" >> "$GITHUB_OUTPUT"; else echo "stale=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Поднять версию и открыть PR
+        if: steps.fresh.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh pr list --state open --base main --json headRefName --jq '[.[] | select(.headRefName | startswith("automation/version-bump-"))] | length')
+          if [ "$open" != "0" ]; then echo "PR с версией кэша уже открыт — ничего не делаем"; exit 0; fi
+          npm run version:bump
+          version=$(node -p "require('./scripts/bump-version.cjs').current()")
+          branch="automation/version-bump-$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          git commit -m "Версия кэша"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "Версия кэша $version" --body "Автоматическое поднятие версии кэша, смержите после проверки."

@@ -3,9 +3,17 @@
  * index.html, sw.js, js/**, css/**. Менять только этим скриптом.
  *   npm run version:bump            -> ГГГГММДД-N (N растёт в пределах дня)
  *   npm run version:bump -- 20261203-hotfix
- *   node scripts/bump-version.cjs --check   -> код 1, если метки разошлись */
+ *   node scripts/bump-version.cjs --check   -> код 1, если метки разошлись
+ *   node scripts/bump-version.cjs --fresh   -> код 1, если файлы приложения
+ *     изменились после последнего поднятия версии (npm run check:fresh)
+ *   node scripts/bump-version.cjs --write-fingerprint -> записать отпечаток
+ *     без смены версии
+ * Отпечаток (.cache-fingerprint) — sha256 файлов PRECACHE и sw.js без строки
+ * VERSION; метки ?v= заменяются заглушкой, поэтому само поднятие версии его
+ * не меняет. version:bump пересчитывает его автоматически. */
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const root = path.join(__dirname, '..');
 const STAMP = /\?v=([A-Za-z0-9._-]+)/g;
@@ -58,6 +66,46 @@ function check() {
   return problems;
 }
 
+const FINGERPRINT = '.cache-fingerprint';
+const TEXT = /\.(?:js|css|html?|json|webmanifest|svg|txt)$/i;
+const readRepo = (rel) => fs.readFileSync(path.join(root, rel));
+
+/* Файлы предзагрузки из PRECACHE в sw.js (без меток ?v=), './' — это index.html. */
+function precacheFiles(read = readRepo) {
+  const block = String(read('sw.js')).match(/const PRECACHE = \[([\s\S]*?)\];/);
+  if (!block) throw new Error('В sw.js нет списка PRECACHE');
+  const list = [...block[1].matchAll(/'([^']+)'/g)].map((m) => m[1].replace(/^\.\//, '').split('?')[0] || 'index.html');
+  return [...new Set(list)].filter((rel) => rel !== 'sw.js').sort();
+}
+
+function fingerprint(read = readRepo) {
+  const hash = crypto.createHash('sha256');
+  const normalize = (text) => text.replace(STAMP, '?v=STAMP');
+  for (const rel of precacheFiles(read)) {
+    const data = read(rel);
+    hash.update(rel + '\0').update(TEXT.test(rel) ? normalize(String(data)) : data).update('\0');
+  }
+  const sw = String(read('sw.js')).split('\n').filter((line) => !VERSION.test(line)).join('\n');
+  hash.update('sw.js\0').update(normalize(sw));
+  return hash.digest('hex');
+}
+
+function storedFingerprint() {
+  const file = path.join(root, FINGERPRINT);
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '';
+}
+
+function writeFingerprint() {
+  const value = fingerprint();
+  fs.writeFileSync(path.join(root, FINGERPRINT), value + '\n');
+  return value;
+}
+
+/* true — версия кэша свежая: содержимое не менялось после последнего поднятия. */
+function fresh(stored = storedFingerprint(), read = readRepo) {
+  return stored === fingerprint(read);
+}
+
 function bump(target) {
   const previous = current();
   const version = target || next(previous);
@@ -70,10 +118,11 @@ function bump(target) {
     if (file === 'sw.js') after = after.replace(VERSION, `const VERSION = '${version}';`);
     if (after !== before) { fs.writeFileSync(full, after); changed.push(file); }
   }
+  writeFingerprint();
   return { previous, version, changed };
 }
 
-module.exports = { files, current, stamps, next, check, bump };
+module.exports = { files, current, stamps, next, check, bump, precacheFiles, fingerprint, storedFingerprint, writeFingerprint, fresh, FINGERPRINT };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -82,6 +131,14 @@ if (require.main === module) {
       const problems = check();
       if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
       console.log('Версия фронтенда согласована: ' + current());
+    } else if (args[0] === '--fresh') {
+      if (!fresh()) {
+        console.error('Файлы приложения изменились после последнего поднятия версии кэша: запустите npm run version:bump');
+        process.exit(1);
+      }
+      console.log('Версия кэша свежая: ' + current());
+    } else if (args[0] === '--write-fingerprint') {
+      console.log('Отпечаток записан в ' + FINGERPRINT + ': ' + writeFingerprint());
     } else {
       const { previous, version, changed } = bump(args[0]);
       console.log(`${previous} → ${version}; файлов изменено: ${changed.length}`);
