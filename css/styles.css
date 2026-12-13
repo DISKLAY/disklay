@@ -2649,3 +2649,15 @@ body { container: viewport-shell / inline-size; }
 .context-nav__base[hidden] { display: none; }
 @media (max-width: 700px) { .context-nav__base { padding: 2px 8px; margin-left: 2px; } }
 @container (max-width: 200px) { .context-nav__base { display: none; } }
+
+/* Красная точка у кнопки настроек, пока их ни разу не открывали, и разовая подсказка. */
+.topbar-settings { position: relative; }
+.settings-dot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
+.settings-hint { position: fixed; z-index: 80; right: 20px; bottom: 20px; width: min(360px, calc(100% - 24px)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); animation: settings-hint-in .25s var(--ease); }
+.settings-hint__icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--primary-soft); color: var(--primary); }
+.settings-hint__body { display: grid; gap: 2px; align-content: center; }
+.settings-hint__body span { color: var(--text-2); font-size: .88rem; }
+.settings-hint__actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
+@keyframes settings-hint-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .settings-hint { animation: none; } }
+@media (max-width: 700px) { .settings-hint { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); } }

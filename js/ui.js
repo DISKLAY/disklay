@@ -206,6 +206,100 @@
     });
   }
 
+  /* --------------------------------------------- точка и подсказка настроек */
+
+  // Только для этого браузера, в облачную копию не входит. Значения:
+  // нет — настройки ещё не открывали (у кнопки красная точка);
+  // 'hint' — подсказку уже показали (точка остаётся до первого открытия);
+  // 'opened' — настройки открывали: точки и подсказки больше не будет.
+  const SETTINGS_TIP_KEY = 'medzo-settings-tip-v1';
+  const SETTINGS_LABEL = 'Открыть настройки';
+  const SETTINGS_HINT_DELAY = 1200;
+  let settingsHint = null;
+  let settingsHintTimer = null;
+
+  function settingsTipState() {
+    try {
+      return localStorage.getItem(SETTINGS_TIP_KEY) || '';
+    } catch (e) {
+      return 'opened'; // без хранилища не напоминаем при каждом заходе
+    }
+  }
+
+  function updateSettingsDot() {
+    const fresh = settingsTipState() !== 'opened';
+    document.querySelectorAll('.topbar-settings').forEach((btn) => {
+      let dot = btn.querySelector('.settings-dot');
+      if (fresh && !dot) {
+        dot = document.createElement('span');
+        dot.className = 'settings-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        btn.appendChild(dot);
+      } else if (!fresh && dot) {
+        dot.remove();
+      }
+      btn.setAttribute('aria-label', fresh ? SETTINGS_LABEL + ' (новое: настройте Medzo под себя)' : SETTINGS_LABEL);
+    });
+  }
+
+  function closeSettingsHint() {
+    clearTimeout(settingsHintTimer);
+    settingsHintTimer = null;
+    if (settingsHint) settingsHint.remove();
+    settingsHint = null;
+  }
+
+  // Подсказку показываем только на главной анатомии или гистологии, после
+  // экскурсии (и не сразу за ней) и когда не открыто другое окно.
+  function onHomeScreen() {
+    const hash = location.hash || '#/';
+    return hash === '#/' || hash === '#' || /^#\/histology(?:\?|$)/.test(hash);
+  }
+
+  function settingsHintAllowed() {
+    const tour = window.MedzoTour;
+    return onHomeScreen() && settingsTipState() === '' && !!tour && tour.done() &&
+      !document.querySelector('dialog[open], [aria-modal="true"]');
+  }
+
+  function showSettingsHint() {
+    settingsHintTimer = null;
+    if (settingsHint || !settingsHintAllowed()) return;
+    try {
+      localStorage.setItem(SETTINGS_TIP_KEY, 'hint');
+    } catch (e) {
+      return;
+    }
+    settingsHint = document.createElement('aside');
+    settingsHint.className = 'settings-hint';
+    settingsHint.setAttribute('aria-labelledby', 'settingsHintTitle');
+    settingsHint.innerHTML =
+      '<span class="settings-hint__icon">' + icon('settings') + '</span>' +
+      '<div class="settings-hint__body"><strong id="settingsHintTitle">Настройте Medzo под себя</strong>' +
+      '<span>Тема, правила проверки и другие параметры.</span></div>' +
+      '<div class="settings-hint__actions">' +
+      '<button type="button" class="btn btn--ghost btn--sm" data-settings-hint="later">Позже</button>' +
+      '<a class="btn btn--primary btn--sm" href="#/settings" data-settings-hint="open">Открыть настройки</a></div>';
+    settingsHint.addEventListener('click', (e) => {
+      if (e.target.closest('[data-settings-hint]')) closeSettingsHint();
+    });
+    document.body.appendChild(settingsHint);
+  }
+
+  /** Вызывается после каждой отрисовки страницы. */
+  function settingsTip(routeName) {
+    if (routeName === 'settings') {
+      try {
+        localStorage.setItem(SETTINGS_TIP_KEY, 'opened');
+      } catch (e) { /* ignore */ }
+    }
+    updateSettingsDot();
+    if (settingsHint && !onHomeScreen()) closeSettingsHint();
+    if (!settingsHint && !settingsHintTimer && settingsTipState() === '') {
+      settingsHintTimer = setTimeout(showSettingsHint, SETTINGS_HINT_DELAY);
+    }
+  }
+
   // Метки хранятся в метаданных базы и не меняют ключ или результаты.
   function keyWarning(q, module) {
     const bank = module || window.AT.colloquium;
@@ -231,5 +325,6 @@
     emptyState,
     confirmDialog,
     plural,
+    settingsTip,
   };
 })();

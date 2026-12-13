@@ -633,6 +633,7 @@
     document.title = viewName === 'histology' ? 'Гистология · Medzo' : viewName === 'admin' ? (result.title || 'Админ-панель') + ' · Medzo' : (result.title || 'Тренажёр') + ' · Анатомия — ' + (AT.colloquium.kind === 'credit' ? 'зачёт' : 'коллоквиум') + ' · Medzo';
     compactButtons(root);
     updateNav(route.name);
+    ui.settingsTip(route.name);
     const routeKey = route.name + ':' + JSON.stringify(route.params);
     if (routeKey !== lastRouteKey) {
       window.scrollTo(0, 0);
