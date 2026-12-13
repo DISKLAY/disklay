@@ -21,7 +21,8 @@ async function widget(fields) {
 }
 
 function harness(extraEnv = {}) {
-  const sessions = new Map(), overrides = new Map(), calls = [];
+  const sessions = new Map(), overrides = new Map(), activity = new Set(), calls = [];
+  let activityDown = false;
   let deleted = [];
   const fetchFn = async (url, opts = {}) => {
     calls.push({ url, opts });
@@ -37,6 +38,19 @@ function harness(extraEnv = {}) {
       if (opts.method === 'DELETE') { overrides.delete(q.get('slide_id').slice(3)); return Response.json([]); }
     }
     if (u.pathname.endsWith('/rpc/medzo_dev_overview')) return Response.json({ total_users: 2 });
+    if (u.pathname.endsWith('/rpc/medzo_study_sync_put')) { const b = JSON.parse(opts.body); return Response.json(b.p_expected === 99 ? { conflict: true, revision: 1 } : { conflict: false, revision: b.p_expected + 1 }); }
+    if (u.pathname.endsWith('/medzo_activity_days')) {
+      if (activityDown) return new Response('{"message":"relation does not exist"}', { status: 404 });
+      const row = JSON.parse(opts.body), k = row.user_id + '|' + row.day;
+      assert.equal(q.get('on_conflict'), 'user_id,day');
+      assert.match(opts.headers.Prefer, /resolution=ignore-duplicates/);
+      if (activity.has(k)) return Response.json([]);
+      activity.add(k); return Response.json([row]);
+    }
+    if (u.pathname.endsWith('/rpc/medzo_dev_activity_days')) {
+      assert.deepEqual(JSON.parse(opts.body), { p_days: 30 });
+      return Response.json([{ day: '2026-12-12', active: '3' }, { day: '2026-12-13', active: 0 }, { day: 'bad', active: 1 }]);
+    }
     if (u.pathname.endsWith('/rpc/medzo_leaderboard_top')) return Response.json([{ display_name: 'A', score: 10, photo: null }]);
     if (u.pathname.endsWith('/rpc/medzo_dev_all_ratings')) return Response.json([{ account_ref: 'u_abc', score: 10 }]);
     if (u.pathname.endsWith('/rpc/medzo_delete_account_data')) {
@@ -55,7 +69,7 @@ function harness(extraEnv = {}) {
     body: raw !== undefined ? raw : JSON.stringify(body)
   }));
   const login = async (user) => (await (await call({ action: 'login', initData: await initData(user) })).json()).session;
-  return { call, login, overrides, sessions, calls, get deleted() { return deleted; } };
+  return { call, login, overrides, sessions, calls, activity, set activityDown(v) { activityDown = v; }, get deleted() { return deleted; } };
 }
 
 const point = (over = {}) => ({ id: 'p1', name: 'Ядро', aliases: ['nucleus'], x: 10, y: 20, ...over });
@@ -92,6 +106,38 @@ test('статистика разработчика: 403 для остальны
   assert.equal(data.allRatings[0].account_ref, 'u_abc');
   const closed = harness({ MEDZO_DEV_IDS: undefined });
   assert.equal((await closed.call({ action: 'dev-stats' }, await closed.login(DEV))).status, 403);
+});
+
+test('ряд активности за 30 дней — только разработчику', async () => {
+  const h = harness(), dev = await h.login(DEV), user = await h.login(USER);
+  assert.equal((await h.call({ action: 'dev-activity' })).status, 401);
+  assert.equal((await h.call({ action: 'dev-activity' }, user)).status, 403);
+  const response = await h.call({ action: 'dev-activity' }, dev);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { days: [{ day: '2026-12-12', active: 3 }, { day: '2026-12-13', active: 0 }], timezone: 'Europe/Moscow' });
+  const closed = harness({ MEDZO_DEV_IDS: undefined });
+  assert.equal((await closed.call({ action: 'dev-activity' }, await closed.login(DEV))).status, 403);
+});
+
+test('синхронизация отмечает день активности не чаще раза в день; без таблицы синхронизация работает', async () => {
+  const h = harness(), first = await h.login('4101'), conflict = await h.login('4102');
+  const put = (token, revision) => h.call({ action: 'put', revision, snapshot: { schema: 1, records: {} } }, token);
+  const writes = () => h.calls.filter((c) => c.url.includes('/medzo_activity_days')).length;
+  const day = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+  assert.equal((await put(first, 0)).status, 200);
+  assert.deepEqual([...h.activity], ['4101|' + day], 'день по Москве');
+  assert.equal((await put(first, 1)).status, 200);
+  assert.equal((await put(first, 2)).status, 200);
+  assert.equal(writes(), 1, 'повторные синхронизации за день не обращаются к таблице');
+  assert.equal((await put(conflict, 99)).status, 409);
+  assert.equal(writes(), 1, 'конфликт ревизий не отмечает день');
+
+  const down = harness(), token = await down.login('4103');
+  down.activityDown = true;
+  assert.equal((await down.call({ action: 'put', revision: 0, snapshot: { schema: 1, records: {} } }, token)).status, 200, 'до миграции синхронизация не ломается');
+  down.activityDown = false;
+  assert.equal((await down.call({ action: 'put', revision: 1, snapshot: { schema: 1, records: {} } }, token)).status, 200);
+  assert.deepEqual([...down.activity], ['4103|' + day], 'после миграции день отмечается');
 });
 
 test('вход через Login Widget проверяет подпись, свежесть и набор полей', async () => {

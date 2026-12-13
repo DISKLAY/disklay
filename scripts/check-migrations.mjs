@@ -52,6 +52,9 @@ try {
       await assert.rejects(() => asRole(role, 'select * from public.medzo_feedback'), /permission denied/);
       await assert.rejects(() => asRole(role, `select public.medzo_feedback_submit('bug','текст','{}',null,'${'a'.repeat(32)}')`), /permission denied/);
       await assert.rejects(() => asRole(role, `select public.medzo_password_allow('login','student','${'a'.repeat(32)}')`), /permission denied/);
+      await assert.rejects(() => asRole(role, 'select * from public.medzo_activity_days'), /permission denied/);
+      await assert.rejects(() => asRole(role, `insert into public.medzo_activity_days values('1',current_date)`), /permission denied/);
+      await assert.rejects(() => asRole(role, 'select * from public.medzo_dev_activity_days(30)'), /permission denied/);
     }
   });
 
@@ -128,6 +131,20 @@ try {
     assert.equal(rows.find((r) => Number(r.score) === 5).display_name, null, 'имя только у участников рейтинга');
   });
 
+  await check('активность по дням: строка на аккаунт и день, ряд за 30 дней с нулями', async () => {
+    const touch = (user, shift = 0) => asRole('service_role', `insert into public.medzo_activity_days(user_id,day) values($1,(now() at time zone 'Europe/Moscow')::date - $2::int) on conflict (user_id,day) do nothing`, [user, shift]);
+    await touch('222'); await touch('222'); await touch('333'); await touch('222', 3); await touch('333', 45);
+    assert.equal(Number((await q(`select count(*) n from public.medzo_activity_days`)).rows[0].n), 4, 'повтор за день не добавляет строку');
+    const rows = (await asRole('service_role', `select day::text as day, active from public.medzo_dev_activity_days(30)`)).rows;
+    const today = (await q(`select ((now() at time zone 'Europe/Moscow')::date)::text as d`)).rows[0].d;
+    assert.equal(rows.length, 30);
+    assert.equal(rows.at(-1).day, today, 'последний день — сегодня по Москве');
+    assert.deepEqual(rows.map((r) => Number(r.active)).filter(Boolean), [1, 2], 'день 45 назад не входит в 30 дней');
+    assert.equal(Number(rows[26].active), 1);
+    assert.equal((await asRole('service_role', 'select count(*) n from public.medzo_dev_activity_days(1000)')).rows[0].n, '90', 'не больше 90 дней');
+    await assert.rejects(() => touch('999'), /foreign key/, 'только для существующих аккаунтов');
+  });
+
   await check('удаление данных стирает всё по пользователю и не трогает других', async () => {
     const pid = 'p_12345678-1234-4234-8234-123456789abc';
     await q(`insert into public.medzo_password_accounts(username,account_id,internal_email,display_name,provider_id,state,telegram_id)
@@ -136,6 +153,7 @@ try {
     await asRole('service_role', `select public.medzo_study_sync_put('111',1,$1)`, [JSON.stringify(snapshot(1, 1))]);
     await asRole('service_role', `insert into public.medzo_study_sessions(session_hash,user_id,expires_at) values(repeat('a',64),'111',now()+interval '1 day'),(repeat('b',64),'222',now()+interval '1 day'),(repeat('c',64),$1,now()+interval '1 day')`, [pid]);
     await asRole('service_role', `insert into public.medzo_profile_photos(user_id,jpeg_base64) values('111','AAAA')`);
+    await asRole('service_role', `insert into public.medzo_activity_days(user_id,day) values('111',current_date)`);
     await asRole('service_role', `select public.medzo_oral_sync_put('111',0,'{"schema":1,"tickets":{},"cards":{}}')`);
     await asRole('service_role', `select public.medzo_myology_sync_put('111',0,'{"schema":1,"skills":{},"questions":{}}')`);
     await asRole('service_role', `select public.medzo_delete_account_data('111')`);
@@ -145,6 +163,8 @@ try {
     assert.equal(await count(`select count(*) n from public.medzo_oral_sync where user_id='111'`), 0);
     assert.equal(await count(`select count(*) n from public.medzo_myology_sync where user_id='111'`), 0);
     assert.equal(await count(`select count(*) n from public.medzo_profile_photos where user_id='111'`), 0);
+    assert.equal(await count(`select count(*) n from public.medzo_activity_days where user_id='111'`), 0);
+    assert.ok(await count(`select count(*) n from public.medzo_activity_days where user_id='222'`) > 0, 'дни других аккаунтов на месте');
     assert.equal(await count(`select count(*) n from public.medzo_leaderboard_members where user_id='111'`), 0);
     assert.equal(await count(`select count(*) n from public.medzo_study_sessions where user_id='111'`), 0);
     assert.equal(await count(`select count(*) n from public.medzo_password_accounts where telegram_id='111'`), 0, 'привязка Telegram снята');
