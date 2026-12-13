@@ -295,7 +295,7 @@ test('верные ответы и завершённые прохождения
 });
 
 test('сезонные оформления покупаются, сохраняются и доступны во всех базах', () => {
-  for (const id of ['autumn', 'winter', 'spring']) {
+  for (const id of ['autumn', 'winter', 'newyear', 'spring']) {
     const storage = {};
     let AT = app(storage, '1');
     assert.equal(AT.game.appearances[id].price, 1500);
@@ -314,7 +314,7 @@ test('сезонные оформления покупаются, сохраня
 
 test('сезонные рисунки локальны, статичны и доступны в обеих темах', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
-  for (const id of ['autumn', 'winter', 'spring']) {
+  for (const id of ['autumn', 'winter', 'newyear', 'spring']) {
     const image = fs.readFileSync(path.join(__dirname, '..', 'assets', 'season-' + id + '.svg'), 'utf8');
     assert.match(image, /<svg\b/);
     assert.match(image, /<use\b/);
@@ -322,6 +322,74 @@ test('сезонные рисунки локальны, статичны и до
     assert.match(css, new RegExp('data-theme="dark"\\]\\[data-accent="' + id + '"'));
     assert.match(css, new RegExp('appearance-preview--' + id));
   }
+});
+
+test('новогоднее оформление: в каталоге среди сезонных, выбирается и сохраняется, остальные не изменились', () => {
+  const storage = {}; let AT = app(storage, '1');
+  const ids = Object.keys(AT.game.appearances);
+  assert.deepEqual(ids, ['default', 'ocean', 'ruby', 'amber', 'autumn', 'winter', 'newyear', 'spring', 'anime', 'rickmorty', 'breakingbad', 'patriotic'], 'встало после «Зимы», порядок прочих прежний');
+  const style = AT.game.appearances.newyear;
+  assert.equal(style.title, 'Новый год');
+  assert.match(style.description, /Ёлка/);
+  assert.equal(style.price, 1500);
+  assert.notEqual(style.premium, true, 'сезонное, не «особое»');
+  assert.deepEqual({ ...AT.game.appearances.winter }, { title: 'Зима', description: 'Морозные оттенки и снежинки.', price: 1500, color: '#316f9e' });
+  let html = AT.views.rewards().html;
+  assert.match(html, /appearance-preview--newyear/);
+  assert.match(html, /Новый год/);
+  assert.equal(AT.game.selectAppearance('newyear').ok, false, 'до покупки не выбирается');
+  AT.game.ensure().coins = 1500;
+  assert.equal(AT.game.buyAppearance('newyear', {'1': 1500}).ok, true);
+  assert.equal(AT.game.profile().appearance, 'newyear');
+  assert.equal(JSON.parse(storage['anatomy-colloquium-rewards-shared-v1']).appearance, 'newyear', 'выбор в общем ключе наград');
+  AT = app(storage, 'credit-2');
+  assert.equal(AT.game.profile().appearance, 'newyear', 'сохраняется после перезапуска и в другой базе');
+  assert.equal(AT.game.selectAppearance('default').ok, true);
+  assert.equal(AT.game.selectAppearance('newyear').ok, true);
+  assert.equal(AT.game.profile().appearance, 'newyear');
+});
+
+test('новогодний фоновый рисунок — ёлка, шары, гирлянда и подарки, без снежинок', () => {
+  const image = fs.readFileSync(path.join(__dirname, '..', 'assets', 'season-newyear.svg'), 'utf8');
+  for (const part of ['bulb', 'ball', 'tree', 'gift']) assert.match(image, new RegExp('id="' + part + '"'));
+  assert.doesNotMatch(image, /snow/i);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
+  assert.match(css, /\[data-accent="newyear"\] \{[^}]*season-newyear\.svg/);
+});
+
+test('новогоднее оформление: зимний фон, главный блок-подарок, снег на краях блоков, гирлянда под верхней строкой и иногда падающий снег', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
+  for (const file of ['newyear-snowcap.svg', 'newyear-garland.svg', 'newyear-garland-glow.svg']) {
+    const image = fs.readFileSync(path.join(__dirname, '..', 'assets', file), 'utf8');
+    assert.match(image, /<svg\b/);
+    assert.doesNotMatch(image, /<(?:script|animate|foreignObject)\b|https?:\/\/(?!www\.w3\.org)/i, file + ': статичный локальный рисунок');
+    assert.match(css, new RegExp(file.replace('.', '\\.')), file + ' подключён');
+  }
+  const cap = css.match(/\[data-accent="newyear"\] :is\([^)]*\.hero[^)]*\.stat-card[^)]*\)::before \{([^}]*)\}/);
+  assert.ok(cap && /newyear-snowcap\.svg/.test(cap[1]) && /pointer-events: none/.test(cap[1]), 'снег на верхнем крае блоков не ловит клики');
+  assert.ok(fs.statSync(path.join(__dirname, '..', 'assets', 'newyear-background.webp')).size > 10000, 'фон хранится локально');
+  assert.match(css, /\[data-accent="newyear"\] body::before \{[^}]*pointer-events: none[^}]*url\('\.\.\/assets\/newyear-background\.webp'\) center \/ cover no-repeat/, 'зимний пейзаж — фон на весь экран');
+  assert.match(css, /\[data-theme="dark"\]\[data-accent="newyear"\] body::before \{[^}]*linear-gradient\(rgba\(10,12,26,[^}]*newyear-background\.webp/, 'в тёмной теме фон приглушён');
+  const bow = fs.readFileSync(path.join(__dirname, '..', 'assets', 'newyear-bow.svg'), 'utf8');
+  assert.match(bow, /<svg\b/); assert.doesNotMatch(bow, /<script\b|https?:\/\/(?!www\.w3\.org)/i);
+  const gift = css.match(/\[data-accent="newyear"\] \.hero:not\(\.hero--credit\) \{([^}]*)\}/);
+  assert.ok(gift && /--gift-v: right 191px/.test(gift[1]) && /--gift-h: left 0 bottom 12px/.test(gift[1]), 'лента крест-накрест несимметрично: вертикальная ближе к правому краю, горизонтальная у нижнего');
+  assert.ok(/--gift-paper: #2e6a40/.test(gift[1]) && /newyear-paper\.svg/.test(gift[1]), 'зелёная упаковочная бумага с узором');
+  assert.ok(/--gift-ribbon: #8f1a27/.test(gift[1]) && (gift[1].match(/linear-gradient\(var\(--gift-ribbon\), var\(--gift-ribbon\)\)/g) || []).length === 2, 'лента однотонная');
+  const paper = fs.readFileSync(path.join(__dirname, '..', 'assets', 'newyear-paper.svg'), 'utf8');
+  assert.match(paper, /M40 0 L80 56 L40 112 L0 56 Z/, 'ромбы');
+  assert.match(paper, /stroke-dasharray/, 'пунктирная рамка ромба');
+  assert.doesNotMatch(paper, /<script\b|https?:\/\/(?!www\.w3\.org)/i);
+  assert.match(css, /\[data-accent="newyear"\] \.hero:not\(\.hero--credit\)::after \{[^}]*newyear-bow\.svg/, 'бант на пересечении лент');
+  assert.match(css, /:not\(\[data-accent="newyear"\]\) \.hero:not\(\.hero--credit\) \{/, 'общий фон главного блока не перекрывает упаковку');
+  const garland = css.match(/\[data-accent="newyear"\] \.topbar::after \{([^}]*)\}/);
+  assert.ok(garland && /newyear-garland\.svg/.test(garland[1]) && /pointer-events: none/.test(garland[1]), 'гирлянда под верхней строкой');
+  assert.match(css, /\[data-theme="dark"\]\[data-accent="newyear"\] \.topbar::after \{[^}]*newyear-garland-glow\.svg/, 'в тёмной теме гирлянда светится');
+  const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{\n  \/\* Снег идёт[\s\S]*?\n\}\n/);
+  assert.ok(motion, 'падающий снег только без «уменьшения движения»');
+  assert.match(motion[0], /\[data-accent="newyear"\] body::after \{[^}]*pointer-events: none[^}]*animation: newyear-snow-fall [^,]+, newyear-snow-spells/);
+  assert.match(css, /@keyframes newyear-snow-spells \{ 0% \{ opacity: 0; \}[^}]*\}[^}]*100% \{ opacity: 0; \} \}/, 'снег идёт иногда: в цикле есть пауза');
+  for (const id of ['autumn', 'winter', 'spring', 'anime']) assert.doesNotMatch(css, new RegExp('\\[data-accent="' + id + '"\\][^{]*body::after'), id + ' без падающего снега');
 });
 
 test('аниме покупается за 1500 через общую оплату', () => {
@@ -336,15 +404,15 @@ test('аниме покупается за 1500 через общую оплат
 });
 
 test('достижение за все доступные оформления учитывает покупку аниме и сохраняется между базами', () => {
-  const purchases = {ocean:true, ruby:true, amber:true, autumn:true, winter:true, spring:true, rickmorty:true, breakingbad:true, patriotic:true};
+  const purchases = {ocean:true, ruby:true, amber:true, autumn:true, winter:true, newyear:true, spring:true, rickmorty:true, breakingbad:true, patriotic:true};
   const storage = {'anatomy-colloquium-rewards-shared-v1': JSON.stringify({appearances:purchases, achievements:{}})};
   let AT = app(storage, '1'); let badge = AT.game.achievements().find(a => a.id === 'absolute-collector');
-  assert.equal(badge.absolute, true); assert.equal(badge.goal, 10); assert.equal(badge.current, 9); assert.equal(badge.unlocked, false);
+  assert.equal(badge.absolute, true); assert.equal(badge.goal, 11); assert.equal(badge.current, 10); assert.equal(badge.unlocked, false);
   AT.game.ensure().coins = 2500; AT.save(true);
   AT = app(storage, '2'); AT.game.ensure().coins = 2500; AT.save(true);
   assert.equal(AT.game.buyAppearance('anime', {'1':2500, '2':2500}).ok, true);
   badge = AT.game.achievements().find(a => a.id === 'absolute-collector');
-  assert.equal(badge.current, 10); assert.equal(badge.unlocked, true);
+  assert.equal(badge.current, 11); assert.equal(badge.unlocked, true);
   AT.resetProgress(); AT = app(storage, 'credit-1');
   assert.equal(AT.game.achievements().find(a => a.id === 'absolute-collector').unlocked, true);
 });
@@ -798,7 +866,7 @@ test('оформления сериалов покупаются из общег
 test('ранее полученное достижение коллекционера сохраняется после расширения магазина', () => {
   const storage = {'anatomy-colloquium-rewards-shared-v1': JSON.stringify({achievements:{'absolute-collector':123}, appearances:{anime:true}})};
   const badge = app(storage).game.achievements().find(a => a.id === 'absolute-collector');
-  assert.equal(badge.goal, 10); assert.equal(badge.unlocked, true);
+  assert.equal(badge.goal, 11); assert.equal(badge.unlocked, true);
 });
 
 

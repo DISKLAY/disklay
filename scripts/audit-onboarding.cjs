@@ -33,7 +33,7 @@ const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
    const another=await ctx.newPage();await another.goto(base+'#/');assert.equal(await another.locator('dialog.tour[open]').count(),0);await another.close();
    assert.deepEqual(errors,[]);await ctx.close();console.log(`${width}/${theme}: tour, replay and persistence OK`);
   }
-  for(const theme of ['light','dark'])for(const appearance of ['default','ocean','ruby','amber','autumn','winter','spring','anime','rickmorty','breakingbad','patriotic']) {
+  for(const theme of ['light','dark'])for(const appearance of ['default','ocean','ruby','amber','autumn','winter','newyear','spring','anime','rickmorty','breakingbad','patriotic']) {
    const p=await browser.newPage({viewport:{width:390,height:800},reducedMotion:'reduce'});
    await p.addInitScript(({theme,appearance})=>{localStorage.setItem('anatomy-colloquium-theme',theme);localStorage.setItem('anatomy-colloquium-rewards-shared-v1',JSON.stringify({appearance,appearances:{[appearance]:true}}));},{theme,appearance});
    await p.goto(base+'#/');const tour=p.locator('dialog.tour');await tour.waitFor({state:'visible'});
