@@ -231,3 +231,28 @@ test('главная: в «Режимах» нет «Портфеля», он о
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
+
+test('гистология: верхней ленты разделов нет; нижняя панель — препараты, атлас, структуры, тесты', async () => {
+  for (const phone of [true, false]) {
+    const app = await bootApp({ hash: '#/histology', phone });
+    try {
+      await app.waitFor(() => app.$('.histo-view'), { message: 'экран гистологии' });
+      assert.equal(app.$('.histo-nav'), null, (phone ? 'телефон' : 'ПК') + ': ленты нет');
+      const items = () => app.$$('[data-mobile-nav]').filter((a) => !a.hidden);
+      assert.deepEqual(items().map((a) => a.dataset.mobileNav), ['setup', 'atlas', 'structures', 'theory']);
+      assert.deepEqual(items().map((a) => a.textContent), ['Препараты', 'Атлас', 'Структуры', 'Тесты']);
+      assert.equal(app.$('[data-mobile-nav].is-active').dataset.mobileNav, 'setup');
+      app.click('[data-mobile-nav="structures"]');
+      await app.waitFor(() => app.window.location.hash === '#/histology?section=structures' && app.$('[data-histo="structure-start"]'), { message: 'структуры' });
+      assert.equal(app.$('[data-mobile-nav].is-active').dataset.mobileNav, 'structures');
+      assert.equal(app.$('.histo-nav'), null);
+      // «Ошибки» и «Статистика» — в боковой панели; в нижней ничего не подсвечено.
+      app.click('[data-histo-sidebar="errors"]');
+      await app.waitFor(() => app.window.location.hash === '#/histology?section=errors', { message: 'ошибки' });
+      await app.settle();
+      assert.equal(app.$('[data-mobile-nav].is-active'), null);
+      assert.ok(app.$('[data-histo-sidebar="stats"]'));
+      assert.deepEqual(app.errors, []);
+    } finally { app.close(); }
+  }
+});

@@ -234,11 +234,13 @@
       // «Ошибки» остаются в ленте тренировки (Базы · Тесты · … · Ошибки).
       { key: 'stats', label: 'Статистика', icon: 'stats', href: '#/stats' },
     ],
+    // Верхней ленты разделов у гистологии нет: здесь четыре основных режима,
+    // «Ошибки» и «Статистика» — в боковой панели.
     histology: [
       { key: 'setup', label: 'Препараты', icon: 'slide', href: '#/histology?section=setup' },
       { key: 'atlas', label: 'Атлас', icon: 'atlas', href: '#/histology?section=atlas' },
-      { key: 'errors', label: 'Ошибки', icon: 'mistakes', href: '#/histology?section=errors' },
-      { key: 'stats', label: 'Статистика', icon: 'stats', href: '#/histology?section=stats' },
+      { key: 'structures', label: 'Структуры', icon: 'structures', href: '#/histology?section=structures' },
+      { key: 'theory', label: 'Тесты', icon: 'book', href: '#/histology?section=theory' },
     ],
   };
 
@@ -261,7 +263,7 @@
     // карточки и билеты, поэтому он не подсвечивает «Тренировку».
     const theoryRoute = isTheoryRoute(route);
     const active = adminItems ? (route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview') : histology
-      ? (items.some(item => item.key === route.params.section) ? route.params.section : 'setup')
+      ? (route.params.section || 'setup')
       : (theoryRoute ? 'theory' : trainingRoute(route) ? 'tests' : route.name);
     const links = document.querySelectorAll('[data-mobile-nav]');
     links.forEach((link, i) => { link.hidden = i >= items.length; });

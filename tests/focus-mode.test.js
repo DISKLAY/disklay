@@ -203,7 +203,7 @@ test('подключение и стили: скрипт на странице �
   const css = read('css/styles.css');
   assert.match(html, /<script src="js\/focus-mode\.js\?v=/);
   assert.match(sw, /'\.\/js\/focus-mode\.js\?v=/);
-  for (const sel of ['.topbar', '.context-nav', '.mobile-nav', '.footer', '.course-sidebar', '.anatomy-training-nav', '.oral-head', '.histo-nav', '.histo-back', '.ps-run-top .ps-back']) {
+  for (const sel of ['.topbar', '.context-nav', '.mobile-nav', '.footer', '.course-sidebar', '.anatomy-training-nav', '.oral-head', '.histo-back', '.ps-run-top .ps-back']) {
     assert.ok(css.includes('html.focus-mode ' + sel), 'скрыто: ' + sel);
   }
   assert.match(css, /\.focus-bar \{/);

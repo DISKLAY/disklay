@@ -52,12 +52,15 @@ const chromium = {
     return browser;
   }
 };
-/* Раздел гистологии. На телефоне (до 700px) — вкладка в ленте .histo-nav,
-   на ПК и планшете лента скрыта (PR #75), и тот же раздел открывается из
-   боковой панели [data-histo-sidebar]. Кликаем то, что видно на этой ширине:
-   так аудит проверяет настоящий путь пользователя, а не скрытый элемент. */
+/* Раздел гистологии — тем путём, который виден на этой ширине. На ПК и
+   планшете — боковая панель [data-histo-sidebar]. На телефоне (до 700px) —
+   нижняя панель (Препараты, Атлас, Структуры, Тесты), а «Ошибки» и
+   «Статистика» — в боковой панели, которую сначала раскрывает язычок. */
 async function openHistologySection(page, section) {
-  await page.locator(`.histo-nav [data-histo="section"][data-value="${section}"]:visible, [data-histo-sidebar="${section}"]:visible`).first().click();
+  const visible = page.locator(`[data-mobile-nav="${section}"]:visible, [data-histo-sidebar="${section}"]:visible`).first();
+  if (await visible.count()) { await visible.click(); return; }
+  await page.locator('#courseToggle').click();
+  await page.locator(`[data-histo-sidebar="${section}"]:visible`).click();
 }
 
 module.exports = {chromium, openHistologySection};

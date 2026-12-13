@@ -8,9 +8,9 @@ const path = require('node:path');
 const dir = path.join(__dirname, '..', 'scripts');
 const audits = fs.readdirSync(dir).filter((f) => /^audit-.*\.cjs$/.test(f) && f !== 'audit-browser.cjs');
 
-test('аудиты открывают разделы гистологии через openHistologySection, а не скрытую на ПК ленту', () => {
-  // Лента .histo-nav на ширине больше 700px скрыта (css/histology.css). Прямой клик
-  // по [data-histo="section"] на ПК — таймаут «element is not visible».
+test('аудиты открывают разделы гистологии через openHistologySection', () => {
+  // Верхней ленты разделов гистологии нет: путь к разделу зависит от ширины
+  // (нижняя панель на телефоне, боковая панель на ПК), это знает только хелпер.
   for (const file of audits) {
     const src = fs.readFileSync(path.join(dir, file), 'utf8');
     const direct = src.split('\n').filter((l) => /data-histo=\\?["']section\\?["']/.test(l) && /\.click\(/.test(l));
@@ -19,9 +19,9 @@ test('аудиты открывают разделы гистологии чер
     assert.deepEqual(unsafe, [], `${file}: используйте openHistologySection(page, раздел)`);
   }
   const helper = fs.readFileSync(path.join(dir, 'audit-browser.cjs'), 'utf8');
-  assert.match(helper, /\[data-histo-sidebar="\$\{section\}"\]:visible/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'css', 'histology.css'), 'utf8'), /@media \(min-width: 701px\) \{\s*\.histo-nav \{ display:none; \}/,
-    'если порог скрытия ленты поменялся — поправьте openHistologySection');
+  assert.match(helper, /\[data-mobile-nav="\$\{section\}"\]:visible, \[data-histo-sidebar="\$\{section\}"\]:visible/);
+  assert.match(helper, /#courseToggle/, '«Ошибки» и «Статистика» на телефоне — через раскрытую боковую панель');
+  for (const file of audits.concat('audit-browser.cjs')) assert.doesNotMatch(fs.readFileSync(path.join(dir, file), 'utf8'), /histo-nav/, file + ': ленты .histo-nav больше нет');
 });
 
 test('run-audits показывает причину падения, а не только журнал повторов Playwright', () => {
