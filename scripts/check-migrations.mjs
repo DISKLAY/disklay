@@ -55,6 +55,7 @@ try {
       await assert.rejects(() => asRole(role, 'select * from public.medzo_activity_days'), /permission denied/);
       await assert.rejects(() => asRole(role, `insert into public.medzo_activity_days values('1',current_date)`), /permission denied/);
       await assert.rejects(() => asRole(role, 'select * from public.medzo_dev_activity_days(30)'), /permission denied/);
+      await assert.rejects(() => asRole(role, 'select * from public.medzo_dev_activity_users(30)'), /permission denied/);
     }
   });
 
@@ -142,6 +143,15 @@ try {
     assert.deepEqual(rows.map((r) => Number(r.active)).filter(Boolean), [1, 2], 'день 45 назад не входит в 30 дней');
     assert.equal(Number(rows[26].active), 1);
     assert.equal((await asRole('service_role', 'select count(*) n from public.medzo_dev_activity_days(1000)')).rows[0].n, '90', 'не больше 90 дней');
+    const users = (await asRole('service_role', `select account_ref, days::text[] as days from public.medzo_dev_activity_users(30)`)).rows;
+    const refs = Object.fromEntries((await asRole('service_role', 'select account_ref, score from public.medzo_dev_all_ratings()')).rows.map((r) => [r.account_ref, true]));
+    assert.equal(users.length, 2, 'по строке на аккаунт с активностью');
+    assert.ok(users.every((u) => refs[u.account_ref]), 'тот же account_ref, что в списке аккаунтов');
+    assert.ok(users.every((u) => !/222|333/.test(u.account_ref)), 'user_id наружу не выходит');
+    const days = users.map((u) => u.days.length).sort();
+    assert.deepEqual(days, [1, 2], 'у 222 — сегодня и 3 дня назад, у 333 — только сегодня (45 дней назад вне окна)');
+    const two = users.find((u) => u.days.length === 2).days;
+    assert.equal(two[1], today, 'дни по возрастанию, последний — сегодня');
     await assert.rejects(() => touch('999'), /foreign key/, 'только для существующих аккаунтов');
   });
 
