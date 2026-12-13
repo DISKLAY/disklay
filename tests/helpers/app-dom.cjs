@@ -48,11 +48,12 @@ function functionsFetch(handlers, calls) {
  * @param {object} [options.storage]   localStorage entries set before any script runs
  * @param {boolean} [options.phone]    matchMedia reports a phone (focus mode etc.)
  * @param {boolean} [options.seenTour] mark the first-visit tour as seen (default true)
+ * @param {boolean} [options.seenSettingsHint] the one-time settings hint was already shown (default true)
  * @param {object} [options.functions] { 'medzo-study-sync': body => response, ... }
  * @param {boolean} [options.offline] navigator.onLine is false at start (app.setOnline() changes it)
  */
 async function bootApp(options = {}) {
-  const { hash = '#/', storage = {}, phone = false, seenTour = true, functions = {}, offline = false } = options;
+  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, functions = {}, offline = false } = options;
   let onLine = !offline;
   const errors = [], calls = [];
   let reloadRequested = false;
@@ -73,6 +74,7 @@ async function bootApp(options = {}) {
     resources: { interceptors: [requestInterceptor((request) => (request.url.startsWith(ORIGIN) ? staticResponse(request.url) : new Response('', { status: 204 })))] },
     beforeParse(window) {
       if (seenTour) window.localStorage.setItem('medzo-tour-seen-v1', '1');
+      if (seenSettingsHint) window.localStorage.setItem('medzo-settings-tip-v1', 'hint');
       for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
       const small = /max-width:\s*(\d+)px/;
       window.matchMedia = (query) => {
@@ -122,7 +124,7 @@ async function bootApp(options = {}) {
       for (let i = 0; i < window.localStorage.length; i++) { const key = window.localStorage.key(i); saved[key] = window.localStorage.getItem(key); }
       const next = window.location.hash || '#/';
       window.close();
-      return bootApp({ ...options, hash: next, storage: saved, seenTour: false, offline: !onLine });
+      return bootApp({ ...options, hash: next, storage: saved, seenTour: false, seenSettingsHint: false, offline: !onLine });
     },
     $: (selector) => window.document.querySelector(selector),
     $$: (selector) => Array.from(window.document.querySelectorAll(selector)),
