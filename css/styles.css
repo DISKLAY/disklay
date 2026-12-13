@@ -1760,14 +1760,56 @@ kbd {
   [data-accent="newyear"] .hero:not(.hero--credit) .hero__body { padding-right: 26px; }
   [data-accent="newyear"] .hero:not(.hero--credit)::after { inset: auto -9px -6px auto; width: 76px; height: 59px; }
 }
-[data-accent="newyear"] .topbar::after {
-  content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 3px); height: 26px; pointer-events: none;
-  background: url('../assets/newyear-garland.svg') left top / 168px 30px repeat-x;
+/* Гирлянда под шапкой (элемент .garland в index.html, только в «Новом году»):
+   погашенные лампочки и поверх — четыре слоя включённых (красный, жёлтый,
+   зелёный, синий) с ореолами из SVG. Режим мерцания — data-garland-mode,
+   анимируется только opacity слоёв; переключатель — js/garland.js. */
+.garland { display: none; }
+[data-accent="newyear"] .garland { display: block; position: absolute; left: 0; right: 0; top: calc(100% - 3px); height: 30px; pointer-events: none; }
+.garland__layer { position: absolute; top: 0; bottom: 0; left: 30px; right: 0; background-position: left top; background-size: 168px 30px; background-repeat: repeat-x; }
+.garland__layer--off { background-image: url('../assets/newyear-garland.svg'); }
+.garland__layer--red { background-image: url('../assets/newyear-garland-lit-red.svg'); }
+.garland__layer--yellow { background-image: url('../assets/newyear-garland-lit-yellow.svg'); }
+.garland__layer--green { background-image: url('../assets/newyear-garland-lit-green.svg'); }
+.garland__layer--blue { background-image: url('../assets/newyear-garland-lit-blue.svg'); }
+/* В тёмной теме ореол ярче: тот же слой дважды, полупрозрачные ореолы складываются. */
+[data-theme="dark"] .garland__layer--red { background-image: url('../assets/newyear-garland-lit-red.svg'), url('../assets/newyear-garland-lit-red.svg'); }
+[data-theme="dark"] .garland__layer--yellow { background-image: url('../assets/newyear-garland-lit-yellow.svg'), url('../assets/newyear-garland-lit-yellow.svg'); }
+[data-theme="dark"] .garland__layer--green { background-image: url('../assets/newyear-garland-lit-green.svg'), url('../assets/newyear-garland-lit-green.svg'); }
+[data-theme="dark"] .garland__layer--blue { background-image: url('../assets/newyear-garland-lit-blue.svg'), url('../assets/newyear-garland-lit-blue.svg'); }
+/* Коробочка-контроллер, как у настоящей гирлянды: провод входит в неё справа.
+   Видимый размер 22×13, область касания 44×44 — прозрачный ::before; она целиком внутри шапки
+   (низ — по нижнему краю шапки) и не задевает боковую панель и «крошки».
+   Логотип лежит выше гирлянды: где область касания заходит на него, нажатие
+   достаётся логотипу. */
+[data-accent="newyear"] .brand { position: relative; z-index: 1; }
+.garland__switch { position: absolute; left: 8px; top: -7px; width: 22px; height: 13px; padding: 0; border: 0; border-radius: 3px; background: none; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.garland__switch svg { display: block; width: 22px; height: 13px; }
+.garland__switch::before { content: ""; position: absolute; left: -11px; bottom: 3px; width: 44px; height: 44px; }
+.garland__switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.garland__tip { position: absolute; left: 36px; top: 8px; z-index: 1; padding: 2px 7px; border-radius: 6px; background: rgba(14, 17, 28, .9); color: #fff; font-size: .72rem; line-height: 1.4; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+.garland__tip.is-visible { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .garland__switch, .garland__tip { display: none; }
 }
-[data-theme="dark"][data-accent="newyear"] .topbar::after {
-  background: url('../assets/newyear-garland.svg') left top / 168px 30px repeat-x, url('../assets/newyear-garland-glow.svg') left top / 168px 30px repeat-x;
-  filter: drop-shadow(0 0 3px rgba(255, 214, 120, .35));
+@media (prefers-reduced-motion: no-preference) {
+  .garland[data-garland-mode="slow-blink"] .garland__layer--lit { animation: garland-blink 3.2s ease-in-out infinite; }
+  .garland[data-garland-mode="pair-fast"] .garland__layer--lit { animation: garland-pair .9s linear infinite; }
+  .garland[data-garland-mode="pair-slow"] .garland__layer--lit { animation: garland-pair 2.8s ease-in-out infinite; }
+  .garland[data-garland-mode="pair-fast"] :is(.garland__layer--green, .garland__layer--blue) { animation-delay: -.45s; }
+  .garland[data-garland-mode="pair-slow"] :is(.garland__layer--green, .garland__layer--blue) { animation-delay: -1.4s; }
+  .garland[data-garland-mode="chase-slow"] { --garland-step: 1.1s; }
+  .garland[data-garland-mode="chase-fast"] { --garland-step: .3s; }
+  .garland:is([data-garland-mode="chase-slow"], [data-garland-mode="chase-fast"]) .garland__layer--lit { animation: garland-chase calc(var(--garland-step) * 4) linear infinite; }
+  .garland:is([data-garland-mode="chase-slow"], [data-garland-mode="chase-fast"]) .garland__layer--yellow { animation-delay: calc(var(--garland-step) * -3); }
+  .garland:is([data-garland-mode="chase-slow"], [data-garland-mode="chase-fast"]) .garland__layer--green { animation-delay: calc(var(--garland-step) * -2); }
+  .garland:is([data-garland-mode="chase-slow"], [data-garland-mode="chase-fast"]) .garland__layer--blue { animation-delay: calc(var(--garland-step) * -1); }
 }
+/* Мигание: от 1 до 0.35 и обратно. Пары: половину периода горят, половину — тусклые
+   (вторая пара сдвинута на полпериода). Бег: каждый цвет ярко горит четверть периода. */
+@keyframes garland-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes garland-pair { 0%, 42% { opacity: 1; } 50%, 92% { opacity: .3; } 100% { opacity: 1; } }
+@keyframes garland-chase { 0%, 21% { opacity: 1; } 25%, 96% { opacity: .3; } 100% { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
   /* Снег идёт примерно треть цикла, потом пауза: «иногда», а не всё время.
      Плитка 720 px со случайными комочками — сдвиг на 720 px повторяется без шва. */
