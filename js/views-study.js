@@ -174,7 +174,6 @@
       modeCard('Теория', 'Конспекты, навыки, карточки и билеты обоих коллоквиумов', 'book', '#/theory', 'violet') +
       (!chosen || materials.skills.length ? modeCard('Навыки', chosen ? 'Практические навыки выбранной базы' : 'Сначала выберите базу', 'anatomy', chosen ? '#/anatomy-skills' : '#/tests?next=skills', 'violet') : '') +
       modeCard('Статистика', 'Прогресс по темам', 'stats', '#/stats', 'teal') +
-      modeCard('Портфель избранного', 'Отмеченные вопросы из всех баз', 'star', '#/portfolio', 'primary') +
       '</div></section>';
 
     if (lastSessions.length) {
