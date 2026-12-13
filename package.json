@@ -12,6 +12,7 @@
     "check:syntax": "node scripts/check-syntax.cjs",
     "version:bump": "node scripts/bump-version.cjs",
     "check:version": "node scripts/bump-version.cjs --check",
+    "check:fresh": "node scripts/bump-version.cjs --fresh",
     "serve": "node scripts/serve.cjs",
     "audit": "node scripts/run-audits.cjs",
     "smoke:functions": "node scripts/smoke-functions.mjs",

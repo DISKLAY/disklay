@@ -2,7 +2,7 @@
    Только same-origin GET; запросы к Supabase и Telegram всегда идут в сеть.
    HTML-навигация — network-first с запасным index.html; навигация к PDF и прочим
    файлам не перехватывается. Статика — stale-while-revalidate в отдельном
-   ограниченном кэше. Тяжёлые ленивые модули не предзагружаются.
+   ограниченном кэше; его свежая копия важнее предзагруженной. Тяжёлые ленивые модули не предзагружаются.
 
    Обновление: новая версия ставится целиком (если хоть один файл PRECACHE не
    скачался, установка отменяется и остаётся старая) и ждёт. Страница показывает
@@ -184,7 +184,10 @@ self.addEventListener('fetch', (event) => {
   }).catch(() => null);
 
   event.respondWith((async () => {
-    const cached = await caches.match(request, { ignoreVary: true });
+    // Сначала RUNTIME: caches.match проверяет кэши в порядке создания, и старая
+    // копия из предзагрузки перекрыла бы свежую, скачанную фоновым обновлением.
+    const runtime = await caches.open(RUNTIME);
+    const cached = (await runtime.match(request, { ignoreVary: true })) || (await caches.match(request, { ignoreVary: true }));
     if (cached) {
       event.waitUntil(refresh);
       return cached;

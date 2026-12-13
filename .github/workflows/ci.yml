@@ -35,6 +35,10 @@ jobs:
         run: npm run check:functions
       - name: Единая версия фронтенда (sw.js и ?v=)
         run: npm run check:version
+      # Только main и ручной запуск: PR (в том числе от Арены) версию не поднимают.
+      - name: Версия кэша свежая (файлы не менялись после npm run version:bump)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: npm run check:fresh
       - name: Синтаксис всех JS (функции — как ES-модули)
         run: npm run check:syntax
       - run: npm test
