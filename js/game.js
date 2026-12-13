@@ -102,6 +102,7 @@
     amber: { title: 'Янтарь', description: 'Золотистые акценты.', price: 1200, color: '#9a5a06' },
     autumn: { title: 'Осень', description: 'Тёплые краски, листья и жёлуди.', price: 1500, color: '#a64929' },
     winter: { title: 'Зима', description: 'Морозные оттенки и снежинки.', price: 1500, color: '#316f9e' },
+    newyear: { title: 'Новый год', description: 'Ёлка, гирлянда, шары и подарки в красно-зелёных и золотых тонах.', price: 1500, color: '#a8262c' },
     spring: { title: 'Весна', description: 'Цветы, лепестки и свежая зелень.', price: 1500, color: '#ae4264' },
     anime: { title: 'Аниме · Атака титанов', description: 'Атмосфера Attack on Titan: титаны, тёмный город и огонь.', price: 1500, color: '#745337', premium: true },
     rickmorty: { title: 'Рик и Морти', description: 'Портал в другие измерения и приключения Рика и Морти.', price: 1500, color: '#367741', premium: true },
