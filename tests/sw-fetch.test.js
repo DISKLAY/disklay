@@ -183,3 +183,48 @@ test('скрипт версии: VERSION совпадает с ?v=, следую
   assert.equal(bump.next('20261203-1', day), '20261203-2');
   assert.equal(bump.next('20261203-ui9', day), '20261203-10');
 });
+
+/* Обычное обновление страницы без смены VERSION: свежая копия из runtime-кэша
+   (фоновое обновление) важнее старой из предзагрузки. Cache Storage проверяет
+   кэши в порядке создания, поэтому кэш предзагрузки здесь создаётся первым. */
+const VERSION = source.match(/const VERSION = '([^']+)';/)[1];
+const GAME = SCOPE + 'js/game.js?v=' + VERSION;
+const js = (body) => new Response(body, { status: 200, headers: { 'content-type': 'text/javascript' } });
+async function seeded(fetchImpl, { precache, runtime } = {}) {
+  const sw = load({ fetchImpl });
+  const pre = await sw.caches.api.open('medzo-pwa-' + VERSION);
+  if (precache) await pre.put(GAME, js(precache));
+  const run = await sw.caches.api.open('medzo-runtime-' + VERSION);
+  if (runtime) await run.put(GAME, js(runtime));
+  return sw;
+}
+const offline = async () => { throw new TypeError('offline'); };
+
+test('в предзагрузке старая копия, в runtime свежая с тем же адресом — отдаётся свежая', async () => {
+  const sw = await seeded(offline, { precache: 'old game', runtime: 'fresh game' });
+  assert.equal(await (await sw.caches.api.match(GAME)).text(), 'old game', 'caches.match нашёл бы старую копию первой');
+  const response = await sw.run('fetch', { request: new Request(GAME) });
+  assert.equal(await response.text(), 'fresh game');
+});
+
+test('в runtime копии нет — отдаётся предзагруженная, свежая уходит в runtime', async () => {
+  const sw = await seeded(async () => js('network game'), { precache: 'old game' });
+  const response = await sw.run('fetch', { request: new Request(GAME) });
+  assert.equal(await response.text(), 'old game', 'ответ из кэша сразу, без ожидания сети');
+  const runtime = sw.caches.stores.get('medzo-runtime-' + VERSION);
+  assert.equal(await (await runtime.match(GAME)).text(), 'network game', 'фоновое обновление записало свежую копию');
+  const empty = await seeded(offline, {});
+  const missing = await empty.run('fetch', { request: new Request(SCOPE + 'js/absent.js?v=' + VERSION) });
+  assert.equal(missing.status, 503, 'офлайн и нет в кэше — 503');
+});
+
+test('после фонового обновления запрос возвращает новое содержимое без смены VERSION', async () => {
+  let body = 'game v2';
+  const sw = await seeded(async () => js(body), { precache: 'game v1' });
+  assert.equal(await (await sw.run('fetch', { request: new Request(GAME) })).text(), 'game v1');
+  assert.equal(await (await sw.run('fetch', { request: new Request(GAME) })).text(), 'game v2', 'второе обычное обновление уже новое');
+  body = 'game v3';
+  assert.equal(await (await sw.run('fetch', { request: new Request(GAME) })).text(), 'game v2');
+  assert.equal(await (await sw.run('fetch', { request: new Request(GAME) })).text(), 'game v3');
+  assert.equal(source.match(/const VERSION = '([^']+)';/)[1], VERSION);
+});
