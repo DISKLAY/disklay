@@ -214,3 +214,20 @@ test('«Награды»: подсказка раздела без устаре�
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
+
+test('главная: в «Режимах» нет «Портфеля», он открывается из бокового меню', async () => {
+  const app = await bootApp({ hash: '#/', storage: { 'anatomy-colloquium-selected': '1' } });
+  try {
+    await app.waitFor(() => app.$('.mode-grid'), { message: 'блок режимов' });
+    const modes = app.$$('.mode-grid .mode-card');
+    assert.deepEqual(modes.map((a) => a.getAttribute('href')), ['#/train', '#/theory', '#/anatomy-skills', '#/stats']);
+    assert.equal(app.$('.mode-grid a[href="#/portfolio"]'), null, 'карточки портфеля нет');
+    const link = app.$('#anatomySidebar [data-sidebar-route="portfolio"]');
+    assert.ok(link, 'портфель остаётся в боковом меню');
+    app.click(link);
+    await app.waitFor(() => app.$('.view--portfolio'), { message: 'страница портфеля' });
+    assert.equal(app.window.location.hash, '#/portfolio');
+    assert.match(app.text('.view--portfolio h1'), /Портфель избранного/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
