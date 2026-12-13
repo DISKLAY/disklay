@@ -244,6 +244,20 @@ async function cachedLeaders(db){
 async function purgeExpiredSessions(db){
   try{await db('medzo_study_sessions?expires_at=lt.'+new Date().toISOString(),{method:'DELETE'});}catch(_){/* не мешаем логину */}
 }
+// Активность по дням (medzo_activity_days): одна строка на аккаунт и день по
+// Москве (UTC+3, без перехода на летнее время). Пишется при первой успешной
+// синхронизации за день; повторные — ни одной записи (on conflict do nothing),
+// а в пределах одного экземпляра функции — даже без запроса к базе.
+const activityDay=(t=Date.now())=>new Date(t+3*3600000).toISOString().slice(0,10);
+let activitySeen={day:'',ids:new Set()};
+async function touchActivity(db,id){
+  const day=activityDay();
+  if(activitySeen.day!==day||activitySeen.ids.size>=100000)activitySeen={day,ids:new Set()};
+  if(activitySeen.ids.has(id))return;
+  // Без таблицы (миграция ещё не применена) синхронизация работает как раньше.
+  try{await db('medzo_activity_days?on_conflict=user_id,day',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({user_id:id,day})});activitySeen.ids.add(id);}
+  catch(_){/* не мешаем синхронизации */}
+}
 // Общие для medzo-study-sync и medzo-credentials действия с сессией пользователя.
 async function accountActions(body,id,db,env,reply){
   const pathId=encodeURIComponent(id);
@@ -253,7 +267,9 @@ async function accountActions(body,id,db,env,reply){
   }
   if(body.action==='put'){
     if(!Number.isSafeInteger(body.revision)||body.revision<0||!validSnapshot(body.snapshot)||enc.encode(JSON.stringify(body.snapshot)).length>1040000)return reply(400,{error:'invalid_snapshot'});
-    const result=await db('rpc/medzo_study_sync_put',{method:'POST',body:JSON.stringify({p_user_id:id,p_expected:body.revision,p_snapshot:body.snapshot})});return reply(result.conflict?409:200,result);
+    const result=await db('rpc/medzo_study_sync_put',{method:'POST',body:JSON.stringify({p_user_id:id,p_expected:body.revision,p_snapshot:body.snapshot})});
+    if(!result.conflict)await touchActivity(db,id);
+    return reply(result.conflict?409:200,result);
   }
   if(body.action==='photo-get'){const rows=await db('medzo_profile_photos?user_id=eq.'+pathId+'&select=jpeg_base64');return reply(200,{photo:rows.length?rows[0].jpeg_base64:null});}
   if(body.action==='photo-put'){
@@ -280,6 +296,13 @@ async function accountActions(body,id,db,env,reply){
     const overview=await db('rpc/medzo_dev_overview',{method:'POST',body:'{}'}),leaders=await cachedLeaders(db);
     let allRatings=null;try{allRatings=await db('rpc/medzo_dev_all_ratings',{method:'POST',body:'{}'});}catch(_){allRatings=null;}
     return reply(200,{overview,leaders,allRatings,now:new Date().toISOString(),devId:id});
+  }
+  if(body.action==='dev-activity'){
+    // Ряд за 30 дней: сколько аккаунтов синхронизировали прогресс в каждый день.
+    if(!isDev(id,env))return reply(403,{error:'forbidden'});
+    const rows=await db('rpc/medzo_dev_activity_days',{method:'POST',body:JSON.stringify({p_days:30})});
+    const days=(Array.isArray(rows)?rows:[]).filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.day))).map(r=>({day:String(r.day),active:Math.max(0,Number(r.active)||0)}));
+    return reply(200,{days,timezone:'Europe/Moscow'});
   }
   return null;
 }

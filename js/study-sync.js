@@ -48,7 +48,7 @@
   let memberKnownFor=null, memberCheckedFor=null;
   let leaders=[], member=null, leaderStatus='', leaderVersion=0, leaderNeedsForm=true, leaderDirty=false, leaderMutating=false;
   // Режим разработчика: виден только указанным Telegram ID
-  let devOverview=null, devLeaders=[], devAllRatings=[], devStatus='', devVersion=0, devLoading=false;
+  let devOverview=null, devLeaders=[], devAllRatings=[], devActivity=null, devStatus='', devVersion=0, devLoading=false;
   // Права разработчика сообщает сервер при входе (флаг dev); список ID хранится
   // только в секрете MEDZO_DEV_IDS. Сервер всё равно проверяет каждое действие.
   function isDev(){ return !!auth && auth.dev===true; }
@@ -679,8 +679,11 @@
     const active=auth, version=++devVersion;
     devLoading=true; devStatus='Загружаем статистику…'; notify();
     try{
-      const data=await call({action:'dev-stats'});
+      // Ряд активности по дням — отдельным запросом: до миграции на сервере
+      // его нет (null), остальная статистика при этом работает.
+      const [data,activity]=await Promise.all([call({action:'dev-stats'}),call({action:'dev-activity'}).catch(()=>null)]);
       if(auth===active && version===devVersion){
+        devActivity=activity&&Array.isArray(activity.days)?activity.days:null;
         devOverview=data.overview||null;
         devLeaders=Array.isArray(data.leaders)?data.leaders:[];
         devAllRatings=Array.isArray(data.allRatings)?data.allRatings:[];
@@ -819,7 +822,7 @@
   window.addEventListener('focus',()=>{schedule(0);scheduleOral(0);scheduleMyo(0);refreshPhoto();});
   if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(!document.hidden){schedule(0);scheduleOral(0);scheduleMyo(0);}});
   window.MedzoStudySync={mount,mountLeaderboard,mountVisibility,changed:()=>schedule(),oralChanged:()=>scheduleOral(),myologyChanged:()=>scheduleMyo(),
-    isDev, onChange:fn=>listen(fn), getDevOverview:()=>devOverview, getDevLeaders:()=>devLeaders, getDevAllRatings:()=>devAllRatings, getDevStatus:()=>devStatus, loadDevStats, get isDevLoading(){return devLoading;}};
+    isDev, onChange:fn=>listen(fn), getDevOverview:()=>devOverview, getDevLeaders:()=>devLeaders, getDevAllRatings:()=>devAllRatings, getDevActivity:()=>devActivity, getDevStatus:()=>devStatus, loadDevStats, get isDevLoading(){return devLoading;}};
   notify();
   if(auth){loadPhoto();schedule(0);}
 })();

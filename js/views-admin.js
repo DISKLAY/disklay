@@ -136,6 +136,11 @@
       const view = loadView();
       const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (_) { /* не критично */ } };
       host.innerHTML =
+        '<section class="admin-card admin-chart" data-admin-chart>' +
+          '<div class="admin-card__head"><h2>Активность по дням</h2><span class="muted small" data-admin-chart-sum></span></div>' +
+          '<div class="admin-chart__bars" data-admin-chart-bars role="img" aria-label="Активность по дням за 30 дней"></div>' +
+          '<p class="muted small admin-dates__note" data-admin-chart-note></p>' +
+        '</section>' +
         '<section class="admin-card">' +
           '<div class="admin-toolbar">' +
             '<div class="segmented" role="group" aria-label="Список">' + [['all', 'Все аккаунты'], ['optin', 'Рейтинг (топ-100)']].map(([id, label]) => '<button type="button" class="segmented__btn' + (id === tab ? ' is-active' : '') + '" data-admin-tab="' + id + '" aria-pressed="' + (id === tab) + '">' + label + '</button>').join('') + '</div>' +
@@ -150,7 +155,6 @@
               '<label class="admin-field">День <input type="date" data-admin-day aria-label="Активность в конкретный день"></label>' +
               '<label class="admin-field">Сортировка <select data-admin-sort aria-label="Сортировка"><option value="recent">Сначала недавние</option><option value="oldest">Сначала давние</option><option value="score">По очкам</option></select></label>' +
             '</div>' +
-            '<div class="admin-activity" data-admin-activity role="group" aria-label="Активность по дням за 14 дней"></div>' +
             '<p class="muted small admin-dates__note" data-admin-note></p>' +
           '</div>' +
           '<p class="muted small" data-admin-count></p>' +
@@ -158,24 +162,42 @@
           '<p class="muted small" data-admin-status role="status"></p>' +
         '</section>';
       const rowsBox = host.querySelector('[data-admin-rows]'), search = host.querySelector('[data-admin-search]'), only = host.querySelector('[data-admin-only]');
-      const sortSel = host.querySelector('[data-admin-sort]'), dayInput = host.querySelector('[data-admin-day]'), activity = host.querySelector('[data-admin-activity]');
+      const sortSel = host.querySelector('[data-admin-sort]'), dayInput = host.querySelector('[data-admin-day]'), chartBars = host.querySelector('[data-admin-chart-bars]');
       const basisSel = host.querySelector('[data-admin-basis]');
       const dateOf = (r) => (view.basis === 'joined' ? joinedAt(r) : seenAt(r));
-      const drawActivity = (source, now) => {
-        const counts = {};
-        for (const r of source) { const t = dateOf(r); if (t !== null) counts[dayKey(t)] = (counts[dayKey(t)] || 0) + 1; }
-        activity.setAttribute('aria-label', (view.basis === 'joined' ? 'Регистрации' : 'Активность') + ' по дням за 14 дней');
-        const days = [];
-        for (let i = 13; i >= 0; i--) { const t = dayStart(now) - i * DAY_MS + 12 * 3600000; days.push({ t, key: dayKey(t), n: counts[dayKey(t)] || 0 }); }
-        const max = Math.max(1, ...days.map((d) => d.n));
-        activity.innerHTML = days.map((d) => {
-          const on = view.period === 'day:' + d.key, date = new Date(d.t);
-          const title = fullDay(d.t, now) + ': ' + d.n + ' чел.';
-          return '<button type="button" class="admin-activity__day' + (on ? ' is-active' : '') + (d.n ? '' : ' is-empty') + '" data-admin-activity-day="' + d.key + '" aria-pressed="' + on + '" title="' + esc(title) + '" aria-label="' + esc(title) + '">' +
-            '<span class="admin-activity__n">' + (d.n || '') + '</span>' +
-            '<span class="admin-activity__bar" style="height:' + (d.n ? Math.max(8, Math.round(d.n / max * 100)) : 2) + '%"></span>' +
-            '<span class="admin-activity__label">' + WEEKDAYS[date.getDay()] + '<b>' + date.getDate() + '</b></span></button>';
+      // График — настоящий ряд с сервера (medzo_activity_days): сколько аккаунтов
+      // сохраняли прогресс в каждый из 30 дней. «Последняя активность» —
+      // только последний день человека, поэтому она осталась лишь в списке.
+      const drawChart = (s, now) => {
+        const series = s.getDevActivity ? s.getDevActivity() : null;
+        const sum = host.querySelector('[data-admin-chart-sum]'), note = host.querySelector('[data-admin-chart-note]');
+        const days = Array.isArray(series) ? series.filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(d.day)) : [];
+        if (!days.length) {
+          chartBars.innerHTML = '';
+          chartBars.hidden = true;
+          sum.textContent = '';
+          note.innerHTML = icon('clock') + ' ' + (s.isDevLoading ? 'Загружаем…' : 'График появится после обновления сервера: миграция medzo_activity_days и новая версия функции.');
+          return;
+        }
+        const count = (d) => Math.max(0, Number(d.active) || 0);
+        const at = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime(); };
+        const max = Math.max(1, ...days.map(count));
+        const peak = days.reduce((best, d) => (count(d) > count(best) ? d : best), days[0]);
+        const avg = String(Math.round(days.reduce((n, d) => n + count(d), 0) / days.length * 10) / 10).replace('.', ',');
+        chartBars.hidden = false;
+        chartBars.style.setProperty('--days', days.length);
+        chartBars.innerHTML = days.map((d, i) => {
+          const n = count(d), t = at(d.day), date = new Date(t);
+          // Дата подписана у каждого седьмого дня, считая от последнего, — иначе тесно.
+          const label = (days.length - 1 - i) % 7 === 0 ? date.getDate() + '.' + pad(date.getMonth() + 1) : '';
+          return '<span class="admin-chart__day' + (n ? '' : ' is-empty') + '" data-admin-chart-day="' + esc(d.day) + '" title="' + esc(fullDay(t, now) + ': ' + n + ' чел.') + '">' +
+            '<span class="admin-chart__n">' + (n || '') + '</span>' +
+            '<span class="admin-chart__bar" style="height:' + (n ? Math.max(6, Math.round(n / max * 100)) : 2) + '%"></span>' +
+            '<span class="admin-chart__label">' + label + '</span></span>';
         }).join('');
+        sum.textContent = 'в среднем ' + avg + ' в день · максимум ' + count(peak);
+        chartBars.setAttribute('aria-label', 'Активность по дням за ' + days.length + ' дн.: в среднем ' + avg + ' чел. в день, максимум ' + count(peak) + ' — ' + fullDay(at(peak.day), now) + '.');
+        note.innerHTML = icon('clock') + ' Сколько человек хотя бы раз сохранили прогресс в облако за день (по московскому времени). История собирается с обновления сервера, более ранние дни пустые.';
       };
       const draw = () => {
         const s = ctx.sync; if (!s || !rowsBox.isConnected) return;
@@ -204,7 +226,7 @@
         dayInput.max = dayKey(now);
         host.querySelector('[data-admin-th="seen"]').setAttribute('aria-sort', dated && view.sort !== 'score' ? (view.sort === 'recent' ? 'descending' : 'ascending') : 'none');
         host.querySelector('[data-admin-th="score"]').setAttribute('aria-sort', !dated || view.sort === 'score' ? 'descending' : 'none');
-        if (dated) drawActivity(source, now);
+        drawChart(s, now);
         const periodText = !dated || view.period === 'all' ? '' : ' · ' + (view.period.startsWith('day:') ? dayLabel(Date.parse(view.period.slice(4) + 'T12:00:00'), now).toLowerCase() : PERIODS.find(([id]) => id === view.period)[1].toLowerCase());
         host.querySelector('[data-admin-count]').textContent = s.isDevLoading && !source.length ? 'Загружаем…' : 'Показано: ' + Math.min(rows.length, 500) + ' из ' + source.length + periodText;
         const cols = dated ? 4 : 3;
@@ -237,9 +259,6 @@
         if (b) { tab = b.dataset.adminTab; host.querySelectorAll('[data-admin-tab]').forEach((x) => { const on = x === b; x.classList.toggle('is-active', on); x.setAttribute('aria-pressed', String(on)); }); draw(); }
         const p = ev.target.closest('[data-admin-period]');
         if (p) setPeriod(p.dataset.adminPeriod);
-        const d = ev.target.closest('[data-admin-activity-day]');
-        // Повторный клик по выбранному дню снимает фильтр.
-        if (d) setPeriod(view.period === 'day:' + d.dataset.adminActivityDay ? 'all' : 'day:' + d.dataset.adminActivityDay);
         if (ev.target.closest('[data-admin-refresh]') && ctx.sync && ctx.sync.loadDevStats) ctx.sync.loadDevStats(true);
       });
       sortSel.addEventListener('change', () => { view.sort = sortSel.value; saveView(); draw(); });
