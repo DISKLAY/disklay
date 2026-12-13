@@ -92,9 +92,6 @@
 @media (max-width: 400px) { .histo-image-dialog { padding: 10px; } }
 
 /* Навигация и справочные разделы остаются внутри пространства гистологии. */
-.histo-nav { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 16px; padding:7px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
-.histo-nav button { min-width:0; padding:9px 12px; border:0; border-radius:9px; color:var(--text-2); background:transparent; font-size:.8rem; font-weight:700; overflow-wrap:anywhere; }
-.histo-nav button:hover, .histo-nav button.is-active { color:var(--primary); background:var(--primary-soft); }
 .histo-panel { min-width:0; padding:clamp(18px,4vw,34px); border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--shadow-sm); overflow-wrap:anywhere; }
 .histo-panel h1 { margin:5px 0 10px; font-size:clamp(1.55rem,4vw,2.2rem); letter-spacing:-.04em; }
 .histo-panel h2 { margin:25px 0 12px; font-size:1.05rem; }
@@ -132,15 +129,13 @@
 .histo-marker:focus-visible { outline:3px solid #fff; outline-offset:3px; }
 .histo-marker:disabled { opacity:1; cursor:default; }
 .histo-marker-legend { display:grid; gap:5px; padding-left:0; margin:15px 0 0; list-style:none; font-size:.82rem; }
-@media(max-width:400px) { .histo-nav { gap:3px; } .histo-nav button { padding:8px; font-size:.75rem; } .histo-marker { width:26px; height:26px; } }
+@media(max-width:400px) { .histo-marker { width:26px; height:26px; } }
 .histo-marker-choices { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
 .histo-marker-choice { min-height:42px; padding:8px 13px; border:1px solid var(--border); border-radius:9px; background:var(--surface-2); color:var(--text); font-size:.8rem; font-weight:700; }
 .histo-marker-choice.is-selected { border-color:var(--primary); background:var(--primary-soft); color:var(--primary); }
 
 /* Разделы доступны в любой тренировке и в общем меню, с обычной историей браузера. */
-.histo-nav a { min-width:0; padding:10px 12px; border-radius:9px; color:var(--text-2); font-size:.8rem; font-weight:700; line-height:1.35; overflow-wrap:anywhere; text-decoration:none; }
-.histo-nav a:hover, .histo-nav a.is-active { color:var(--primary); background:var(--primary-soft); }
-.histo-nav a:focus-visible, .histo-atlas-group summary:focus-visible, .histo-atlas-item summary:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+.histo-atlas-group summary:focus-visible, .histo-atlas-item summary:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
 .histo-atlas-searchbox { margin:22px 0 18px; padding:16px; border:1px solid var(--border); border-radius:14px; background:var(--surface-2); }
 .histo-atlas-searchbox .histo-answer-label { margin-top:0; }
 .histo-atlas-searchbox .histo-help { margin-bottom:0; }
@@ -170,7 +165,6 @@
 .histo-atlas-test { margin-top:16px; }
 .histo-theory-select { min-width:0; width:min(100%,320px); }
 .histo-theory-select select { width:100%; max-width:100%; min-height:44px; padding:10px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font:inherit; font-size:.82rem; }
-@media(max-width:400px) { .histo-nav a { padding:8px; font-size:.75rem; } }
 .histo-source-warning { margin:15px 0; padding:12px 14px; border-left:3px solid #c9892c; border-radius:4px 10px 10px 4px; background:color-mix(in srgb, #c9892c 12%, var(--surface)); color:var(--text); font-size:.8rem; line-height:1.55; }
 
 /* Галерея и просмотрщик — размеры не зависят от положения страницы. */
@@ -299,17 +293,3 @@
 .histo-marker.histo-marker--extent.is-correct { background:#13794d; }
 .histo-marker.histo-marker--extent.is-correct::after { background:#13794d; }
 .histo-marker.histo-marker--extent.histo-marker--label-left { transform:translate(calc(-100% - 7px),-50%); }
-
-/* На телефоне вкладки гистологии — одна строка с прокруткой, как лента тренировки. */
-@media (max-width: 520px) {
-  .histo-nav { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
-  .histo-nav::-webkit-scrollbar { display:none; }
-  .histo-nav a, .histo-nav button { flex:0 0 auto; white-space:nowrap; overflow-wrap:normal; }
-}
-/* На ПК и планшете слева всегда видна боковая панель с теми же разделами
-   гистологии, поэтому верхняя лента разделов там лишняя. На телефоне панель
-   свёрнута в язычок у края, и лента остаётся единственным видимым путём к
-   «Структурам» и «Тестам по теории». */
-@media (min-width: 701px) {
-  .histo-nav { display:none; }
-}
