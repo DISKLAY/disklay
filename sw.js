@@ -25,6 +25,7 @@ const PRECACHE = [
   './js/offline-mode.js?v=20261214-1',
   './js/modules.js?v=20261214-1',
   './js/review-schedule.js?v=20261214-1',
+  './js/memorize.js?v=20261214-1',
   './js/core.js?v=20261214-1',
   './js/game.js?v=20261214-1',
   './js/ui.js?v=20261214-1',
