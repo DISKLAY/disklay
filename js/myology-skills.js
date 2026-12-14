@@ -183,15 +183,7 @@
     function favorite(id) { if (!byId[id]) return; if (state.favorites[id]) delete state.favorites[id]; else state.favorites[id] = true; trySave(); }
     function note(id, text) { if (!byId[id]) return; state.notes[id] = String(text).slice(0, 2000); if (!state.notes[id]) delete state.notes[id]; trySave(); }
     function reset() { state.stats = {}; state.session = null; trySave(); }
-    function markQuestion(id, value) {
-      const n = Number(id);
-      if (!Number.isInteger(n) || n < 1 || n > 66) return false;
-      if (value === '' || value === null || state.questions[n] === value) delete state.questions[n];
-      else if (isMark(value)) state.questions[n] = value;
-      else return false;
-      trySave(); return true;
-    }
-    return { state, pool, setOptions, start, startSection, current, mark, navigate, finish, resume, hint, favorite, note, reset, markQuestion, adopt, storageFailed: () => failed };
+    return { state, pool, setOptions, start, startSection, current, mark, navigate, finish, resume, hint, favorite, note, reset, adopt, storageFailed: () => failed };
   }
   window.MedzoMyologySkills = { data, byId, KEY, SYNC_KEY, create };
 })();

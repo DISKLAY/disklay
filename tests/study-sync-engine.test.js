@@ -56,3 +56,17 @@ test('background restore keeps its backup if the metadata write fails',async()=>
  b.setItem=(k,v)=>{if(k===E.META)throw Error('quota');write(k,v);};
  const result=await y.pull(p,()=>true,{ephemeralBackup:true});assert.equal(result.metaSaved,false);assert.ok(b.getItem(result.backup.backupKey));
 });
+test('push is a single put guarded by the server revision; pushed() needs no second read',async()=>{
+ const c=cloud(),a=storage();save(a,{a:1});const actions=[];
+ const request=body=>{actions.push(body.action);return c.request(body);};
+ const x=E.makeEngine({store:a,snapshot:S,request,userId:'1'});
+ const plan=await x.inspect();actions.length=0;const sent=await x.push(plan);
+ assert.deepEqual(actions,['put']);assert.equal(sent.revision,1);
+ const after=x.pushed(plan,sent);assert.equal(after.state,'equal');assert.equal(after.remote.revision,1);assert.equal(actions.length,1);
+ assert.equal((await x.inspect()).state,'equal');
+ save(a,{a:2});const next=await x.inspect();assert.equal(next.state,'local-changed');
+ // Another device wrote first: the stale revision is refused by the server, nothing is overwritten.
+ const other=storage();save(other,{c:3});const z=E.makeEngine({store:other,snapshot:S,request:c.request,userId:'1'});const zp=await z.inspect();
+ assert.equal(zp.state,'conflict');await z.pull(zp);save(other,{c:4});await z.push(await z.inspect());
+ await assert.rejects(x.push(next),/conflict/);
+});

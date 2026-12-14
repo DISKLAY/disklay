@@ -92,18 +92,50 @@
     try{const state=await locks.query();return state.held.filter(x=>x.name==='medzo-open-tab').length>1;}catch(_){return false;}
   }
   function flushPending(){return !window.AT || typeof window.AT.flushPending!=='function' || window.AT.flushPending();}
+  /* Частота обращений к облаку. Каждый вызов функции Supabase тратит лимиты
+     бесплатного плана (вызовы, трафик, логи), поэтому:
+     — свои изменения отправляются сразу после паузы, но не чаще раза в UPLOAD_GAP;
+       при уходе со вкладки несохранённое отправляется немедленно;
+     — изменения с других устройств проверяются при возвращении на вкладку
+       (если с прошлой проверки прошло FOCUS_GAP) и раз в POLL_GAP, пока вкладку видно;
+     — оценки устных билетов и миологии — так же, но только когда открыт их раздел;
+     — фото профиля — при входе и при возвращении на вкладку раз в PHOTO_GAP. */
+  const UPLOAD_DELAY=3000, UPLOAD_GAP=20000, FOCUS_GAP=60000, POLL_GAP=300000, PHOTO_GAP=1800000;
+  let autoDue=0, lastUpload=0, lastCheck=0, lastOralCheck=0, lastMyoCheck=0, dirty=false;
   function schedule(delay=1500){
     if(!auth)return;
     if(autoTimer!==null)clearTimeout(autoTimer);
+    autoDue=Date.now()+delay;
     autoTimer=setTimeout(()=>{autoTimer=null;if(!auth)return;if(busy){schedule(1500);return;}inspect(true);},delay);
   }
+  // Локальное изменение: отправка через UPLOAD_DELAY, но не раньше UPLOAD_GAP после
+  // прошлой отправки. Уже назначенную более раннюю проверку не откладываем —
+  // иначе при непрерывных ответах отправка не наступила бы никогда.
+  function changed(){
+    if(!auth)return;
+    dirty=true;
+    const delay=Math.max(UPLOAD_DELAY,lastUpload+UPLOAD_GAP-Date.now());
+    if(autoTimer!==null&&autoDue<=Date.now()+delay)return;
+    schedule(delay);
+  }
+  const inSection=prefix=>typeof location!=='undefined'&&String(location.hash||'').startsWith(prefix);
+  // Миология открывается и сама, и внутри хаба «Практические навыки» (#/anatomy-skills).
+  const oralOpen=()=>inSection('#/anatomy-oral'), myoOpen=()=>inSection('#/myology')||inSection('#/anatomy-skills');
+  // Проверка облака, если с прошлой прошло не меньше gap; оценки — только в своём разделе.
+  function refresh(gap){
+    if(!auth)return;
+    const now=Date.now();
+    if(now-lastCheck>=gap)schedule(0);
+    if(oralOpen()&&now-lastOralCheck>=gap)scheduleOral(0);
+    if(myoOpen()&&now-lastMyoCheck>=gap)scheduleMyo(0);
+  }
 
-  function scheduleOral(delay=1500){
+  function scheduleOral(delay=UPLOAD_DELAY){
     if(!auth||!oralEngine)return;
     if(oralTimer!==null)clearTimeout(oralTimer);
     oralTimer=setTimeout(()=>{oralTimer=null;inspectOral();},delay);
   }
-  function scheduleMyo(delay=1500){
+  function scheduleMyo(delay=UPLOAD_DELAY){
     if(!auth||!myoEngine)return;
     if(myoTimer!==null)clearTimeout(myoTimer);
     myoTimer=setTimeout(()=>{myoTimer=null;inspectMyo();},delay);
@@ -193,10 +225,22 @@
     engine=E.makeEngine({store:localStorage,snapshot:S,request:body=>call(body,true,data),userId:String(data.userId),isActive:()=>auth===data});
     oralPlan=null;oralAlert='';oralRetry=5000;
     oralEngine=O?E.makeEngine({store:localStorage,snapshot:O,request:body=>oralCall(body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:ORAL_META}):null;
-    scheduleOral(0);
+    wake(O,ORAL_META,oralEmpty,oralOpen,scheduleOral);
     myoPlan=null;myoAlert='';myoRetry=5000;
     myoEngine=M?E.makeEngine({store:localStorage,snapshot:M,request:body=>myoCall(body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:MYO_META}):null;
-    scheduleMyo(0);
+    wake(M,MYO_META,myoEmpty,myoOpen,scheduleMyo);
+  }
+  // Оценки устных билетов и миологии при входе: сразу — если открыт их раздел или
+  // на устройстве есть неотправленные изменения; иначе — когда раздел откроют.
+  function wake(api,metaKey,empty,open,run){
+    if(!api||!auth)return;
+    if(open()){run(0);return;}
+    const active=auth;
+    (async()=>{
+      const meta=JSON.parse(localStorage.getItem(metaKey)||'null'),local=api.capture(localStorage);
+      if(!meta||meta.userId!==String(active.userId))return !empty(local);
+      return meta.hash!==await E.digest(local);
+    })().catch(()=>true).then(pending=>{if(pending&&auth===active)run(0);});
   }
   function clearAuth() {if(myoTimer!==null)clearTimeout(myoTimer);myoTimer=null;myoEngine=null;myoPlan=null;myoAlert='';if(oralTimer!==null)clearTimeout(oralTimer);oralTimer=null;oralEngine=null;oralPlan=null;oralAlert='';if(autoTimer!==null)clearTimeout(autoTimer);autoTimer=null;bootstrap=false;bootstrapHash=Promise.resolve(null);syncAlert='';accountName='';auth=null;engine=null;plan=null;authStorage=null;photo=null;photoStatus='';photoVersion++;leaders=[];member=null;memberKnownFor=null;memberCheckedFor=null;leaderStatus='';leaderVersion++;leaderNeedsForm=true;leaderDirty=false;}
   function clearCurrentSession() {
@@ -231,7 +275,7 @@
     try {const saved=JSON.parse(store.getItem(SESSION)||'null');if(validAuth(saved)){connect(saved,name,false);break;}if(saved)store.removeItem(SESSION);} catch (_) { /* ignore unavailable or malformed storage */ }
   }
   window.addEventListener('storage',e=>{
-    if(auth && e.key && (Object.hasOwn(S.keys||{},e.key)||e.key==='anatomy-colloquium-rewards-shared-v1'))schedule();
+    if(auth && e.key && (Object.hasOwn(S.keys||{},e.key)||e.key==='anatomy-colloquium-rewards-shared-v1'))changed();
     if(auth && O && e.key===O.KEY)scheduleOral();
     if(e.key!==SESSION || e.storageArea!==localStorage || authStorage==='session')return;
     if(!e.newValue){if(authStorage==='local'){clearAuth();message='Вход завершён в другой вкладке.';notify();}return;}
@@ -310,11 +354,12 @@
       if(!guard())throw Error('local_save');
       const result=await selectedEngine.inspect();
       if(!stillCurrent())return;
-      plan=result;
+      plan=result;lastCheck=Date.now();
+      if(result.state==='equal')dirty=false;
       if(auto && (result.state==='initial'||result.state==='local-changed')) {
-        await selectedEngine.push(result,guard);
+        const sent=await selectedEngine.push(result,guard);
         if(!stillCurrent())return;
-        plan=await selectedEngine.inspect();clearBootstrap(active);syncAlert='';retryDelay=5000;message='';loadLeaderboard();
+        plan=selectedEngine.pushed(result,sent);lastUpload=Date.now();dirty=false;clearBootstrap(active);syncAlert='';retryDelay=5000;message='';refreshLeaderboard();
       } else if(auto && (result.state==='remote-changed'||(bootstrap&&result.state==='conflict'&&!result.hasBaseline&&(await bootstrapHash)===result.localHash))) {
         // A schema-1 cloud copy cannot describe rewards; require an explicit choice.
         if(result.remote.snapshot.schema===1){
@@ -340,7 +385,7 @@
           afterMerge(merged,merged.applied);
           if(merged.applied){syncAlert='';location.reload();return 'reloading';}
           if(!stillCurrent())return;
-          plan=await selectedEngine.inspect();clearBootstrap(active);syncAlert='';retryDelay=5000;message=mergeText(merged.summary);loadLeaderboard();
+          plan=await selectedEngine.inspect();lastUpload=Date.now();dirty=false;clearBootstrap(active);syncAlert='';retryDelay=5000;message=mergeText(merged.summary);refreshLeaderboard();
         }
       } else if(result.state==='conflict'){
         bootstrap=false;
@@ -367,10 +412,10 @@
     const active=auth,selected=oralEngine,current=()=>auth===active&&oralEngine===selected;
     oralBusy=true;notify();
     try{
-      const result=await selected.inspect();if(!current())return;oralPlan=result;
+      const result=await selected.inspect();if(!current())return;oralPlan=result;lastOralCheck=Date.now();
       const differentOwner=oralOwner()!==null&&oralOwner()!==String(active.userId);
       if(result.state==='initial'&&(!differentOwner||oralEmpty(result.local)) || result.state==='local-changed'){
-        await selected.push(result,current);if(!current())return;oralPlan=await selected.inspect();setOralOwner(active);oralAlert='';oralRetry=5000;
+        const sent=await selected.push(result,current);if(!current())return;oralPlan=selected.pushed(result,sent);setOralOwner(active);oralAlert='';oralRetry=5000;
       }else if(result.state==='remote-changed'||result.state==='conflict'&&!result.hasBaseline&&oralEmpty(result.local)){
         if(await otherTabsOpen()){oralAlert='Оценки обновились в облаке. Закройте другие вкладки Medzo для загрузки.';scheduleOral(10000);}
         else{await selected.pull(result,async()=>current()&&!(await otherTabsOpen()),{ephemeralBackup:result.state==='remote-changed'});if(!current())return;oralPlan=await selected.inspect();setOralOwner(active);oralAlert='';oralRetry=5000;redrawOral();}
@@ -408,10 +453,10 @@
     const active=auth,selected=myoEngine,current=()=>auth===active&&myoEngine===selected;
     myoBusy=true;notify();
     try{
-      const result=await selected.inspect();if(!current())return;myoPlan=result;
+      const result=await selected.inspect();if(!current())return;myoPlan=result;lastMyoCheck=Date.now();
       const differentOwner=myoOwner()!==null&&myoOwner()!==String(active.userId);
       if(result.state==='initial'&&(!differentOwner||myoEmpty(result.local)) || result.state==='local-changed'){
-        await selected.push(result,current);if(!current())return;myoPlan=await selected.inspect();setMyoOwner(active);myoAlert='';myoRetry=5000;
+        const sent=await selected.push(result,current);if(!current())return;myoPlan=selected.pushed(result,sent);setMyoOwner(active);myoAlert='';myoRetry=5000;
       }else if(result.state==='remote-changed'||result.state==='conflict'&&!result.hasBaseline&&myoEmpty(result.local)){
         if(await otherTabsOpen()){myoAlert='Оценки миологии обновились в облаке. Закройте другие вкладки Medzo для загрузки.';scheduleMyo(10000);}
         else{await selected.pull(result,async()=>current()&&!(await otherTabsOpen()),{ephemeralBackup:result.state==='remote-changed'});if(!current())return;myoPlan=await selected.inspect();setMyoOwner(active);myoAlert='';myoRetry=5000;redrawMyo();}
@@ -654,6 +699,13 @@
     if(!auth||!String(auth.userId).startsWith('p_'))return;
     const active=auth;try{const data=await call({action:'account-get'});if(auth===active&&typeof data.displayName==='string'&&data.displayName.length<=48)accountName=data.displayName;}catch(_){}notify();
   }
+  // После отправки рейтинг обновляем, только если он сейчас на экране:
+  // при следующем показе он и так загрузится заново.
+  const leaderboardNodes=new Set();
+  function refreshLeaderboard(){
+    leaderboardNodes.forEach(node=>{if(!node.isConnected)leaderboardNodes.delete(node);});
+    if(leaderboardNodes.size)loadLeaderboard();
+  }
   async function loadLeaderboard(force=false){
     if(!auth || (leaderMutating&&!force))return;const active=auth,version=++leaderVersion;
     try{const data=await call({action:'leaderboard-get'});if(auth===active&&version===leaderVersion){leaders=Array.isArray(data.leaders)?data.leaders:[];member=data.member||null;rememberMember(active);leaderNeedsForm=true;leaderStatus='';}}
@@ -759,7 +811,9 @@
     node.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('[data-leaderboard-form]'))leaderDirty=true;if(e.target.matches('[data-profile-file]')){const file=e.target.files[0];e.target.value='';changePhoto(file);}if(e.target.matches('[data-sync-remember]'))remember=e.target.checked;if(e.target.matches('[data-sync-file]')){const file=e.target.files[0];e.target.value='';restore(file);}});
     const checkbox=node.querySelector('[data-sync-remember]');if(checkbox)checkbox.checked=remember;
     notify();
-    if(auth){schedule(0);loadPhoto();loadLeaderboard();loadAccount();}else {
+    // Профиль: облако — если давно не проверяли, фото — раз в PHOTO_GAP (своё фото
+    // меняется здесь же), рейтинг — каждый раз: он на экране и меняется чужими ответами.
+    if(auth){refresh(FOCUS_GAP);refreshPhoto();loadLeaderboard();loadAccount();}else {
       prepareLogin();
       // If we landed here via Telegram redirect, try to finish the login automatically
       if(window.MedzoTelegramAuthResult){
@@ -770,6 +824,7 @@
   }
   function mountLeaderboard(node) {
     if(!node)return;
+    leaderboardNodes.add(node);
     leaderNeedsForm=true;leaderDirty=false;
     const listener=listen(()=>{
       if(!node.isConnected){listeners.delete(listener);return;}
@@ -815,14 +870,20 @@
     });
     notify();
   }
-  // Local writes trigger a debounced upload; periodic checks and focus/online
-  // also pick up work completed on other devices.
-  function refreshPhoto(){if(auth && Date.now()-lastPhotoCheck>=60000)loadPhoto();}
-  setInterval(()=>{if(auth && !document.hidden){schedule(0);scheduleOral(0);scheduleMyo(0);refreshPhoto();}},60000);
+  function refreshPhoto(){if(auth && Date.now()-lastPhotoCheck>=PHOTO_GAP)loadPhoto();}
+  // Раз в минуту только сверяемся с часами; в сеть — если пора (POLL_GAP, с допуском
+  // в полтика, чтобы период был 5 минут, а не 6).
+  setInterval(()=>{if(auth && !document.hidden)refresh(POLL_GAP-30000);},60000);
   window.addEventListener('online',()=>{schedule(0);scheduleOral(0);scheduleMyo(0);});
-  window.addEventListener('focus',()=>{schedule(0);scheduleOral(0);scheduleMyo(0);refreshPhoto();});
-  if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(!document.hidden){schedule(0);scheduleOral(0);scheduleMyo(0);}});
-  window.MedzoStudySync={mount,mountLeaderboard,mountVisibility,changed:()=>schedule(),oralChanged:()=>scheduleOral(),myologyChanged:()=>scheduleMyo(),
+  const comeBack=()=>{refresh(FOCUS_GAP);refreshPhoto();};
+  window.addEventListener('focus',comeBack);
+  // Уходя со вкладки, отправляем несохранённое сразу — она может больше не открыться.
+  const leave=()=>{if(auth&&dirty)schedule(0);};
+  window.addEventListener('pagehide',leave);
+  if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();else comeBack();});
+  // Открыли раздел устных билетов или миологии — подтягиваем их оценки, если давно не проверяли.
+  window.addEventListener('hashchange',()=>{if(!auth)return;const now=Date.now();if(oralOpen()&&now-lastOralCheck>=FOCUS_GAP)scheduleOral(0);if(myoOpen()&&now-lastMyoCheck>=FOCUS_GAP)scheduleMyo(0);});
+  window.MedzoStudySync={mount,mountLeaderboard,mountVisibility,changed,oralChanged:()=>scheduleOral(),myologyChanged:()=>scheduleMyo(),
     isDev, onChange:fn=>listen(fn), getDevOverview:()=>devOverview, getDevLeaders:()=>devLeaders, getDevAllRatings:()=>devAllRatings, getDevActivity:()=>devActivity, getDevActivityUsers:()=>devActivityUsers, getDevStatus:()=>devStatus, loadDevStats, get isDevLoading(){return devLoading;}};
   notify();
   if(auth){loadPhoto();schedule(0);}

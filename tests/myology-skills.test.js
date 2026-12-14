@@ -127,29 +127,23 @@ test('тренировка раздела берёт всю тему незав�
   assert.ok(restored.state.session.order.every(id => H.byId[id].group === 'topography'));
 });
 
-test('оценки вопросов сохраняются, переключаются и ограничены списком из 66', () => {
-  const storage = {}, { game } = load(storage, () => 0);
-  assert.equal(game.markQuestion(1, 'known'), true);
-  assert.equal(game.markQuestion(66, 'again'), true);
-  assert.equal(game.markQuestion(67, 'known'), false);
-  assert.equal(game.markQuestion(5, 'неверно'), false);
-  assert.equal(game.markQuestion(1, 'known'), true);
-  assert.equal(game.state.questions[1], undefined);
-  game.markQuestion(2, 'again');
-  const restored = load(storage).game;
-  assert.deepEqual(plain(restored.state.questions), { 66: 'again', 2: 'again' });
+test('теоретические вопросы больше не оцениваются, но старые оценки не теряются', () => {
+  const storage = { 'medzo-myology-practice-v1': JSON.stringify({ questions: { 4: 'again' } }) }, { game, H } = load(storage, () => 0);
+  assert.equal('markQuestion' in game, false);
+  game.start();
+  game.mark('known');
+  assert.deepEqual(JSON.parse(storage[H.SYNC_KEY]).questions, { 4: 'again' }, 'сохранённые раньше оценки уходят в облако как были');
 });
 
-test('оценки и вопросы уезжают в формате синхронизации, служебные данные — нет', () => {
+test('оценки навыков уезжают в формате синхронизации, служебные данные — нет', () => {
   const storage = {}, { game, H } = load(storage, () => 0);
   game.start();
   const id = game.current().id;
   game.mark('known');
-  game.markQuestion(3, 'again');
   game.note(id, 'личное');
   const synced = JSON.parse(storage[H.SYNC_KEY]);
   assert.deepEqual(synced.skills, { [id]: 'known' });
-  assert.deepEqual(synced.questions, { 3: 'again' });
+  assert.deepEqual(synced.questions, {});
   assert.deepEqual(synced.preferences, { groups: [], scope: 'all', order: 'random', limit: 10 });
   assert.deepEqual(synced.session, { order: plain(game.state.session.order), index: 0 });
   assert.ok(!JSON.stringify(synced).includes('личное'), 'заметки не должны уходить в синхронизацию');

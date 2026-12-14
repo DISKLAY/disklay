@@ -34,15 +34,21 @@
       else state = 'conflict';
       return {state, remote, local, localHash, remoteHash, hasBaseline:!!meta};
     }
+    /* Отправка без повторного чтения облака: сервер сам сверяет ревизию
+       (compare-and-swap, 409 → 'changed'), а локальные данные сверяем с планом.
+       Так одна отправка — один запрос вместо трёх. */
     async function push(plan, beforeCommit=()=>true) {
-      const current = await inspect();
-      if (current.remote.revision !== plan.remote.revision || current.localHash !== plan.localHash) throw Error('changed');
-      if (!beforeCommit() || canonical(snapshot.capture(store)) !== canonical(current.local)) throw Error('changed');
-      const result = await request({action:'put', revision:current.remote.revision, snapshot:current.local});
-      if (!Number.isSafeInteger(result.revision) || result.revision !== current.remote.revision + 1) throw Error('invalid_response');
-      if (!beforeCommit()) throw Error('changed');
-      setMeta(result.revision, current.localHash);
+      if (!isActive()) throw Error('changed');
+      if (!beforeCommit() || canonical(snapshot.capture(store)) !== canonical(plan.local)) throw Error('changed');
+      const result = await request({action:'put', revision:plan.remote.revision, snapshot:plan.local});
+      if (!Number.isSafeInteger(result.revision) || result.revision !== plan.remote.revision + 1) throw Error('invalid_response');
+      if (!isActive() || !beforeCommit()) throw Error('changed');
+      setMeta(result.revision, plan.localHash);
       return result;
+    }
+    // Состояние сразу после успешной отправки — без лишнего запроса в облако.
+    function pushed(plan, result) {
+      return {state:'equal', remote:{revision:result.revision, snapshot:plan.local}, local:plan.local, localHash:plan.localHash, remoteHash:plan.localHash, hasBaseline:true};
     }
     async function pull(plan, beforeApply=()=>true, options={}) {
       const current = await inspect();
@@ -89,7 +95,7 @@
       return {applied:true, revision, backup, summary:result.summary};
     }
     function forget() { store.removeItem(metaKey); }
-    return {inspect, push, pull, merge, forget};
+    return {inspect, push, pushed, pull, merge, forget};
   }
   const api = {makeEngine, canonical, digest, META};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

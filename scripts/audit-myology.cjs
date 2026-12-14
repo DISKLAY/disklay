@@ -21,11 +21,7 @@ try {for(const width of [195,390,1440])for(const theme of ['light','dark']){
  await page.locator('[data-myo-question-search]').fill('');assert.ok(await page.locator('[data-question="1"]').isVisible());
  const q=page.locator('[data-question="14"]');await q.locator(':scope > summary').click();
  assert.ok((await q.locator('.myo-question-source').innerText()).trim().length>20,'question body should show the source text');
- await q.locator('[data-myo-rate="14"][data-value="again"]').click();assert.equal(await q.locator('[data-value="again"]').getAttribute('aria-pressed'),'true');
- await page.reload();await page.locator('[data-question="14"] > summary').click();
- assert.equal(await page.locator('[data-question="14"] [data-value="again"]').getAttribute('aria-pressed'),'true');
- // Toggle off again: a second press clears the mark.
- await page.locator('[data-question="14"] [data-value="again"]').click();assert.equal(await page.locator('[data-question="14"] [data-value="again"]').getAttribute('aria-pressed'),'false');
+ assert.equal(await q.locator('.myo-rate, [data-myo-rate]').count(),0,'теоретические вопросы больше не оцениваются');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('anatomy-oral-1-v1')).cards['1']),'known');
  assert.equal(await page.evaluate(()=>AT.game.totalRating()),beforeRating);assert.equal(await page.evaluate(()=>AT.colloquium.id),beforeBase);
  assert.deepEqual(errors,[]);await ctx.close();console.log(`${width}/${theme}: myology notes OK`);
