@@ -137,7 +137,9 @@
           esc(worst.topic.title) + ' · ' + worst.accuracy + '%</span></div></div>' +
           '<a class="btn btn--ghost btn--block" href="#/train?topic=' + worst.topic.id + '">Повторить тему</a>';
       }
-      html += '<a class="btn btn--ghost btn--block" href="#/train?scope=smart">Разобрать ошибки (' + analytics.mistakes().length + ')</a>';
+      // Разбор — ровно тех вопросов, что сейчас в ошибках, без добора из «Умной очереди».
+      const mistakes = analytics.mistakes().length;
+      if (mistakes) html += '<button type="button" class="btn btn--ghost btn--block" data-action="train-mistakes">Разобрать ошибки (' + mistakes + ')</button>';
     }
     html += '</section></div>';
 
@@ -161,6 +163,17 @@
       if (window.MedzoStudySync) window.MedzoStudySync.mountLeaderboard(root.querySelector('[data-leaderboard]'));
       if (params && params.rating === '1') AT.focusLeaderboard(root);
       root.addEventListener('click', (e) => {
+        if (e.target.closest('[data-action="train-mistakes"]')) {
+          const ids = analytics.mistakes().map((q) => q.id);
+          if (!ids.length) return;
+          const ask = AT.currentSession() ? confirmDialog({ title: 'Начать тест заново?', text: 'Незаконченный тест будет сброшен. Ответы, которые уже засчитаны, останутся в статистике.', confirm: 'Начать заново', danger: true }) : Promise.resolve(true);
+          ask.then((ok) => {
+            if (!ok) return;
+            AT.startSession({ mode: 'train', ids: utils.shuffle(ids), scope: 'review', topicIds: ['all'], label: 'Разбор ошибок' });
+            AT.go('#/run');
+          });
+          return;
+        }
         const el = e.target.closest('[data-action="reset-progress"]');
         if (!el) return;
         confirmDialog({

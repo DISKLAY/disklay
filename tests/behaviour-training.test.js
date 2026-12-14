@@ -49,7 +49,7 @@ test('тренировка: ответ, проверка, разбор и пер
   } finally { app.close(); }
 });
 
-test('ошибочный ответ подсвечивает пропущенные варианты и отрабатывается по старой ссылке «Ошибки»', async () => {
+test('ошибочный ответ подсвечивает пропущенные варианты, отрабатывается по старой ссылке «Ошибки» и разбирается из статистики', async () => {
   const app = await bootApp({ hash: '#/train' });
   try {
     app.click('[data-action="start-train"]');
@@ -77,6 +77,19 @@ test('ошибочный ответ подсвечивает пропущенн�
     app.click('.modal [data-modal="ok"]');
     await app.waitFor(() => AT.currentSession() && app.$('.runner'), { message: 'отработка ошибки' });
     assert.equal(AT.currentSession().ids[0], qid, 'ошибка — первой в умной очереди');
+
+    // «Разобрать ошибки» в статистике — ровно те вопросы, что в ошибках, без добора.
+    const mistakes = Array.from(AT.analytics.mistakes(), (q) => q.id);
+    assert.ok(mistakes.includes(qid));
+    await app.go('#/stats');
+    await app.waitFor(() => !app.$('.modal'), { message: 'прошлое подтверждение закрыто' });
+    assert.match(app.text('[data-action="train-mistakes"]'), new RegExp('Разобрать ошибки \\(' + mistakes.length + '\\)'));
+    app.click('[data-action="train-mistakes"]');
+    await app.waitFor(() => app.$('.modal [data-modal="ok"]'), { message: 'подтверждение: тест не закончен' });
+    app.click('.modal [data-modal="ok"]');
+    await app.waitFor(() => app.window.location.hash === '#/run' && app.$('.runner'), { message: 'разбор ошибок' });
+    assert.deepEqual(Array.from(AT.currentSession().ids).sort(), mistakes.slice().sort());
+    assert.equal(AT.currentSession().label, 'Разбор ошибок');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
@@ -101,7 +114,7 @@ test('выбор нескольких тем в тестах не закрыва
   } finally { app.close(); }
 });
 
-test('без ошибок старая ссылка «Ошибки» не тупик: открывается «Умная очередь»; статистика ведёт туда же', async () => {
+test('без ошибок старая ссылка «Ошибки» не тупик: открывается «Умная очередь»; в статистике нет пустого разбора', async () => {
   const app = await bootApp({ hash: '#/mistakes' });
   try {
     await app.waitFor(() => app.window.location.hash === '#/train?scope=smart' && app.$('[data-scope="smart"].is-active'), { message: '«Умная очередь»' });
@@ -110,6 +123,7 @@ test('без ошибок старая ссылка «Ошибки» не туп
     assert.ok(!app.$$('.anatomy-training-nav a').some((a) => a.textContent === 'Ошибки'), 'вкладки «Ошибки» нет');
     await app.go('#/stats');
     assert.equal(app.$$('#app a[href="#/mistakes"]').length, 0);
+    assert.equal(app.$('[data-action="train-mistakes"]'), null, 'без ошибок кнопки разбора нет');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
