@@ -61,9 +61,7 @@
     const items = [
       { id: 'due', title: 'На сегодня', text: 'Интервальное повторение: то, что пора вспомнить', icon: 'clock' },
       { id: 'smart', title: 'Умная очередь', text: 'Ошибки, затем «пора повторить» и новые', icon: 'sparkles' },
-      { id: 'learning', title: 'Не освоено', text: 'Всё, что ещё не закреплено', icon: 'target' },
       { id: 'favorites', title: 'Избранные', text: 'Отмеченные вопросы выбранных тем', icon: 'star' },
-      { id: 'wrong', title: 'Только ошибки', text: 'Вопросы с неверными ответами', icon: 'mistakes' },
       { id: 'unseen', title: 'Новые', text: 'Те, что вы ещё не открывали', icon: 'book' },
       { id: 'all', title: 'Все подряд', text: 'Перемешать весь выбранный банк', icon: 'refresh' },
     ];
@@ -453,7 +451,7 @@
       '<div class="panel__block"><div class="panel__label">Сколько вопросов</div>' +
       limitPicker(s.limit, [10, 20, 30, 50, 0]) +
       (!available && s.scope === 'due' ? dueEmptyHint(s) :
-      '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.scope === 'favorites' ? 'Нет избранных вопросов в выбранных темах. Отметьте вопрос звёздочкой во время тренировки или в разборе.' : s.scope === 'wrong' ? 'Ошибок в выбранных темах нет: каждая уходит отсюда после двух верных ответов подряд. Попробуйте «Умную очередь».' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p>') + '</div>' +
+      '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.scope === 'favorites' ? 'Нет избранных вопросов в выбранных темах. Отметьте вопрос звёздочкой во время тренировки или в разборе.' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p>') + '</div>' +
 
       '<div class="panel__footer">' +
       '<button class="btn btn--primary btn--lg" data-action="start-train"' + (available ? '' : ' disabled') + '>' +

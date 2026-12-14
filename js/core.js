@@ -748,15 +748,8 @@
     const scope = opts.scope || 'smart';
     if (scope === 'favorites') {
       pool = pool.filter((q) => annotations.isFavorite(q.id));
-    } else if (scope === 'wrong') {
-      pool = pool.filter((q) => {
-        const p = progressOf(q.id);
-        return p.wrong > 0 && p.streak < 2;
-      });
     } else if (scope === 'unseen') {
       pool = pool.filter((q) => progressOf(q.id).attempts === 0);
-    } else if (scope === 'learning') {
-      pool = pool.filter((q) => progressOf(q.id).streak < 2);
     } else if (scope === 'due') {
       // Дневная порция считается по всей базе (лимит — на день, а не на тему),
       // затем остаются вопросы выбранных тем. Порядок — приоритет порции.

@@ -490,9 +490,9 @@
     const route = parseHash();
     currentRoute = route;
     // Отдельной страницы «Ошибки» больше нет: старые ссылки и закладки ведут
-    // в «Тесты» с режимом «Только ошибки».
+    // в «Тесты» с «Умной очередью» — ошибки в ней идут первыми.
     if (route.name === 'mistakes') {
-      location.replace('#/train?scope=wrong');
+      location.replace('#/train?scope=smart');
       return false;
     }
     const viewName = ROUTES[route.name] || 'notFound';
@@ -513,12 +513,12 @@
 
     // Параметры тренировки остаются в адресе: ссылками с темой и избранным
     // можно делиться, и они переживают перезагрузку страницы.
-    const urlScope = ['favorites', 'due', 'wrong'].includes(route.params.scope) ? route.params.scope : '';
+    const urlScope = ['favorites', 'due', 'smart'].includes(route.params.scope) ? route.params.scope : '';
     if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || urlScope)) {
       if (route.params.topic) AT.setup.train.topics = route.params.topic === 'all' ? ['all'] : [route.params.topic];
       if (urlScope) AT.setup.train.scope = urlScope;
       // Повторение на сегодня и работа над ошибками — по всем темам базы.
-      if ((urlScope === 'due' || urlScope === 'wrong') && !route.params.topic) AT.setup.train.topics = ['all'];
+      if ((urlScope === 'due' || urlScope === 'smart') && !route.params.topic) AT.setup.train.topics = ['all'];
       // «Ещё порция» сверх дневной (#/train?scope=due&more=1).
       AT.setup.train.extra = route.params.scope === 'due' && route.params.more === '1';
     }

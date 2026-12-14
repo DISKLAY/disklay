@@ -137,7 +137,7 @@
           esc(worst.topic.title) + ' · ' + worst.accuracy + '%</span></div></div>' +
           '<a class="btn btn--ghost btn--block" href="#/train?topic=' + worst.topic.id + '">Повторить тему</a>';
       }
-      html += '<a class="btn btn--ghost btn--block" href="#/train?scope=wrong">Разобрать ошибки (' + analytics.mistakes().length + ')</a>';
+      html += '<a class="btn btn--ghost btn--block" href="#/train?scope=smart">Разобрать ошибки (' + analytics.mistakes().length + ')</a>';
     }
     html += '</section></div>';
 
