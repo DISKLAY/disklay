@@ -101,9 +101,16 @@
      — оценки устных билетов и миологии — так же, но только когда открыт их раздел;
      — фото профиля — при входе и при возвращении на вкладку раз в PHOTO_GAP. */
   const UPLOAD_DELAY=3000, UPLOAD_GAP=20000, FOCUS_GAP=60000, POLL_GAP=300000, PHOTO_GAP=1800000;
+  /* Ответ 402 — Supabase ограничил проект из-за превышения квот (наши функции 402
+     не возвращают). Повторять раз в минуту бессмысленно: автоматические проверки
+     ждут RESTRICTED_GAP; возвращение на вкладку — повтор, если с 402 прошла минута. */
+  const RESTRICTED_GAP=900000;
+  let restrictedAt=0;
+  const restrictedWait=()=>restrictedAt?Math.max(0,restrictedAt+RESTRICTED_GAP-Date.now()):0;
   let autoDue=0, lastUpload=0, lastCheck=0, lastOralCheck=0, lastMyoCheck=0, dirty=false;
   function schedule(delay=1500){
     if(!auth)return;
+    delay=Math.max(delay,restrictedWait());
     if(autoTimer!==null)clearTimeout(autoTimer);
     autoDue=Date.now()+delay;
     autoTimer=setTimeout(()=>{autoTimer=null;if(!auth)return;if(busy){schedule(1500);return;}inspect(true);},delay);
@@ -132,11 +139,13 @@
 
   function scheduleOral(delay=UPLOAD_DELAY){
     if(!auth||!oralEngine)return;
+    delay=Math.max(delay,restrictedWait());
     if(oralTimer!==null)clearTimeout(oralTimer);
     oralTimer=setTimeout(()=>{oralTimer=null;inspectOral();},delay);
   }
   function scheduleMyo(delay=UPLOAD_DELAY){
     if(!auth||!myoEngine)return;
+    delay=Math.max(delay,restrictedWait());
     if(myoTimer!==null)clearTimeout(myoTimer);
     myoTimer=setTimeout(()=>{myoTimer=null;inspectMyo();},delay);
   }
@@ -146,6 +155,7 @@
   // 502/503 — сервис или Telegram временно недоступны. Без ответа — 'network'.
   function failure(response,authenticated){
     const status=response.status;
+    if(status===402){restrictedAt=Date.now();return Error('restricted');}
     if(status===409)return Error('changed');
     if(status===401)return Error(authenticated?'auth':'rejected');
     if(status===400)return Error('invalid');
@@ -160,16 +170,17 @@
   async function myoCall(body,expected){
     if(!expected||expected!==auth)throw Error('changed');
     const response=await fetch(myoEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+expected.session},body:JSON.stringify(body),cache:'no-store'});
-    let result;try{result=await response.json();}catch(_){throw Error('network');}
+    // Статус важнее тела: ответ платформы (например, 402) может прийти не в JSON.
+    let result;try{result=await response.json();}catch(_){throw response.ok?Error('network'):failure(response,true);}
     if(!response.ok)throw failure(response,true);
-    return result;
+    restrictedAt=0;return result;
   }
   async function oralCall(body,expected){
     if(!expected||expected!==auth)throw Error('changed');
     const response=await fetch(oralEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+expected.session},body:JSON.stringify(body),cache:'no-store'});
-    let result;try{result=await response.json();}catch(_){throw Error('network');}
+    let result;try{result=await response.json();}catch(_){throw response.ok?Error('network'):failure(response,true);}
     if(!response.ok)throw failure(response,true);
-    return result;
+    restrictedAt=0;return result;
   }
   function loadScript(src) {
     return new Promise((resolve,reject)=>{
@@ -189,9 +200,9 @@
     if(authenticated && (!expected || expected!==auth))throw Error('changed');
     if(authenticated) headers.Authorization='Bearer '+expected.session;
     const response=await fetch(authenticated && expected && String(expected.userId).startsWith('p_')?passwordEndpoint:endpoint,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});
-    let result;try { result=await response.json(); } catch (_) { throw Error('network'); }
+    let result;try { result=await response.json(); } catch (_) { throw response.ok?Error('network'):failure(response,authenticated); }
     if(!response.ok) throw failure(response,authenticated);
-    return result;
+    restrictedAt=0;return result;
   }
   function validAuth(data) {
     return data && /^(?:[1-9][0-9]{0,19}|p_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(String(data.userId)) && typeof data.session==='string' && Number.isSafeInteger(data.expiresAt) && data.expiresAt>Date.now()/1000+5;
@@ -397,6 +408,7 @@
       else if(e.message==='invalid_merge'){syncAlert='Не удалось автоматически объединить данные. Откройте профиль и выберите, какую версию сохранить.';}
       else if(e.message==='local_save'||e.message==='metadata_storage'){syncAlert='Не удалось сохранить данные на устройстве. Синхронизация остановлена.';schedule(10000);}
       else if(e.message==='invalid'||e.message==='too_large'){syncAlert='Сервер отклонил учебные данные. Они остаются на устройстве; сохраните резервную копию в профиле и сообщите разработчику.';schedule(300000);}
+      else if(e.message==='restricted'){syncAlert='Облако временно ограничено. Данные остаются на устройстве; синхронизация возобновится автоматически.';schedule(RESTRICTED_GAP);}
       else if(e.message==='unavailable'||e.message==='server'){syncAlert='Облако временно недоступно. Данные остаются на устройстве; повторим синхронизацию.';schedule(retryDelay);retryDelay=Math.min(retryDelay*2,60000);}
       else {syncAlert=e.message==='auth'?'Не удалось подтвердить вход. Откройте профиль.':'Нет связи с облаком. Данные остаются на устройстве; повторим синхронизацию.';schedule(retryDelay);retryDelay=Math.min(retryDelay*2,60000);}
     } finally {busy=false;notify();}
@@ -424,6 +436,7 @@
       }else{setOralOwner(active);oralAlert='';oralRetry=5000;}
     }catch(e){if(!current())return;
       if(e.message==='changed'){oralAlert='Оценки изменились во время синхронизации. Повторяем проверку.';scheduleOral(1500);}
+      else if(e.message==='restricted'){oralAlert='Облако временно ограничено. Оценки карточек и билетов сохранены на устройстве.';scheduleOral(RESTRICTED_GAP);}
       else{oralAlert='Не удалось синхронизировать оценки карточек и билетов. Они сохранены на устройстве.';scheduleOral(oralRetry);oralRetry=Math.min(oralRetry*2,60000);}
     }finally{oralBusy=false;notify();}
   }
@@ -465,6 +478,7 @@
       }else{setMyoOwner(active);myoAlert='';myoRetry=5000;}
     }catch(e){if(!current())return;
       if(e.message==='changed'){myoAlert='Оценки миологии изменились во время синхронизации. Повторяем проверку.';scheduleMyo(1500);}
+      else if(e.message==='restricted'){myoAlert='Облако временно ограничено. Оценки миологии сохранены на устройстве.';scheduleMyo(RESTRICTED_GAP);}
       else{myoAlert='Не удалось синхронизировать оценки миологии. Они сохранены на устройстве.';scheduleMyo(myoRetry);myoRetry=Math.min(myoRetry*2,60000);}
     }finally{myoBusy=false;notify();}
   }
@@ -874,8 +888,10 @@
   // Раз в минуту только сверяемся с часами; в сеть — если пора (POLL_GAP, с допуском
   // в полтика, чтобы период был 5 минут, а не 6).
   setInterval(()=>{if(auth && !document.hidden)refresh(POLL_GAP-30000);},60000);
-  window.addEventListener('online',()=>{schedule(0);scheduleOral(0);scheduleMyo(0);});
-  const comeBack=()=>{refresh(FOCUS_GAP);refreshPhoto();};
+  // Сеть вернулась: прогресс — сразу; оценки — если открыт их раздел (неотправленные
+  // оценки и так повторяются своим таймером после ошибки).
+  window.addEventListener('online',()=>{schedule(0);if(oralOpen())scheduleOral(0);if(myoOpen())scheduleMyo(0);});
+  const comeBack=()=>{if(restrictedAt&&Date.now()-restrictedAt>=FOCUS_GAP)restrictedAt=0;refresh(FOCUS_GAP);refreshPhoto();};
   window.addEventListener('focus',comeBack);
   // Уходя со вкладки, отправляем несохранённое сразу — она может больше не открыться.
   const leave=()=>{if(auth&&dirty)schedule(0);};
