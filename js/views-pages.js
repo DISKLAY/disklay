@@ -114,13 +114,19 @@
 
     html += AT.leaderboardMarkup();
     html += '<div class="split">';
+    // Ошибки по темам — для кнопок «Разобрать ошибки» у каждой темы.
+    const mistakesByTopic = new Map();
+    analytics.mistakes().forEach((q) => mistakesByTopic.set(q.topic, (mistakesByTopic.get(q.topic) || 0) + 1));
     html += '<section class="card card--pad"><h2 class="card__title">Прогресс по темам</h2><div class="topic-progress">';
     topics.forEach((t) => {
+      const topicMistakes = mistakesByTopic.get(t.topic.id) || 0;
       html += '<div class="tp-row">' +
         '<div class="tp-row__head"><a href="#/train?topic=' + t.topic.id + '" class="tp-row__name">' + esc(t.topic.title) + '</a>' +
         '<span class="tp-row__num">' + t.mastered + '/' + t.total + '</span></div>' +
         progressBar(t.mastery, t.mastery >= 70 ? 'ok' : t.mastery >= 30 ? 'mid' : 'low') +
-        '<div class="tp-row__meta"><span>изучено ' + t.started + '</span><span>точность ' + (t.attempts ? t.accuracy + '%' : '—') + '</span></div>' +
+        '<div class="tp-row__meta"><span>изучено ' + t.started + '</span>' +
+        (topicMistakes ? '<button type="button" class="tp-row__mistakes" data-action="train-mistakes" data-topic="' + esc(t.topic.id) + '">Разобрать ошибки (' + topicMistakes + ')</button>' : '') +
+        '<span>точность ' + (t.attempts ? t.accuracy + '%' : '—') + '</span></div>' +
         '</div>';
     });
     html += '</div></section>';
@@ -162,14 +168,19 @@
     const mount = (root) => {
       if (window.MedzoStudySync) window.MedzoStudySync.mountLeaderboard(root.querySelector('[data-leaderboard]'));
       if (params && params.rating === '1') AT.focusLeaderboard(root);
-      root.addEventListener('click', (e) => {
-        if (e.target.closest('[data-action="train-mistakes"]')) {
-          const ids = analytics.mistakes().map((q) => q.id);
+      // Слушатель на самой странице, а не на общем #app: иначе он копится при каждом заходе.
+      root.querySelector('.view').addEventListener('click', (e) => {
+        const train = e.target.closest('[data-action="train-mistakes"]');
+        if (train) {
+          // Без темы — все ошибки базы, с темой — только её ошибки.
+          const topicId = train.getAttribute('data-topic');
+          const topic = topicId ? topics.find((t) => t.topic.id === topicId) : null;
+          const ids = analytics.mistakes().filter((q) => !topicId || q.topic === topicId).map((q) => q.id);
           if (!ids.length) return;
           const ask = AT.currentSession() ? confirmDialog({ title: 'Начать тест заново?', text: 'Незаконченный тест будет сброшен. Ответы, которые уже засчитаны, останутся в статистике.', confirm: 'Начать заново', danger: true }) : Promise.resolve(true);
           ask.then((ok) => {
             if (!ok) return;
-            AT.startSession({ mode: 'train', ids: utils.shuffle(ids), scope: 'review', topicIds: ['all'], label: 'Разбор ошибок' });
+            AT.startSession({ mode: 'train', ids: utils.shuffle(ids), scope: 'review', topicIds: topic ? [topicId] : ['all'], label: 'Разбор ошибок' + (topic ? ' · ' + topic.topic.title : '') });
             AT.go('#/run');
           });
           return;

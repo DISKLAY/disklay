@@ -1153,7 +1153,9 @@ kbd {
 .tp-row__name { font-size: .9rem; font-weight: 600; }
 .tp-row__name:hover { color: var(--primary); }
 .tp-row__num { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tp-row__meta { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
+.tp-row__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .75rem; color: var(--muted); }
+.tp-row__mistakes { min-height: 28px; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; }
+.tp-row__mistakes:hover { border-color: var(--primary); background: var(--primary-soft); }
 
 .insight {
   display: flex;

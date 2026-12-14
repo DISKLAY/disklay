@@ -83,13 +83,29 @@ test('ошибочный ответ подсвечивает пропущенн�
     assert.ok(mistakes.includes(qid));
     await app.go('#/stats');
     await app.waitFor(() => !app.$('.modal'), { message: 'прошлое подтверждение закрыто' });
-    assert.match(app.text('[data-action="train-mistakes"]'), new RegExp('Разобрать ошибки \\(' + mistakes.length + '\\)'));
-    app.click('[data-action="train-mistakes"]');
+    assert.match(app.text('[data-action="train-mistakes"]:not([data-topic])'), new RegExp('Разобрать ошибки \\(' + mistakes.length + '\\)'));
+    app.click('[data-action="train-mistakes"]:not([data-topic])');
     await app.waitFor(() => app.$('.modal [data-modal="ok"]'), { message: 'подтверждение: тест не закончен' });
     app.click('.modal [data-modal="ok"]');
     await app.waitFor(() => app.window.location.hash === '#/run' && app.$('.runner'), { message: 'разбор ошибок' });
     assert.deepEqual(Array.from(AT.currentSession().ids).sort(), mistakes.slice().sort());
     assert.equal(AT.currentSession().label, 'Разбор ошибок');
+
+    // Повторные заходы в статистику не копят подтверждения: одно окно на одно нажатие.
+    const topic = AT.dataset.byId.get(qid).topic;
+    const inTopic = Array.from(AT.analytics.mistakes().filter((q) => q.topic === topic), (q) => q.id);
+    for (let i = 0; i < 3; i++) { await app.go('#/tests'); await app.go('#/stats'); }
+    const topicButton = app.$(`.tp-row [data-action="train-mistakes"][data-topic="${topic}"]`);
+    assert.match(topicButton.textContent, new RegExp('Разобрать ошибки \\(' + inTopic.length + '\\)'));
+    assert.equal(app.$$('.tp-row [data-action="train-mistakes"]').length, new Set(Array.from(AT.analytics.mistakes(), (q) => q.topic)).size, 'кнопка только у тем с ошибками');
+    app.click(topicButton);
+    await app.waitFor(() => app.$('.modal [data-modal="ok"]'), { message: 'подтверждение для темы' });
+    await app.settle();
+    assert.equal(app.$$('.modal').length, 1, 'окно подтверждения одно');
+    app.click('.modal [data-modal="ok"]');
+    await app.waitFor(() => app.window.location.hash === '#/run' && AT.currentSession().label !== 'Разбор ошибок', { message: 'разбор ошибок темы' });
+    assert.deepEqual(Array.from(AT.currentSession().ids).sort(), inTopic.sort());
+    assert.equal(AT.currentSession().label, 'Разбор ошибок · ' + AT.dataset.topics.find((t) => t.id === topic).title);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
