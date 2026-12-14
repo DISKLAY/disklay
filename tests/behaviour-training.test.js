@@ -49,7 +49,7 @@ test('тренировка: ответ, проверка, разбор и пер
   } finally { app.close(); }
 });
 
-test('ошибочный ответ подсвечивает пропущенные варианты и отрабатывается по старой ссылке «Ошибки»', async () => {
+test('ошибочный ответ подсвечивает пропущенные варианты, отрабатывается по старой ссылке «Ошибки» и разбирается из статистики', async () => {
   const app = await bootApp({ hash: '#/train' });
   try {
     app.click('[data-action="start-train"]');
@@ -65,17 +65,47 @@ test('ошибочный ответ подсвечивает пропущенн�
     const qid = AT.currentSession().ids[0];
     assert.equal(AT.currentSession().results[qid].correct, false);
 
-    // Старая ссылка на «Ошибки» открывает режим «Только ошибки» в «Тестах».
+    // Старая ссылка на «Ошибки» открывает «Умную очередь» в «Тестах»: ошибка в ней первая.
     app.window.location.hash = '#/mistakes';
-    await app.waitFor(() => app.window.location.hash === '#/train?scope=wrong' && app.$('[data-scope="wrong"].is-active'), { message: 'режим «Только ошибки»' });
-    assert.match(app.text('#app'), /Доступно по текущему фильтру: 1/);
+    await app.waitFor(() => app.window.location.hash === '#/train?scope=smart' && app.$('[data-scope="smart"].is-active'), { message: '«Умная очередь»' });
+    assert.equal(app.$('[data-scope="wrong"]'), null, 'режима «Только ошибки» нет');
+    assert.equal(app.$('[data-scope="learning"]'), null, 'режима «Не освоено» нет');
     assert.equal(app.$('.anatomy-training-nav [aria-current="page"]').textContent, 'Тесты');
     // Прошлый тест не закончен: «Начать новый тест» просит подтверждения.
     app.click('[data-action="start-train"]');
     await app.waitFor(() => app.$('.modal [data-modal="ok"]'), { message: 'подтверждение нового теста' });
     app.click('.modal [data-modal="ok"]');
-    await app.waitFor(() => AT.currentSession() && AT.currentSession().ids.length === 1 && app.$('.runner'), { message: 'отработка ошибки' });
-    assert.deepEqual(Array.from(AT.currentSession().ids), [qid]);
+    await app.waitFor(() => AT.currentSession() && app.$('.runner'), { message: 'отработка ошибки' });
+    assert.equal(AT.currentSession().ids[0], qid, 'ошибка — первой в умной очереди');
+
+    // «Разобрать ошибки» в статистике — ровно те вопросы, что в ошибках, без добора.
+    const mistakes = Array.from(AT.analytics.mistakes(), (q) => q.id);
+    assert.ok(mistakes.includes(qid));
+    await app.go('#/stats');
+    await app.waitFor(() => !app.$('.modal'), { message: 'прошлое подтверждение закрыто' });
+    assert.match(app.text('[data-action="train-mistakes"]:not([data-topic])'), new RegExp('Разобрать ошибки \\(' + mistakes.length + '\\)'));
+    app.click('[data-action="train-mistakes"]:not([data-topic])');
+    await app.waitFor(() => app.$('.modal [data-modal="ok"]'), { message: 'подтверждение: тест не закончен' });
+    app.click('.modal [data-modal="ok"]');
+    await app.waitFor(() => app.window.location.hash === '#/run' && app.$('.runner'), { message: 'разбор ошибок' });
+    assert.deepEqual(Array.from(AT.currentSession().ids).sort(), mistakes.slice().sort());
+    assert.equal(AT.currentSession().label, 'Разбор ошибок');
+
+    // Повторные заходы в статистику не копят подтверждения: одно окно на одно нажатие.
+    const topic = AT.dataset.byId.get(qid).topic;
+    const inTopic = Array.from(AT.analytics.mistakes().filter((q) => q.topic === topic), (q) => q.id);
+    for (let i = 0; i < 3; i++) { await app.go('#/tests'); await app.go('#/stats'); }
+    const topicButton = app.$(`.tp-row [data-action="train-mistakes"][data-topic="${topic}"]`);
+    assert.match(topicButton.textContent, new RegExp('Разобрать ошибки \\(' + inTopic.length + '\\)'));
+    assert.equal(app.$$('.tp-row [data-action="train-mistakes"]').length, new Set(Array.from(AT.analytics.mistakes(), (q) => q.topic)).size, 'кнопка только у тем с ошибками');
+    app.click(topicButton);
+    await app.waitFor(() => app.$('.modal [data-modal="ok"]'), { message: 'подтверждение для темы' });
+    await app.settle();
+    assert.equal(app.$$('.modal').length, 1, 'окно подтверждения одно');
+    app.click('.modal [data-modal="ok"]');
+    await app.waitFor(() => app.window.location.hash === '#/run' && AT.currentSession().label !== 'Разбор ошибок', { message: 'разбор ошибок темы' });
+    assert.deepEqual(Array.from(AT.currentSession().ids).sort(), inTopic.sort());
+    assert.equal(AT.currentSession().label, 'Разбор ошибок · ' + AT.dataset.topics.find((t) => t.id === topic).title);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
@@ -100,17 +130,16 @@ test('выбор нескольких тем в тестах не закрыва
   } finally { app.close(); }
 });
 
-test('без ошибок старая ссылка «Ошибки» не тупик: объяснение и другие режимы; статистика ведёт в тот же режим', async () => {
+test('без ошибок старая ссылка «Ошибки» не тупик: открывается «Умная очередь»; в статистике нет пустого разбора', async () => {
   const app = await bootApp({ hash: '#/mistakes' });
   try {
-    await app.waitFor(() => app.window.location.hash === '#/train?scope=wrong' && app.$('[data-scope="wrong"].is-active'), { message: 'режим «Только ошибки»' });
-    assert.match(app.text('#app'), /Ошибок в выбранных темах нет/);
-    assert.equal(app.$('[data-action="start-train"]').disabled, true);
-    app.click('[data-scope="smart"]');
-    await app.waitFor(() => !app.$('[data-action="start-train"]').disabled, { message: '«Умная очередь» доступна' });
+    await app.waitFor(() => app.window.location.hash === '#/train?scope=smart' && app.$('[data-scope="smart"].is-active'), { message: '«Умная очередь»' });
+    assert.deepEqual(app.$$('[data-scope]').map((b) => b.dataset.scope), ['due', 'smart', 'favorites', 'unseen', 'all']);
+    assert.equal(app.$('[data-action="start-train"]').disabled, false);
     assert.ok(!app.$$('.anatomy-training-nav a').some((a) => a.textContent === 'Ошибки'), 'вкладки «Ошибки» нет');
     await app.go('#/stats');
     assert.equal(app.$$('#app a[href="#/mistakes"]').length, 0);
+    assert.equal(app.$('[data-action="train-mistakes"]'), null, 'без ошибок кнопки разбора нет');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });

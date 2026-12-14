@@ -75,7 +75,7 @@
   function sessionGame(session) {
     if (!session.game || typeof session.game !== 'object') session.game = {};
     const g = session.game;
-    for (const field of ['coinsEarned', 'ratingEarned', 'coinsPenalty', 'ratingPenalty', 'hintsUsed', 'bonusRemaining', 'germCoins', 'germsPopped']) g[field] = number(g[field]);
+    for (const field of ['coinsEarned', 'ratingEarned', 'coinsPenalty', 'ratingPenalty', 'hintsUsed', 'bonusRemaining', 'germCoins', 'germsPopped', 'learnCoins', 'learnedCount']) g[field] = number(g[field]);
     for (const field of ['coinsChange', 'ratingChange']) g[field] = Number.isFinite(g[field]) ? Math.trunc(g[field]) : 0;
     // История ранее использованных усилений остаётся в результатах.
     if (g.bonusUsed && !g.bonusEffect) g.bonusEffect = 'currency';
@@ -336,6 +336,20 @@
     syncAchievements();
     AT.save(true);
   }
+  // Режим заучивания: вопрос выучен после ошибки. Не чаще раза в день на вопрос
+  // (отметка learnedOn в прогрессе), только для вопросов с ключом.
+  const LEARN_REWARD = { coins: 8, rating: 4 };
+  function awardLearned(session, q) {
+    if (!session || session.mode !== 'train' || session.finished || !session.memo || !q || !AT.keyApi.has(q) || !AT.markLearned(q.id)) return null;
+    const game = ensure(), g = sessionGame(session);
+    game.coins += LEARN_REWARD.coins; game.rating += LEARN_REWARD.rating;
+    g.coinsEarned += LEARN_REWARD.coins; g.ratingEarned += LEARN_REWARD.rating;
+    g.coinsChange += LEARN_REWARD.coins; g.ratingChange += LEARN_REWARD.rating;
+    g.learnCoins += LEARN_REWARD.coins; g.learnedCount++;
+    syncAchievements();
+    AT.save(true);
+    return { ...LEARN_REWARD };
+  }
   function awardExam(session, qs) {
     if (!session || session.mode !== 'exam') return;
     const game = ensure(), g = sessionGame(session);
@@ -363,7 +377,7 @@
     g.examScored = true;
     syncAchievements();
   }
-  AT.game = { ensure, sessionGame, achievements, syncAchievements, totalRating, appearances: APPEARANCES, profile, applyAppearance, selectAppearance, inspectAppearanceImport, importAppearances, grantAllFutureAppearances, newYearGiftActive, grantNewYearGift, walletBalance, buyAppearance, awardMicrobe, awardTraining, awardExam };
+  AT.game = { ensure, sessionGame, achievements, syncAchievements, totalRating, appearances: APPEARANCES, profile, applyAppearance, selectAppearance, inspectAppearanceImport, importAppearances, grantAllFutureAppearances, newYearGiftActive, grantNewYearGift, walletBalance, buyAppearance, awardMicrobe, awardTraining, awardLearned, awardExam };
   // Старый прогресс признаём только достижениями. Очки задним числом не начисляем.
   syncAchievements();
   AT.save(true);

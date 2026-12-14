@@ -1153,7 +1153,9 @@ kbd {
 .tp-row__name { font-size: .9rem; font-weight: 600; }
 .tp-row__name:hover { color: var(--primary); }
 .tp-row__num { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tp-row__meta { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
+.tp-row__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .75rem; color: var(--muted); }
+.tp-row__mistakes { min-height: 28px; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; }
+.tp-row__mistakes:hover { border-color: var(--primary); background: var(--primary-soft); }
 
 .insight {
   display: flex;
@@ -1328,6 +1330,16 @@ kbd {
 .switch__label { font-size: .88rem; }
 
 .switch-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.panel__footer--train { flex-wrap: wrap; justify-content: space-between; }
+.memorize-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.memorize-toggle .switch { margin-left: 0; }
+.memorize-toggle__info { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.memorize-toggle__info:hover, .memorize-toggle__info[aria-expanded="true"] { color: var(--primary); background: var(--primary-soft); }
+.memorize-toggle__info .icon { width: 18px; height: 18px; }
+.memorize-toggle__note { flex-basis: 100%; max-width: 52ch; margin: 2px 0 0; color: var(--text-2); font-size: .84rem; line-height: 1.45; }
+.memo-note { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--text-2); font-size: .88rem; font-weight: 600; }
+.memo-note .icon { width: 16px; height: 16px; flex: none; }
+.memo-note--learned, .memo-note--kept { color: var(--ok); }
 .switch-row .switch { margin-left: 0; }
 .timer-input { display: inline-flex; align-items: center; gap: 8px; font-size: .88rem; color: var(--muted); }
 .timer-input input {

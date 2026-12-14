@@ -110,7 +110,7 @@ test('нижняя панель анатомии: «Статистика» вм�
     await app.waitFor(() => app.window.location.hash === '#/stats' && app.$('.mobile-nav [aria-current="page"]')?.dataset.mobileNav === 'stats', { message: '«Статистика» открыта и отмечена' });
     assert.match(app.text('#app'), /Статистика/);
     // Вкладки «Ошибки» нет: ошибки отрабатываются в «Тестах», отмечена «Тренировка».
-    await app.go('#/train?scope=wrong');
+    await app.go('#/train?scope=smart');
     assert.ok(!strip(app).includes('Ошибки'));
     assert.equal(app.$('.mobile-nav [aria-current="page"]').dataset.mobileNav, 'tests');
     assert.deepEqual(app.errors, []);

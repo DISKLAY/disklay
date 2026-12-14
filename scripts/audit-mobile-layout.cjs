@@ -224,7 +224,7 @@ const routes = ['', 'tests', 'train', 'exam', 'theory', 'portfolio', 'stats', 'r
           AT.recordAttempt(q, false, [1]);
           AT.save(true);
         });
-        for (const name of ['portfolio', 'train?scope=wrong', 'stats']) {
+        for (const name of ['portfolio', 'train?scope=smart', 'stats']) {
           await route(name);
           await scan(name + '-populated');
         }

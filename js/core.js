@@ -748,15 +748,8 @@
     const scope = opts.scope || 'smart';
     if (scope === 'favorites') {
       pool = pool.filter((q) => annotations.isFavorite(q.id));
-    } else if (scope === 'wrong') {
-      pool = pool.filter((q) => {
-        const p = progressOf(q.id);
-        return p.wrong > 0 && p.streak < 2;
-      });
     } else if (scope === 'unseen') {
       pool = pool.filter((q) => progressOf(q.id).attempts === 0);
-    } else if (scope === 'learning') {
-      pool = pool.filter((q) => progressOf(q.id).streak < 2);
     } else if (scope === 'due') {
       // Дневная порция считается по всей базе (лимит — на день, а не на тему),
       // затем остаются вопросы выбранных тем. Порядок — приоритет порции.
@@ -831,9 +824,37 @@
       label: config.label || '',
       sectionOf: config.sectionOf || null,
     };
+    // Режим заучивания (js/memorize.js): карусель вопросов внутри сеанса тренировки.
+    const M = window.MedzoMemorize;
+    if (config.memorize && mode === 'train' && M) {
+      session.memo = M.create(ids);
+      session.index = ids.indexOf(session.memo.current);
+    }
     state.session = session;
     save(true);
     return session;
+  }
+
+  // Повтор в режиме заучивания — с новым порядком вариантов, чтобы не запоминать позицию ответа.
+  function reshuffleOptions(session, qid) {
+    const q = byId.get(qid);
+    if (!session || !q || optionsAreOrderDependent(q)) return;
+    if (!session.optionOrders) session.optionOrders = {};
+    session.optionOrders[qid] = utils.shuffle(Array.from({ length: q.options.length }, (_, i) => i + 1));
+  }
+
+  // Награда за выучивание в режиме заучивания — не чаще раза в день на вопрос.
+  // Отметка хранится в записи прогресса и синхронизируется вместе с ней;
+  // попытки, серия и интервалы повторения от неё не меняются.
+  function markLearned(qid) {
+    const p = state.progress[qid];
+    if (!p) return false;
+    const d = new Date(Date.now());
+    const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (p.learnedOn === day) return false;
+    p.learnedOn = day;
+    save();
+    return true;
   }
 
   function currentSession() {
@@ -927,6 +948,12 @@
       selfCheck: stats.self > 0,
       assisted: !!(session.game && (session.game.hintsUsed || session.game.bonusUsed)),
     };
+    if (session.memo && window.MedzoMemorize) {
+      const memo = window.MedzoMemorize.stats(session.memo);
+      record.memorize = true;
+      record.learned = memo.learned;
+      record.repeats = memo.repeats;
+    }
     state.sessions.unshift(record);
     state.sessions = state.sessions.slice(0, MAX_SESSIONS);
     if (window.AT.game) window.AT.game.syncAchievements();
@@ -971,6 +998,8 @@
     examPlan,
     buildExam,
     startSession,
+    reshuffleOptions,
+    markLearned,
     currentSession,
     sessionQuestions,
     sessionStats,
