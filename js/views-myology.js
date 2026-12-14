@@ -125,10 +125,6 @@
   /* ---------- Вопросы и теория: конспект прямо под вопросом ---------- */
   const anchored = new Set();
   source.forEach(page => page.blocks.forEach(block => { if (block.type === 'heading' && block.anchor) anchored.add(block.anchor); }));
-  function rateButtons(id) {
-    const v = game.state.questions[id];
-    return '<div class="myo-rate" aria-label="Самооценка"><button type="button" data-myo-rate="' + id + '" data-value="again" aria-pressed="' + (v === 'again') + '">Повторить</button><button type="button" data-myo-rate="' + id + '" data-value="known" aria-pressed="' + (v === 'known') + '">Знаю</button></div>';
-  }
   function statusHint(q) {
     if (supplement.questions[q.id]) return q.sourceStatus === 'partial' ? 'В конспекте материал частичный — ниже дополнение из лекции' : 'В конспекте был пробел — ниже материал из лекции';
     return ({ 'heading-only': 'В источнике только заголовок', diagram: 'В источнике — схема', external: 'В источнике — отсылка к meduniver', partial: 'В источнике материал частичный' })[q.sourceStatus] || '';
@@ -192,7 +188,7 @@
       const sourceHtmlInline = (inner.length
         ? inner.map(blockHtml).join('')
         : extra ? '' : '<p class="muted">В конспекте для этого вопроса только заголовок.</p>') + extraHtml;
-      return '<details class="myo-question" data-question="' + q.id + '"><summary><span>№ ' + q.id + '</span> ' + esc(q.text) + '</summary><div class="myo-question-body">' + rateButtons(q.id) + '</div>' + (statusHint(q) ? '<p class="myo-question-note">' + statusHint(q) + '</p>' : '') + '<div class="myo-question-source">' + sourceHtmlInline + '</div></details>';
+      return '<details class="myo-question" data-question="' + q.id + '"><summary><span>№ ' + q.id + '</span> ' + esc(q.text) + '</summary>' + (statusHint(q) ? '<p class="myo-question-note">' + statusHint(q) + '</p>' : '') + '<div class="myo-question-source">' + sourceHtmlInline + '</div></details>';
     }).join('') + '</div><p data-myo-question-empty hidden>Ничего не найдено.</p></section>';
   }
   function blockHtml(block) {
@@ -277,8 +273,6 @@
         if (opt) { event.stopPropagation(); const name = opt.dataset.psOption, values = { group: game.state.group, scope: game.state.scope, limit: game.state.limit, sequence: game.state.sequence }; if (name === 'group') { const id = opt.dataset.value, previous = Array.isArray(values.group) ? values.group : values.group === 'all' ? [] : [values.group]; values.group = id === 'all' ? 'all' : previous.includes(id) ? previous.filter(x => x !== id) : previous.concat(id); groupMenuOpen = true; } else values[name] = opt.dataset.value; game.setOptions(values.group, values.scope, values.limit, values.sequence); syncOptions(); const pickerEl = opt.closest('[data-picker]'); if (name !== 'group') { closePicker(pickerEl); pickerEl.querySelector('[data-picker-trigger]').focus({ preventScroll: true }); } warn(); return; }
         const toggle = event.target.closest('[data-section-toggle]');
         if (toggle) { const sectionEl = toggle.closest('[data-section]'), expanded = toggle.getAttribute('aria-expanded') === 'true'; toggle.setAttribute('aria-expanded', String(!expanded)); sectionEl.querySelector('.ps-section__items').hidden = expanded; if (expanded) openSections.delete(sectionEl.dataset.section); else openSections.add(sectionEl.dataset.section); return; }
-        const rate = event.target.closest('[data-myo-rate]');
-        if (rate) { const id = Number(rate.dataset.myoRate), value = rate.dataset.value, current = game.state.questions[id]; if (!game.markQuestion(id, current === value ? '' : value)) { AT.ui.toast('Не удалось сохранить оценку', 'warn'); return; } rate.closest('.myo-rate').querySelectorAll('[data-myo-rate]').forEach(button => button.setAttribute('aria-pressed', String(game.state.questions[id] === button.dataset.value))); return; }
         const btn = event.target.closest('[data-ps]'); if (!btn) return; const action = btn.dataset.ps, s = game.state.session;
         if (action === 'start' || action === 'section-start') { await start(action === 'section-start' ? btn.dataset.id : null); return; }
         if (action === 'reset') {
