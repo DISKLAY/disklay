@@ -6,10 +6,8 @@
 .admin-view--wide { max-width: none; }
 .admin-view img { cursor: default; }
 .admin-view [hidden] { display: none !important; }
-.admin-view--wide .admin-head p { display: none; }
 .admin-head { display: grid; gap: 4px; }
 .admin-head h1 { margin: 0; font-size: clamp(1.35rem, 2.4vw, 1.75rem); }
-.admin-head p { margin: 0; color: var(--muted); max-width: 70ch; }
 .admin-kicker, .se-kicker { color: var(--primary); font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 
 .admin-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; border-bottom: 1px solid var(--border); }
@@ -36,7 +34,6 @@
 .admin-tool__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); }
 .admin-tool__icon .icon { width: 22px; height: 22px; }
 .admin-tool strong { display: block; }
-.admin-tool small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.35; }
 
 .admin-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .admin-search, .se-search { position: relative; display: flex; align-items: center; flex: 1 1 200px; min-width: 0; }
@@ -74,8 +71,6 @@
 .admin-activity__day.is-empty .admin-activity__bar { background: var(--border-strong); }
 .admin-activity__label { display: grid; justify-items: center; font-size: .66rem; line-height: 1.15; text-transform: uppercase; }
 .admin-activity__label b { font-size: .8rem; color: var(--text); text-transform: none; }
-.admin-dates__note { display: flex; align-items: flex-start; gap: 6px; margin: 0; }
-.admin-dates__note .icon { flex: none; width: 15px; height: 15px; margin-top: 2px; }
 .admin-table .admin-day th { position: static; padding: 7px 12px; background: var(--surface-2); color: var(--text); font-size: .8rem; text-transform: none; letter-spacing: 0; font-weight: 700; }
 .admin-day__n { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: .74rem; }
 .admin-seen { white-space: nowrap; }

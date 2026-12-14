@@ -6,7 +6,6 @@
    инструмент добавляется одним вызовом, без правок оболочки:
      AT.admin.register({
        id: 'reports', label: 'Отчёты', icon: 'stats', order: 50,
-       description: 'Одна строка для обзора и шапки раздела',
        wide: false,                    // true — раздел занимает всю ширину экрана
        render(host, params, ctx) {     // ctx: { esc, icon, sync, toast }
          host.innerHTML = '…';
@@ -28,7 +27,7 @@
     register(def) {
       if (!def || !def.id || typeof def.render !== 'function') throw new Error('admin section: нужны id и render');
       const at = sections.findIndex((s) => s.id === def.id);
-      const entry = Object.assign({ icon: 'info', order: 100, description: '', wide: false }, def);
+      const entry = Object.assign({ icon: 'info', order: 100, wide: false }, def);
       if (at >= 0) sections[at] = entry; else sections.push(entry);
       sections.sort((a, b) => a.order - b.order);
       return entry;
@@ -45,14 +44,13 @@
 
   AT.admin.register({
     id: 'overview', label: 'Обзор', icon: 'home', order: 10,
-    description: 'Актив платформы и быстрый переход к инструментам.',
     render(host, params, ctx) {
       const tools = sections.filter((s) => s.id !== 'overview');
       host.innerHTML =
         '<section class="admin-card"><div class="admin-card__head"><h2>Актив платформы</h2><button type="button" class="btn btn--ghost btn--sm" data-admin-refresh>' + icon('refresh') + ' Обновить</button></div>' +
         '<div class="admin-stats" data-admin-stats><p class="muted">Загрузка…</p></div><p class="muted small" data-admin-stats-meta></p></section>' +
         '<section class="admin-card"><h2>Инструменты</h2><div class="admin-tools">' + tools.map((s) =>
-          '<a class="admin-tool" href="' + AT.admin.href(s.id) + '"><span class="admin-tool__icon">' + icon(s.icon) + '</span><span><strong>' + esc(s.label) + '</strong><small>' + esc(s.description) + '</small></span>' + icon('chevronRight') + '</a>').join('') +
+          '<a class="admin-tool" href="' + AT.admin.href(s.id) + '"><span class="admin-tool__icon">' + icon(s.icon) + '</span><strong>' + esc(s.label) + '</strong>' + icon('chevronRight') + '</a>').join('') +
         '</div></section>';
       const box = host.querySelector('[data-admin-stats]'), meta = host.querySelector('[data-admin-stats-meta]');
       const draw = () => {
@@ -135,7 +133,6 @@
 
   AT.admin.register({
     id: 'users', label: 'Пользователи', icon: 'profile', order: 20,
-    description: 'Все аккаунты: кто и когда занимался, очки и публичный рейтинг. Фото — только с согласия.',
     render(host, params, ctx) {
       let tab = params.tab === 'optin' ? 'optin' : 'all';
       const view = loadView();
@@ -156,7 +153,6 @@
               '<label class="admin-field">Сортировка <select data-admin-sort aria-label="Сортировка"><option value="recent">Сначала недавние</option><option value="oldest">Сначала давние</option><option value="score">По очкам</option></select></label>' +
             '</div>' +
             '<div class="admin-activity" data-admin-activity role="group" aria-label="Активность по дням за 14 дней"></div>' +
-            '<p class="muted small admin-dates__note" data-admin-note></p>' +
           '</div>' +
           '<p class="muted small" data-admin-count></p>' +
           '<div class="admin-table-wrap"><table class="admin-table admin-table--users"><thead><tr><th>#</th><th>Пользователь</th><th class="num" data-admin-th="score">Очки</th><th data-admin-th="seen">Последняя активность</th></tr></thead><tbody data-admin-rows></tbody></table></div>' +
@@ -228,13 +224,7 @@
         host.querySelectorAll('[data-admin-period]').forEach((b) => { const on = b.dataset.adminPeriod === view.period; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
         sortSel.value = view.sort;
         basisSel.value = view.basis;
-        const joinedKnown = source.some((r) => joinedAt(r) !== null);
         host.querySelector('[data-admin-th="seen"]').textContent = view.basis === 'daily' ? 'Дни активности' : view.basis === 'joined' ? 'Регистрация' : 'Последняя активность';
-        host.querySelector('[data-admin-note]').innerHTML = icon('clock') + ' ' + (view.basis === 'daily'
-          ? (userDays || !source.length ? 'Активность по дням — в какие дни человек сохранял прогресс в облако (по московскому времени, за последние 30 дней). Человек показан под каждым днём, когда занимался. История собирается с обновления сервера.' : 'Список по дням появится после обновления сервера: миграция medzo_activity_users и новая версия функции.')
-          : view.basis === 'joined'
-            ? (joinedKnown || !source.length ? 'Регистрация — первое сохранение прогресса в облако после входа. Для аккаунтов, созданных до 6 декабря 2026, — самая ранняя известная отметка (точная — для входа по логину).' : 'Дата регистрации появится после обновления сервера (миграция created_at).')
-            : 'Последняя активность — последнее сохранение прогресса в облако, то есть когда человек последний раз занимался с входом в аккаунт.');
         dayInput.value = view.period.startsWith('day:') ? view.period.slice(4) : '';
         dayInput.max = dayKey(now);
         host.querySelector('[data-admin-th="seen"]').setAttribute('aria-sort', dated && view.sort !== 'score' ? (view.sort === 'recent' ? 'descending' : 'ascending') : 'none');
@@ -278,7 +268,7 @@
           html += '<tr><td>' + (i + 1) + '</td><td><span class="admin-user">' + (validPhoto(r.photo) ? '<img alt="" src="data:image/jpeg;base64,' + r.photo + '">' : '<span class="admin-user__ph" aria-hidden="true">' + esc(String(name).slice(0, 1).toUpperCase()) + '</span>') + '<span>' + esc(name) + ' ' + badge +
             (dated ? '<small class="admin-user__seen">' + small + '</small>' : '') + '</span></span></td><td class="num">' + fmt(Number(r.score)) + '</td>' + cell + '</tr>';
         });
-        const empty = s.isDevLoading ? 'Загружаем…' : daily && !userDays && source.length ? 'Нужно обновить сервер — см. подсказку выше' : dated && view.period !== 'all' && !q ? (view.basis === 'joined' ? 'В этот период никто не зарегистрировался' : 'В этот период никто не занимался') : 'Никого не найдено';
+        const empty = s.isDevLoading ? 'Загружаем…' : daily && !userDays && source.length ? 'Список по дням появится после обновления сервера (миграция medzo_activity_users)' : dated && view.period !== 'all' && !q ? (view.basis === 'joined' ? 'В этот период никто не зарегистрировался' : 'В этот период никто не занимался') : 'Никого не найдено';
         rowsBox.innerHTML = html || '<tr><td colspan="' + cols + '" class="muted">' + empty + '</td></tr>';
         host.querySelector('[data-admin-status]').textContent = (s.getDevStatus && s.getDevStatus()) || '';
       };
@@ -305,9 +295,8 @@
 
   AT.admin.register({
     id: 'feedback', label: 'Обратная связь', short: 'Сообщения', icon: 'flag', order: 30,
-    description: 'Сообщения «Сообщить об ошибке»: новые, исправленные, отклонённые.',
     render(host) {
-      host.innerHTML = '<section class="admin-card"><p class="muted small">Новые сообщения также приходят администратору в Telegram. Telegram ID отправителей не показываются.</p><div data-feedback-inbox></div></section>';
+      host.innerHTML = '<section class="admin-card"><div data-feedback-inbox></div></section>';
       if (window.MedzoFeedback) window.MedzoFeedback.mountInbox(host.querySelector('[data-feedback-inbox]'));
       else host.querySelector('[data-feedback-inbox]').textContent = 'Модуль обратной связи не загружен.';
     }
@@ -315,7 +304,6 @@
 
   AT.admin.register({
     id: 'structures', label: 'Редактор структур', short: 'Структуры', icon: 'structures', order: 40, wide: true,
-    description: 'Метки и варианты ответов на снимках гистологии. Черновики сохраняются автоматически.',
     render(host, params) {
       host.innerHTML = '<div class="admin-card"><p class="muted">Загружаем препараты…</p></div>';
       let cleanup = null, alive = true;
@@ -363,7 +351,7 @@
     const tabs = '<nav class="admin-tabs" aria-label="Разделы админ-панели">' + sections.map((s) =>
       '<a href="' + AT.admin.href(s.id) + '"' + (s.id === section.id ? ' class="is-active" aria-current="page"' : '') + '>' + icon(s.icon) + '<span>' + esc(s.short || s.label) + '</span></a>').join('') + '</nav>';
     const html = '<div class="view admin-view' + (section.wide ? ' admin-view--wide' : '') + '" data-admin-section="' + esc(section.id) + '" data-zoom-skip>' +
-      '<header class="admin-head"><span class="admin-kicker">Админ-панель</span><h1>' + esc(section.label) + '</h1>' + (section.description ? '<p>' + esc(section.description) + '</p>' : '') + '</header>' +
+      '<header class="admin-head"><span class="admin-kicker">Админ-панель</span><h1>' + esc(section.label) + '</h1></header>' +
       tabs + '<div class="admin-body" data-admin-body></div></div>';
     return {
       title: section.label + ' · Админ-панель',
