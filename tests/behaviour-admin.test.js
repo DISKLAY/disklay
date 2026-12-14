@@ -172,13 +172,11 @@ test('пользователи: дата регистрации — перекл
     await app.waitFor(() => names().length === 3, { message: 'все аккаунты' });
     assert.equal(names().join(), 'Ветеран,Середняк,Новичок', 'по умолчанию — по последней активности');
     assert.match(app.text('[data-admin-rows]'), /рег\. /, 'дата регистрации видна подписью');
-    assert.match(app.text('[data-admin-note]'), /Последняя активность/);
     assert.doesNotMatch(app.text('#app'), /не хранится/);
 
     pick('joined');
     assert.equal(names().join(), 'Новичок,Середняк,Ветеран', 'сначала недавно зарегистрированные');
     assert.equal(app.text('[data-admin-th="seen"]'), 'Регистрация');
-    assert.match(app.text('[data-admin-note]'), /первое сохранение прогресса/);
     app.click('[data-admin-period="today"]');
     assert.equal(names().join(), 'Новичок');
     app.click('[data-admin-period="7"]');
@@ -191,7 +189,7 @@ test('пользователи: дата регистрации — перекл
   } finally { app.close(); }
 });
 
-test('пользователи: без created_at с сервера режим регистрации объясняет, что нужна миграция', async () => {
+test('пользователи: без created_at с сервера режим регистрации не ломает список', async () => {
   const f = functions({
     'medzo-study-sync': (body) => {
       if (body.action === 'get') return { revision: 0, snapshot: { schema: 1, records: {} } };
@@ -203,13 +201,12 @@ test('пользователи: без created_at с сервера режим �
   });
   const app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true), 'medzo-admin-users-view-v1': JSON.stringify({ sort: 'recent', period: 'all', basis: 'joined' }) }, functions: f.handlers });
   try {
-    await app.waitFor(() => /миграция created_at/.test(app.text('[data-admin-note]')), { message: 'подсказка про миграцию' });
-    assert.match(app.text('[data-admin-rows]'), /Старый/);
+    await app.waitFor(() => /Старый/.test(app.text('[data-admin-rows]')), { message: 'список' });
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
 
-test('пользователи: «Дата: Активность по дням» — полоса из ряда сервера, человек под каждым своим днём; без миграции — подсказка', async () => {
+test('пользователи: «Дата: Активность по дням» — полоса из ряда сервера, человек под каждым своим днём; без миграции полоса и список работают', async () => {
   const key = (daysAgo) => { const d = new Date(); d.setDate(d.getDate() - daysAgo); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const series = Array.from({ length: 30 }, (_, i) => ({ day: key(29 - i), active: i === 29 ? 2 : i === 27 ? 1 : i === 20 ? 1 : 0 }));
   const now = new Date().toISOString();
@@ -245,7 +242,6 @@ test('пользователи: «Дата: Активность по дням»
     assert.equal(bars[11].querySelector('.admin-activity__n').textContent, '1');
     assert.match(app.$('[data-admin-activity]').getAttribute('aria-label'), /^Активность по дням/);
     assert.equal(app.text('[data-admin-th="seen"]'), 'Дни активности');
-    assert.match(app.text('[data-admin-note]'), /под каждым днём/);
     assert.deepEqual(names(app), ['Аня', 'Борис', 'Аня', 'Аня', 'Вера'], 'по дням, сначала недавние; Аня — под каждым своим днём, Вера — без активности в конце');
     assert.deepEqual(app.$$('[data-admin-day-group]').map((g) => g.dataset.adminDayGroup), [key(0), key(2), key(9), 'none']);
     assert.match(app.text('[data-admin-day-group="none"]'), /Нет активности за 30 дней/);
@@ -267,7 +263,7 @@ test('пользователи: «Дата: Активность по дням»
 
   app = await bootApp({ hash: '#/admin?section=users', storage: { 'medzo-study-sync-session-v1': session(true), 'medzo-admin-users-view-v1': JSON.stringify({ basis: 'daily', period: 'all', sort: 'recent' }) }, functions: make(false).handlers });
   try {
-    await app.waitFor(() => /миграция medzo_activity_users/.test(app.text('[data-admin-note]')), { message: 'подсказка про миграцию' });
+    await app.waitFor(() => app.$$('[data-admin-activity-day]').length === 14 && names(app).length === 3, { message: 'полоса и список без миграции' });
     assert.equal(app.$$('[data-admin-activity-day]')[13].querySelector('.admin-activity__n').textContent, '2', 'полоса работает и без списка по дням');
     pick(app, 'seen');
     assert.equal(names(app).length, 3, 'другие режимы работают');
@@ -280,11 +276,28 @@ test('расширяемость: новый раздел регистрируе
   const app = await bootApp({ hash: '#/admin', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
   try {
     await app.waitFor(() => app.$('[data-admin-section="overview"]'));
-    app.window.AT.admin.register({ id: 'reports', label: 'Отчёты', icon: 'stats', order: 50, description: 'Тест', render(host) { host.innerHTML = '<p data-report>Готово</p>'; } });
+    app.window.AT.admin.register({ id: 'reports', label: 'Отчёты', icon: 'stats', order: 50, render(host) { host.innerHTML = '<p data-report>Готово</p>'; } });
     await app.go('#/admin?section=reports');
     await app.waitFor(() => app.$('[data-report]'), { message: 'новый раздел' });
     assert.ok(app.$$('.admin-tabs a').some((a) => /Отчёты/.test(a.textContent)));
     assert.ok(app.$('#adminSidebarNav [data-admin-sidebar="reports"].is-active'));
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('без информационных надписей: у разделов только заголовки, у инструментов только названия', async () => {
+  const f = functions();
+  const app = await bootApp({ hash: '#/admin', storage: { 'medzo-study-sync-session-v1': session(true) }, functions: f.handlers });
+  try {
+    await app.waitFor(() => app.$('[data-admin-section="overview"]'));
+    assert.equal(app.$('.admin-head p'), null, 'нет подзаголовка в шапке');
+    assert.deepEqual(app.$$('.admin-tool').map((a) => a.textContent.trim()), ['Пользователи', 'Обратная связь', 'Редактор структур']);
+    for (const id of ['users', 'feedback']) {
+      await app.go('#/admin?section=' + id);
+      await app.waitFor(() => app.$('[data-admin-section="' + id + '"]'));
+      assert.equal(app.$('.admin-head p'), null);
+    }
+    assert.doesNotMatch(app.text('#app'), /приходят администратору|первое сохранение прогресса/);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
