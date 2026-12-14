@@ -843,6 +843,20 @@
     session.optionOrders[qid] = utils.shuffle(Array.from({ length: q.options.length }, (_, i) => i + 1));
   }
 
+  // Награда за выучивание в режиме заучивания — не чаще раза в день на вопрос.
+  // Отметка хранится в записи прогресса и синхронизируется вместе с ней;
+  // попытки, серия и интервалы повторения от неё не меняются.
+  function markLearned(qid) {
+    const p = state.progress[qid];
+    if (!p) return false;
+    const d = new Date(Date.now());
+    const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (p.learnedOn === day) return false;
+    p.learnedOn = day;
+    save();
+    return true;
+  }
+
   function currentSession() {
     return state.session && !state.session.finished ? state.session : null;
   }
@@ -985,6 +999,7 @@
     buildExam,
     startSession,
     reshuffleOptions,
+    markLearned,
     currentSession,
     sessionQuestions,
     sessionStats,

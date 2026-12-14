@@ -1090,7 +1090,8 @@
       }
 
       function memoAnswer(q, entry, correct) {
-        M.answer(memo, q.id, correct);
+        const res = M.answer(memo, q.id, correct);
+        if (res && res.earned && AT.game) memo.last.reward = AT.game.awardLearned(session, q);
       }
 
       function skip() {
@@ -1256,6 +1257,8 @@
       const sign = n => (n > 0 ? '+' : '') + n;
       html += '<div class="game-result"><div><strong>Игровой результат</strong><span>Валюта: ' + sign(game.coinsChange) + ' · Рейтинг: ' + sign(game.ratingChange) + '</span></div>' +
         (isExam ? '<p>Начислено за ответы: ' + game.coinsEarned + ' валюты и ' + game.ratingEarned + ' рейтинга; штраф за ошибки: −' + game.coinsPenalty + ' и −' + game.ratingPenalty + '. Баланс и рейтинг не опускаются ниже нуля.</p>' : '') +
+        (session.memo ? '<p>+' + (game.coinsEarned - game.learnCoins) + ' валюты за ответы' +
+          (game.learnedCount ? ' · +' + game.learnCoins + ' валюты за выучивание (' + game.learnedCount + ' ' + utils.plural(game.learnedCount, 'вопрос', 'вопроса', 'вопросов') + ')' : '') + '.</p>' : '') +
         (game.germsPopped ? '<p>Микробы: ' + game.germsPopped + ' · +' + game.germCoins + ' валюты.</p>' : '') +
         (game.hintsUsed || game.bonusUsed ? '<p>Использованы усиления' + (game.hintsUsed ? ': подсказок — ' + game.hintsUsed : '') + (game.bonusUsed ? ' · ' + game.bonusEffects.map(effect => effect === 'currency' ? '×2 валюта' : '×2 рейтинг').join(', ') : '') + '.</p>' : '') + '</div>';
     }

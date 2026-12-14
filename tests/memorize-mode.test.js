@@ -146,3 +146,48 @@ test('итоги: все выбранные выучены — сеанс зак
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
+
+test('награда за выучивание: +8 валюты и +4 рейтинга после ошибки, не чаще раза в день на вопрос', async () => {
+  const app = await bootApp({ hash: '#/train', storage: { [KEY]: '1' } });
+  try {
+    app.click('[data-action="set-limit"][data-limit="10"]');
+    app.click('[data-action="start-train"]');
+    await app.waitFor(() => app.$('.runner [data-action="toggle-option"]'));
+    const AT = app.window.AT, game = () => AT.game.ensure();
+    const hardId = AT.currentSession().memo.current;
+    await answer(app, false);
+    for (let i = 0; i < 3; i++) { await next(app); await answer(app, true); }
+    await next(app);
+    assert.equal(current(app).id, hardId);
+    await answer(app, true);
+    const before = { coins: game().coins, rating: game().rating };
+    // Ещё один верный повтор (через 5 карточек) — и вопрос выучен после ошибки.
+    for (let i = 0; i < 5; i++) { await next(app); await answer(app, true); }
+    const between = { coins: game().coins, rating: game().rating };
+    await next(app);
+    assert.equal(current(app).id, hardId);
+    await answer(app, true);
+    assert.match(app.text('.memo-note'), /Выучен · \+8 валюты и \+4 рейтинга/);
+    assert.equal(game().coins - between.coins, 8);
+    assert.equal(game().rating - between.rating, 4);
+    assert.ok(between.coins > before.coins, 'новые вопросы по-прежнему дают валюту за первый ответ');
+    assert.match(AT.progressOf(hardId).learnedOn, /^\d{4}-\d{2}-\d{2}$/);
+    const g = AT.game.sessionGame(AT.currentSession());
+    assert.equal(g.learnedCount, 1);
+    assert.equal(g.learnCoins, 8);
+
+    // Второй раз за день тот же вопрос награды не даёт.
+    assert.equal(AT.game.awardLearned(AT.currentSession(), AT.dataset.byId.get(hardId)), null);
+
+    let guard = 0;
+    for (;;) {
+      await next(app);
+      await app.settle();
+      if (app.window.location.hash !== '#/run' || guard++ > 40) break;
+      await answer(app, true);
+    }
+    await app.waitFor(() => app.window.location.hash === '#/summary', { message: 'итоги' });
+    assert.match(app.text('.game-result:not(.memo-result)'), /валюты за ответы · \+8 валюты за выучивание \(1 вопрос\)/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
