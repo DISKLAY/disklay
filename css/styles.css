@@ -1328,6 +1328,16 @@ kbd {
 .switch__label { font-size: .88rem; }
 
 .switch-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.panel__footer--train { flex-wrap: wrap; justify-content: space-between; }
+.memorize-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.memorize-toggle .switch { margin-left: 0; }
+.memorize-toggle__info { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.memorize-toggle__info:hover, .memorize-toggle__info[aria-expanded="true"] { color: var(--primary); background: var(--primary-soft); }
+.memorize-toggle__info .icon { width: 18px; height: 18px; }
+.memorize-toggle__note { flex-basis: 100%; max-width: 52ch; margin: 2px 0 0; color: var(--text-2); font-size: .84rem; line-height: 1.45; }
+.memo-note { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--text-2); font-size: .88rem; font-weight: 600; }
+.memo-note .icon { width: 16px; height: 16px; flex: none; }
+.memo-note--learned, .memo-note--kept { color: var(--ok); }
 .switch-row .switch { margin-left: 0; }
 .timer-input { display: inline-flex; align-items: center; gap: 8px; font-size: .88rem; color: var(--muted); }
 .timer-input input {

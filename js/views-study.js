@@ -74,6 +74,25 @@
     ).join('') + '</div>';
   }
 
+  // Режим заучивания: выбор хранится только на этом устройстве.
+  const MEMORIZE_KEY = 'medzo-train-memorize-v1';
+  function memorizeOn() {
+    try { return localStorage.getItem(MEMORIZE_KEY) === '1'; } catch (e) { return false; }
+  }
+  function setMemorize(on) {
+    try { if (on) localStorage.setItem(MEMORIZE_KEY, '1'); else localStorage.removeItem(MEMORIZE_KEY); } catch (e) { /* без хранилища — до перезагрузки */ }
+  }
+  // Пояснение скрыто и открывается только знаком «i».
+  function memorizeToggle() {
+    if (!window.MedzoMemorize) return '';
+    return '<div class="memorize-toggle">' +
+      '<label class="switch"><input type="checkbox" data-memorize' + (memorizeOn() ? ' checked' : '') + '>' +
+      '<span class="switch__track"><span class="switch__thumb"></span></span><span class="switch__label">Режим заучивания</span></label>' +
+      '<button type="button" class="memorize-toggle__info" data-action="memorize-info" aria-expanded="false" aria-controls="memorizeNote" aria-label="Что такое режим заучивания" title="Что такое режим заучивания">' + icon('info') + '</button>' +
+      '<p class="memorize-toggle__note" id="memorizeNote" hidden>В работе ' + window.MedzoMemorize.SIZE + ' вопросов. Ошибочные возвращаются через пару карточек, выученные заменяются новыми из выбранных. ' +
+      'Статистика и валюта за ответы — только за первый ответ на вопрос.</p></div>';
+  }
+
   function limitPicker(selected, values) {
     return '<div class="chips chips--sm">' + values.map((v) =>
       '<button type="button" class="chip' + (selected === v ? ' is-active' : '') +
@@ -453,7 +472,7 @@
       (!available && s.scope === 'due' ? dueEmptyHint(s) :
       '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.scope === 'favorites' ? 'Нет избранных вопросов в выбранных темах. Отметьте вопрос звёздочкой во время тренировки или в разборе.' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p>') + '</div>' +
 
-      '<div class="panel__footer">' +
+      '<div class="panel__footer panel__footer--train">' + memorizeToggle() +
       '<button class="btn btn--primary btn--lg" data-action="start-train"' + (available ? '' : ' disabled') + '>' +
       icon(active ? 'refresh' : 'play') + (active ? 'Начать новый тест' : 'Начать') + '</button>' +
       '</div></div>';
@@ -515,6 +534,8 @@
     const view = root.querySelector('.view');
     if (!view) return;
 
+    const memorize = view.querySelector('[data-memorize]');
+    if (memorize) memorize.addEventListener('change', () => setMemorize(memorize.checked));
     const topicPicker = view.querySelector('[data-topic-picker]');
     if (topicPicker) topicPicker.addEventListener('toggle', () => { topicsOpen = topicPicker.open; });
     view.addEventListener('click', (e) => {
@@ -539,6 +560,10 @@
       } else if (action === 'set-limit') {
         setup.train.limit = parseInt(el.getAttribute('data-limit'), 10);
         AT.rerender();
+      } else if (action === 'memorize-info') {
+        const note = view.querySelector('#memorizeNote');
+        note.hidden = !note.hidden;
+        el.setAttribute('aria-expanded', String(!note.hidden));
       } else if (action === 'start-train') {
         startTraining();
       } else if (action === 'start-exam') {
@@ -568,12 +593,14 @@
       toast('По этому фильтру нет вопросов', 'warn');
       return;
     }
+    const memorize = memorizeOn();
     AT.startSession({
       mode: 'train',
       ids,
       scope,
       topicIds: s.topics,
-      label: (scope === 'favorites' ? 'Избранное · ' : scope === 'due' ? 'Повторение на сегодня · ' : '') + sessionLabel(s.topics),
+      memorize,
+      label: (memorize ? 'Заучивание · ' : '') + (scope === 'favorites' ? 'Избранное · ' : scope === 'due' ? 'Повторение на сегодня · ' : '') + sessionLabel(s.topics),
     });
     AT.go('#/run');
   }
@@ -601,6 +628,9 @@
   /* ------------------------------------------------------------- прохождение */
 
   function entryOf(session, qid) {
+    // Повтор в режиме заучивания — отдельная попытка: первый ответ остаётся в results.
+    const attempt = session.memo && session.memo.attempt;
+    if (attempt && attempt.qid === qid) return attempt;
     if (!session.results[qid]) {
       session.results[qid] = { selected: [], revealed: false, correct: null, self: false };
     }
@@ -749,6 +779,7 @@
       (q.sourcePage ? '<span class="badge">PDF: стр. ' + esc(q.sourcePage) + ', № ' + esc(q.sourceNumber) + '</span>' : '') +
       '<span class="badge badge--soft">' + esc(section || topic.title) + '</span>' +
       (hint ? '<span class="badge badge--accent">верных: ' + answer.answers.length + '</span>' : '') +
+      (session.memo && session.memo.attempt && session.memo.attempt.qid === q.id ? '<span class="badge badge--accent" title="Повтор не влияет на статистику">Повтор</span>' : '') +
       keyWarningBadge(q) + favoriteButton(q) + reportButton(q) + '</div>' +
       '<h2 class="question__text">' + esc(q.text) + '</h2>' +
       '<div class="options">';
@@ -764,7 +795,8 @@
       // Порядок как в книге: «Назад» слева, движение вперёд (пропустить,
       // проверить, далее) — справа. На узком экране подписи заменяются
       // стрелками, skip и галочкой (см. .btn-text / .btn-text-mobile).
-      const prev = '<button class="btn btn--ghost btn--nav" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + ' aria-label="Назад">' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>';
+      // В заучивании порядок меняется на ходу — возврата назад нет.
+      const prev = session.memo ? '' : '<button class="btn btn--ghost btn--nav" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + ' aria-label="Назад">' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>';
       if (!revealed) {
         html += prev;
         html += '<button class="btn btn--ghost btn--nav" data-action="skip" aria-label="Пропустить"><span class="btn-text">Пропустить</span><span class="btn-text-mobile" aria-hidden="true">skip</span></button>';
@@ -772,7 +804,7 @@
           icon('check') + '<span class="btn-text">' + (answer ? 'Проверить' : 'К самооценке') + '</span></button>';
         html += (session.index === 0 && !coarsePointer ? '<span class="question__kb kbd-hint"><kbd>1</kbd>–<kbd>' + q.options.length + '</kbd> выбор, <kbd>Enter</kbd> проверить</span>' : '');
       } else {
-        const last = !!session.ids && session.index >= session.ids.length - 1;
+        const last = session.memo ? window.MedzoMemorize.done(session.memo) : !!session.ids && session.index >= session.ids.length - 1;
         html += prev;
         html += '<button class="btn btn--primary btn--nav" data-action="next" aria-label="' + (last ? 'Завершить' : 'Далее') + '"><span class="btn-text">' + (last ? 'Завершить' : 'Далее') + '</span>' + icon(last ? 'flag' : 'arrowRight') + '</button>';
         html += (session.index === 0 && !coarsePointer ? '<span class="question__kb kbd-hint"><kbd>Enter</kbd> далее</span>' : '');
@@ -784,6 +816,15 @@
 
     if (!isExam && revealed) html += feedbackHtml(session, q, entry);
     return html;
+  }
+
+  // Подсказка после ответа в режиме заучивания: что будет с вопросом дальше.
+  function memoNote(last) {
+    const text = last.state === 'wrong' ? 'Вернётся через ' + last.gap + ' ' + utils.plural(last.gap, 'вопрос', 'вопроса', 'вопросов')
+      : last.state === 'again' ? 'Ещё раз верно — и выучен'
+      : last.state === 'kept' ? 'Помните — отлично'
+      : 'Выучен' + (last.reward ? ' · +' + last.reward.coins + ' валюты и +' + last.reward.rating + ' рейтинга' : '');
+    return '<p class="memo-note memo-note--' + last.state + '" role="status">' + icon(last.state === 'wrong' ? 'refresh' : 'check') + '<span>' + esc(text) + '</span></p>';
   }
 
   views.run = function () {
@@ -801,6 +842,21 @@
     const settings = AT.getState().settings;
     const isExam = session.mode === 'exam';
     const stats = AT.sessionStats(session);
+    // Режим заучивания: текущую карточку выбирает карусель (js/memorize.js).
+    const M = window.MedzoMemorize;
+    const memo = !isExam && session.memo && M && M.valid(session.memo) ? session.memo : null;
+    if (session.memo && !memo) delete session.memo;
+    if (memo) {
+      const known = new Set(qs.map((q) => q.id));
+      M.prune(memo, (id) => known.has(id));
+      if (memo.attempt && memo.attempt.qid !== memo.current) memo.attempt = null;
+      if (!memo.attempt && memo.current && !memo.answered && M.isRepeat(memo, memo.current)) memo.attempt = newAttempt(memo.current);
+      session.index = Math.max(0, qs.findIndex((q) => q.id === memo.current));
+    }
+    function newAttempt(qid) {
+      AT.reshuffleOptions(session, qid);
+      return { qid, selected: [], revealed: false, correct: null, self: false };
+    }
 
     function render() {
       const q = qs[session.index];
@@ -825,11 +881,13 @@
         '<button class="btn btn--ghost btn--sm" data-action="exit">' + icon('arrowLeft') + '<span class="btn-text">Выйти</span></button>' +
         '<span class="runner__label">' + (isExam ? 'Экзамен' : 'Тренировка') + ' · ' + esc(session.label || sessionLabel(session.topicIds)) + '</span>' +
         (isExam && session.limitSeconds ? '<span class="runner__timer" id="examTimer">' + utils.formatDuration(session.limitSeconds - elapsed()) + '</span>' : '') +
-        '<span class="runner__counter">' + (session.index + 1) + ' из ' + qs.length + '</span>' +
+        '<span class="runner__counter">' + (memo ? 'Выучено ' + memo.learned.length + ' из ' + qs.length : (session.index + 1) + ' из ' + qs.length) + '</span>' +
+        (memo ? '<button class="btn btn--ghost btn--sm" data-action="memo-finish">' + icon('flag') + '<span class="btn-text">Завершить</span></button>' : '') +
         '</div>' +
-        progressBar(((session.index + 1) / qs.length) * 100, 'thin') +
+        progressBar(((memo ? memo.learned.length : session.index + 1) / qs.length) * 100, 'thin') +
         dotGrid +
         questionCard(session, q, entry) +
+        (memo && entry.revealed && memo.last ? memoNote(memo.last) : '') +
         (isExam
           ? '<div class="question__actions question__actions--exam">' +
             '<button class="btn btn--ghost btn--nav" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + ' aria-label="Назад">' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>' +
@@ -847,7 +905,8 @@
     }
 
     function persist() {
-      AT.save(isExam);
+      // Карусель заучивания сохраняется сразу, чтобы после перезагрузки не застрять на отвеченной карточке.
+      AT.save(isExam || !!memo);
     }
 
     let squad = null;
@@ -894,11 +953,18 @@
         if (finished) return;
         finished = true;
         if (squad) squad.leave();
+        // Заучивание можно завершить в любой момент: в итоги идут только показанные вопросы.
+        if (memo) {
+          memo.total = qs.length;
+          session.ids = session.ids.filter((id) => session.results[id] && session.results[id].revealed);
+        }
         session.limitSeconds = session.limitSeconds || 0;
         AT.gradeSession(session);
         const record = AT.finishSession();
         if (record) AT.go('#/summary');
       };
+
+      if (memo && M.done(memo)) { finishUp(); return; }
 
       let tick = null;
       const checkDeadline = () => {
@@ -1000,18 +1066,31 @@
         entry.revealed = true;
         if (squad) squad.leave();
         const answer = keyApi.forQuestion(q);
+        // Повтор в заучивании не идёт ни в статистику, ни в награды за ответы.
+        const repeat = isRepeatEntry(entry);
         if (answer) {
           const res = AT.gradeQuestion(q, entry.selected);
           entry.correct = res.correct;
           entry.self = false;
-          const previouslyMastered = (AT.progressOf(q.id).streak || 0) >= 2;
-          AT.recordAttempt(q, res.correct, entry.selected);
-          if (AT.game) AT.game.awardTraining(session, q, entry, previouslyMastered);
+          if (!repeat) {
+            const previouslyMastered = (AT.progressOf(q.id).streak || 0) >= 2;
+            AT.recordAttempt(q, res.correct, entry.selected);
+            if (AT.game) AT.game.awardTraining(session, q, entry, previouslyMastered);
+          }
+          if (memo) memoAnswer(q, entry, res.correct);
         } else {
           entry.correct = null;
         }
         persist();
         renderInto(true);
+      }
+
+      function isRepeatEntry(entry) {
+        return !!(memo && memo.attempt && memo.attempt === entry);
+      }
+
+      function memoAnswer(q, entry, correct) {
+        M.answer(memo, q.id, correct);
       }
 
       function skip() {
@@ -1022,16 +1101,30 @@
         if (keyApi.has(q)) {
           entry.correct = false;
           entry.self = false;
-          AT.recordAttempt(q, false, []);
+          if (!isRepeatEntry(entry)) AT.recordAttempt(q, false, []);
         } else {
           entry.correct = null;
           entry.self = false;
         }
+        // «Пропустить» в заучивании — как ошибка: вопрос вернётся.
+        if (memo) memoAnswer(q, entry, false);
         persist();
         renderInto(true);
       }
 
       function next() {
+        if (memo) {
+          if (!memo.answered) return;
+          if (M.done(memo)) { finishUp(); return; }
+          if (squad) squad.leave();
+          M.next(memo);
+          memo.attempt = M.isRepeat(memo, memo.current) ? newAttempt(memo.current) : null;
+          session.index = Math.max(0, qs.findIndex((x) => x.id === memo.current));
+          AT.save(true);
+          renderInto(true);
+          if (squad) squad.enter();
+          return;
+        }
         if (session.index >= qs.length - 1) {
           finishUp();
           return;
@@ -1051,14 +1144,22 @@
         else if (action === 'check') check();
         else if (action === 'skip') skip();
         else if (action === 'next') next();
-        else if (action === 'prev') go(session.index - 1);
-        else if (action === 'jump') go(parseInt(el.getAttribute('data-index'), 10));
-        else if (action === 'self-mark') {
+        else if (action === 'prev' && !memo) go(session.index - 1);
+        else if (action === 'jump' && !memo) go(parseInt(el.getAttribute('data-index'), 10));
+        else if (action === 'memo-finish') {
+          const learned = memo.learned.length;
+          confirmDialog({
+            title: 'Завершить заучивание?',
+            text: 'Выучено ' + learned + ' из ' + qs.length + '. В статистику уже попали первые ответы на показанные вопросы.',
+            confirm: 'Завершить',
+          }).then((ok) => { if (ok) finishUp(); });
+        } else if (action === 'self-mark') {
           if (entry.revealed && entry.correct === null) {
             entry.correct = el.getAttribute('data-value') === '1';
             entry.self = true;
             entry.revealed = true;
-            AT.recordAttempt(q, entry.correct, entry.selected);
+            if (!isRepeatEntry(entry)) AT.recordAttempt(q, entry.correct, entry.selected);
+            if (memo) memoAnswer(q, entry, entry.correct);
             persist();
             renderInto(false);
           }
@@ -1117,6 +1218,9 @@
     });
 
     const scorePct = utils.pct(stats.correct, stats.answered);
+    // Режим заучивания: сколько выучено и какие вопросы дались труднее всего.
+    const memo = session.memo && window.MedzoMemorize && window.MedzoMemorize.valid(session.memo) ? window.MedzoMemorize.stats(session.memo) : null;
+    const hardIds = memo ? memo.hard.filter((id) => qs.some((q) => q.id === id)) : [];
 
     let html = '<div class="view view--summary">';
     html += '<section class="result-hero' + (isExam ? ' result-hero--exam' : '') + '">' +
@@ -1128,7 +1232,8 @@
       (duration ? ' · ' + utils.formatDuration(duration) : '') +
       (session.selfCheck || stats.self ? ' · с самопроверкой' : '') + '</p>' +
       '<div class="result-hero__actions">' +
-      (wrongQs.length ? '<button class="btn btn--primary" data-action="retry-wrong">' + icon('refresh') + 'Разобрать ' + wrongQs.length + '</button>' : '') +
+      (memo ? (hardIds.length ? '<button class="btn btn--primary" data-action="retry-hard">' + icon('refresh') + 'Заучить трудные ещё раз (' + hardIds.length + ')</button>' : '')
+        : wrongQs.length ? '<button class="btn btn--primary" data-action="retry-wrong">' + icon('refresh') + 'Разобрать ' + wrongQs.length + '</button>' : '') +
       '<button class="btn btn--ghost" data-action="retry-all">' + icon('play') + 'Пройти заново</button>' +
       '<a class="btn btn--ghost" href="#/">На главную</a>' +
       '</div></div></section>';
@@ -1139,6 +1244,12 @@
       statCard('Точность', stats.answered ? stats.accuracy + '%' : '—', 'по оценённым вопросам', 'target') +
       statCard('Время', duration ? utils.formatDuration(duration) : '—', isExam && session.limitSeconds ? 'лимит ' + utils.formatDuration(session.limitSeconds) : 'без лимита', 'clock') +
       '</div>';
+
+    if (memo) {
+      html += '<div class="game-result memo-result"><div><strong>Заучивание</strong><span>Выучено ' + memo.learned + ' из ' + (session.memo.total || qs.length) +
+        ' · повторов: ' + memo.repeats + (qs.length > memo.learned ? ' · не доучены: ' + (qs.length - memo.learned) : '') + '</span></div><p>Точность и статистика — по первому ответу на каждый вопрос.' +
+        (hardIds.length ? ' Труднее всего: ' + hardIds.slice(0, 3).map((id) => '№ ' + esc(dataset.byId.get(id).num)).join(', ') + '.' : '') + '</p></div>';
+    }
 
     if (AT.game && session.game) {
       const game = AT.game.sessionGame(session);
@@ -1258,10 +1369,13 @@
           AT.save(true);
           AT.rerender();
         }
-      } else if (action === 'retry-wrong' || action === 'retry-all') {
+      } else if (action === 'retry-wrong' || action === 'retry-all' || action === 'retry-hard') {
         const all = AT.sessionQuestions(session);
+        const memorize = !!session.memo;
+        const hard = memorize && window.MedzoMemorize ? window.MedzoMemorize.stats(session.memo).hard : [];
         const ids = action === 'retry-all'
           ? all.map((q) => q.id)
+          : action === 'retry-hard' ? all.filter((q) => hard.includes(q.id)).map((q) => q.id)
           : all.filter((q) => {
             const r = session.results[q.id];
             return !r || r.correct !== true;
@@ -1272,6 +1386,7 @@
           ids: utils.shuffle(ids),
           scope: 'review',
           topicIds: session.topicIds,
+          memorize,
           label: 'Разбор: ' + (session.label || 'сессия'),
         });
         AT.go('#/run');

@@ -824,9 +824,23 @@
       label: config.label || '',
       sectionOf: config.sectionOf || null,
     };
+    // Режим заучивания (js/memorize.js): карусель вопросов внутри сеанса тренировки.
+    const M = window.MedzoMemorize;
+    if (config.memorize && mode === 'train' && M) {
+      session.memo = M.create(ids);
+      session.index = ids.indexOf(session.memo.current);
+    }
     state.session = session;
     save(true);
     return session;
+  }
+
+  // Повтор в режиме заучивания — с новым порядком вариантов, чтобы не запоминать позицию ответа.
+  function reshuffleOptions(session, qid) {
+    const q = byId.get(qid);
+    if (!session || !q || optionsAreOrderDependent(q)) return;
+    if (!session.optionOrders) session.optionOrders = {};
+    session.optionOrders[qid] = utils.shuffle(Array.from({ length: q.options.length }, (_, i) => i + 1));
   }
 
   function currentSession() {
@@ -920,6 +934,12 @@
       selfCheck: stats.self > 0,
       assisted: !!(session.game && (session.game.hintsUsed || session.game.bonusUsed)),
     };
+    if (session.memo && window.MedzoMemorize) {
+      const memo = window.MedzoMemorize.stats(session.memo);
+      record.memorize = true;
+      record.learned = memo.learned;
+      record.repeats = memo.repeats;
+    }
     state.sessions.unshift(record);
     state.sessions = state.sessions.slice(0, MAX_SESSIONS);
     if (window.AT.game) window.AT.game.syncAchievements();
@@ -964,6 +984,7 @@
     examPlan,
     buildExam,
     startSession,
+    reshuffleOptions,
     currentSession,
     sessionQuestions,
     sessionStats,
