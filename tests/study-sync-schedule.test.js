@@ -24,6 +24,9 @@ function open({ local = storage(), cloud = { study: { revision: 0, snapshot: { s
   const fetch = async (url, options) => {
     const body = JSON.parse(options.body), fn = url.split('/').pop();
     calls.push(fn + ':' + body.action);
+    // Ограничения Supabase: 402 со страницей вместо JSON.
+    if (cloud.down) return { ok: false, status: 503, json: async () => ({ error: 'unavailable' }) };
+    if (cloud.restricted) return { ok: false, status: 402, json: async () => { throw new SyntaxError('not json'); } };
     const reply = (status, data) => ({ ok: status === 200, status, json: async () => data });
     const store = fn === 'medzo-oral-sync' ? cloud.oral : fn === 'medzo-myology-sync' ? cloud.myo : cloud.study;
     if (body.action === 'get') {
@@ -161,4 +164,63 @@ test('другое устройство записало между чтение
   assert.match(JSON.stringify(app.cloud.study.snapshot), /other/, 'чужие изменения не затёрты');
   assert.match(app.local.getItem(STUDY), /other/, 'и попали на это устройство');
   assert.match(app.local.getItem(STUDY), /q1/, 'свой ответ тоже сохранён');
+});
+
+test('ограничения Supabase (402): повтор через 15 минут, а не раз в минуту; ответы и фокус не долбят облако', async () => {
+  const app = open();
+  await app.advance(1000);
+  app.cloud.restricted = true; app.calls.length = 0;
+  app.answer(1); await app.advance(21000); // прошлая отправка была при входе — ждём UPLOAD_GAP
+  assert.equal(app.calls.length, 1, 'одна попытка отправки упёрлась в 402');
+  app.calls.length = 0;
+  app.fire('online'); app.visibility(true); app.visibility(false); await app.advance(10);
+  assert.equal(app.calls.length, 0, 'ни online, ни возвращение в первую минуту не повторяют запрос');
+  for (let i = 2; i <= 10; i++) { app.answer(i); await app.advance(20000); } // 3 минуты ответов
+  assert.equal(app.calls.length, 0, 'ответы во время ограничений не долбят облако');
+  await app.advance(10 * MIN);
+  assert.equal(app.calls.length, 0, 'прошло 14 минут — всё ещё ждём');
+  await app.advance(2 * MIN);
+  assert.deepEqual(app.calls, ['medzo-study-sync:get'], 'через 15 минут — одна повторная попытка');
+  app.cloud.restricted = false; app.calls.length = 0;
+  await app.advance(15 * MIN);
+  assert.ok(app.count(':put') === 1, 'ограничения сняты — накопленное отправлено');
+  assert.match(JSON.stringify(app.cloud.study.snapshot), /q10/);
+});
+
+test('после 402 возвращение на вкладку спустя минуту пробует сразу; успех снимает паузу', async () => {
+  const app = open();
+  await app.advance(1000);
+  app.cloud.restricted = true; app.answer(1); await app.advance(21000);
+  assert.equal(app.calls.filter((c) => c.endsWith(':get')).length, 2, 'вход и попытка с 402');
+  app.cloud.restricted = false; app.calls.length = 0;
+  app.visibility(true); await app.advance(2 * MIN); app.visibility(false); await app.advance(100);
+  assert.equal(app.count(':put'), 1, 'вернулись через 2 минуты — сразу отправили');
+  app.calls.length = 0; app.answer(2); await app.advance(25000);
+  assert.equal(app.count(':put'), 1, 'дальше обычный ритм');
+});
+
+test('402 в разделе устных билетов: оценки тоже ждут 15 минут', async () => {
+  const app = open({ hash: '#/anatomy-oral' });
+  await app.advance(1000);
+  app.cloud.restricted = true; app.calls.length = 0;
+  app.local.setItem(ORAL, JSON.stringify({ tickets: {}, cards: { 5: 'known' } })); app.sync().oralChanged();
+  await app.advance(5000);
+  assert.equal(app.count('medzo-oral-sync'), 1);
+  app.calls.length = 0;
+  await app.advance(14 * MIN);
+  assert.equal(app.count('medzo-oral-sync'), 0, 'никаких повторов раз в минуту');
+  app.cloud.restricted = false;
+  await app.advance(2 * MIN);
+  assert.deepEqual(app.cloud.oral.snapshot.cards, { 5: 'known' });
+});
+
+test('обычный сбой сервера (503) по-прежнему повторяется быстро — до раза в минуту', async () => {
+  const app = open();
+  await app.advance(25000);
+  app.cloud.down = true; app.calls.length = 0;
+  app.answer(1); await app.advance(3 * MIN);
+  const tries = app.count('medzo-study-sync:get');
+  assert.ok(tries >= 5 && tries <= 8, 'попыток за 3 минуты: ' + tries);
+  app.cloud.down = false; await app.advance(MIN);
+  assert.match(JSON.stringify(app.cloud.study.snapshot), /q1/);
 });
