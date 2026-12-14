@@ -265,6 +265,20 @@
     syncAchievements();
     return { ok: true, message: 'Все текущие и будущие оформления открыты. Выберите их в разделе «Награды».' };
   }
+  // Новогодняя акция: «Новый год» бесплатно всем до конца 15 января 2027 года
+  // (по местному времени). Подарок хранится как покупка и остаётся навсегда.
+  const NEWYEAR_GIFT_UNTIL = new Date(2027, 0, 16).getTime();
+  function newYearGiftActive() { return Date.now() < NEWYEAR_GIFT_UNTIL; }
+  // true — подарок выдан сейчас; повторный вызов ничего не делает.
+  function grantNewYearGift() {
+    if (!newYearGiftActive()) return false;
+    readShared();
+    if (shared.appearances.newyear) return false;
+    shared.appearances.newyear = true;
+    if (!saveShared()) { delete shared.appearances.newyear; return false; }
+    syncAchievements();
+    return true;
+  }
   function walletBalance() {
     readShared();
     return Math.max(0, banks().reduce((sum, id) => sum + normalizeBank(bankState(id), id).coins, 0) - number(shared.walletSpent));
@@ -349,7 +363,7 @@
     g.examScored = true;
     syncAchievements();
   }
-  AT.game = { ensure, sessionGame, achievements, syncAchievements, totalRating, appearances: APPEARANCES, profile, applyAppearance, selectAppearance, inspectAppearanceImport, importAppearances, grantAllFutureAppearances, walletBalance, buyAppearance, awardMicrobe, awardTraining, awardExam };
+  AT.game = { ensure, sessionGame, achievements, syncAchievements, totalRating, appearances: APPEARANCES, profile, applyAppearance, selectAppearance, inspectAppearanceImport, importAppearances, grantAllFutureAppearances, newYearGiftActive, grantNewYearGift, walletBalance, buyAppearance, awardMicrobe, awardTraining, awardExam };
   // Старый прогресс признаём только достижениями. Очки задним числом не начисляем.
   syncAchievements();
   AT.save(true);

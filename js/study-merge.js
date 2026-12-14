@@ -163,6 +163,10 @@
         }
       }
       if (Object.keys(achievements).length) base.achievements = achievements;
+      // Подарок новогодней акции не теряется, даже если кошелёк взят с другой стороны.
+      if ([sa, sb].some(source => source && object(source.appearances) && source.appearances.newyear === true)) {
+        base.appearances = Object.assign({}, object(base.appearances) ? base.appearances : {}, { newyear: true });
+      }
       // Оформление, выбранное на этом устройстве, остаётся, если оно куплено и там.
       if (sa && has(sa, 'appearance') && (sa.appearance === 'default' || (object(base.appearances) && base.appearances[sa.appearance]))) base.appearance = sa.appearance;
       if (Object.keys(base).length) records[SHARED] = base;

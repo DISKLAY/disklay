@@ -49,12 +49,14 @@ function functionsFetch(handlers, calls) {
  * @param {boolean} [options.phone]    matchMedia reports a phone (focus mode etc.)
  * @param {boolean} [options.seenTour] mark the first-visit tour as seen (default true)
  * @param {boolean} [options.seenSettingsHint] the one-time settings hint was already shown (default true)
+ * @param {boolean} [options.seenGift] the New Year gift pop-up and dot were already seen (default true)
+ * @param {number} [options.now] fixed Date.now() for date-dependent features
  * @param {object} [options.functions] { 'medzo-study-sync': body => response, ... }
  * @param {boolean} [options.reducedMotion] matchMedia reports prefers-reduced-motion: reduce
  * @param {boolean} [options.offline] navigator.onLine is false at start (app.setOnline() changes it)
  */
 async function bootApp(options = {}) {
-  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, functions = {}, offline = false, reducedMotion = false } = options;
+  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, seenGift = true, now, functions = {}, offline = false, reducedMotion = false } = options;
   let onLine = !offline;
   const errors = [], calls = [];
   let reloadRequested = false;
@@ -76,6 +78,8 @@ async function bootApp(options = {}) {
     beforeParse(window) {
       if (seenTour) window.localStorage.setItem('medzo-tour-seen-v1', '1');
       if (seenSettingsHint) window.localStorage.setItem('medzo-settings-tip-v1', 'hint');
+      if (seenGift) window.localStorage.setItem('medzo-newyear-gift-v1', 'seen');
+      if (now !== undefined) window.Date.now = () => now;
       for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
       const small = /max-width:\s*(\d+)px/;
       window.matchMedia = (query) => {
@@ -125,7 +129,7 @@ async function bootApp(options = {}) {
       for (let i = 0; i < window.localStorage.length; i++) { const key = window.localStorage.key(i); saved[key] = window.localStorage.getItem(key); }
       const next = window.location.hash || '#/';
       window.close();
-      return bootApp({ ...options, hash: next, storage: saved, seenTour: false, seenSettingsHint: false, offline: !onLine });
+      return bootApp({ ...options, hash: next, storage: saved, seenTour: false, seenSettingsHint: false, seenGift: false, offline: !onLine });
     },
     $: (selector) => window.document.querySelector(selector),
     $$: (selector) => Array.from(window.document.querySelectorAll(selector)),
