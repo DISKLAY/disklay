@@ -1332,7 +1332,9 @@ kbd {
 .switch-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .panel__footer--train { flex-wrap: wrap; justify-content: space-between; }
 .memorize-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
-.memorize-toggle .switch { margin-left: 0; }
+/* На самых узких экранах подпись переключателя переносится, а не вылезает за край. */
+.memorize-toggle .switch { margin-left: 0; flex: 0 1 auto; min-width: 0; }
+.memorize-toggle .switch__label { min-width: 0; }
 .memorize-toggle__info { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
 .memorize-toggle__info:hover, .memorize-toggle__info[aria-expanded="true"] { color: var(--primary); background: var(--primary-soft); }
 .memorize-toggle__info .icon { width: 18px; height: 18px; }
