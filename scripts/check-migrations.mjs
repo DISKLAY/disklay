@@ -237,6 +237,113 @@ try {
     assert.equal(rows[0].message, 'Неверный ключ', 'текст сохранён');
   });
 
+  // Прямая синхронизация через REST API: токен — тот же, что у функций; доступ
+  // даёт только живая строка medzo_study_sessions с sha256(sid).
+  const b64u = (text) => Buffer.from(text).toString('base64url');
+  const sidOf = (n) => (String(n) + 'x'.repeat(43)).slice(0, 43);
+  const token = (id, sid, exp = Math.floor(Date.now() / 1000) + 3600, extra = {}) =>
+    b64u(JSON.stringify({ kind: 'session', id, sid, exp, ...extra })) + '.' + b64u('подпись не проверяется базой');
+  const openSession = (id, sid, interval = '1 day') => asRole('service_role',
+    `insert into public.medzo_study_sessions(session_hash,user_id,expires_at) values(encode(sha256(convert_to($1,'UTF8')),'hex'),$2,now()+$3::interval)`, [sid, id, interval]);
+  const rpcGet = async (tok, kind, known = null) => (await asRole('anon', 'select public.medzo_sync_get($1,$2,$3) as r', [tok, kind, known])).rows[0].r;
+  const rpcPut = async (tok, kind, expected, snap) => (await asRole('anon', 'select public.medzo_sync_put($1,$2,$3,$4) as r', [tok, kind, expected, JSON.stringify(snap)])).rows[0].r;
+  const ORAL = { schema: 1, tickets: { 3: { practical: { 2: 'known' }, theory: { 1: 'again' } } }, cards: { 72: 'known' } };
+  const MYO = { schema: 1, skills: { 222: 'again' }, questions: { 1: 'known' } };
+  const PID = 'p_0aa0aa0a-1234-4234-8234-123456789abc';
+
+  await check('прямая синхронизация: anon видит только две функции, таблицы и проверка сессии закрыты', async () => {
+    await assert.rejects(() => asRole('anon', `select public.medzo_session_user('x.y')`), /permission denied/);
+    await assert.rejects(() => asRole('anon', `select public.medzo_sync_valid('study','{}')`), /permission denied/);
+    await assert.rejects(() => asRole('anon', 'select * from public.medzo_study_sessions'), /permission denied/);
+    await assert.rejects(() => asRole('anon', 'select * from public.medzo_oral_sync'), /permission denied/);
+    await assert.rejects(() => asRole('anon', `select public.medzo_study_sync_put('1',0,'{}')`), /permission denied/);
+    await assert.rejects(() => asRole('authenticated', `select public.medzo_sync_get('x.y','study',null)`), /permission denied/);
+  });
+
+  await check('прямая синхронизация: чтение и запись своей строки, «не изменилось», конфликт ревизии', async () => {
+    const own = token('61001', sidOf(61001));
+    await openSession('61001', sidOf(61001));
+    assert.deepEqual(await rpcGet(own, 'study'), { revision: 0, snapshot: { schema: 1, records: {} } });
+    assert.deepEqual(await rpcGet(own, 'study', 0), { revision: 0, unchanged: true });
+    const first = await rpcPut(own, 'study', 0, snapshot(10, 2));
+    assert.equal(first.conflict, false); assert.equal(first.revision, 1);
+    assert.deepEqual(await rpcGet(own, 'study', 1), { revision: 1, unchanged: true }, 'без снимка');
+    const full = await rpcGet(own, 'study', 0);
+    assert.equal(full.revision, 1); assert.deepEqual(full.snapshot, snapshot(10, 2)); assert.ok(full.updatedAt);
+    assert.deepEqual(await rpcPut(own, 'study', 0, snapshot(11, 2)), { conflict: true, revision: 1 }, 'старая ревизия — конфликт');
+    assert.equal((await rpcPut(own, 'study', 1, { schema: 1, records: {} })).conflict, true, 'schema 2 не откатывается на 1');
+    assert.equal(Number((await q(`select count(*) n from public.medzo_activity_days where user_id='61001'`)).rows[0].n), 1, 'активность отмечена');
+    assert.equal(Number((await q(`select count(*) n from public.medzo_study_sync_history where user_id='61001'`)).rows[0].n), 0);
+    assert.equal((await rpcPut(own, 'study', 1, snapshot(12, 3))).revision, 2);
+    assert.equal(Number((await q(`select count(*) n from public.medzo_study_sync_history where user_id='61001'`)).rows[0].n), 1, 'прошлая версия в истории');
+    assert.equal(Number((await q(`select count(*) n from public.medzo_activity_days where user_id='61001'`)).rows[0].n), 1, 'один раз в день');
+
+    assert.equal((await rpcPut(own, 'oral', 0, ORAL)).revision, 1);
+    assert.deepEqual((await rpcGet(own, 'oral')).snapshot, ORAL);
+    assert.deepEqual(await rpcGet(own, 'oral', 1), { revision: 1, unchanged: true });
+    assert.deepEqual((await rpcGet(own, 'myology')).snapshot, { schema: 1, skills: {}, questions: {} });
+    assert.equal((await rpcPut(own, 'myology', 0, MYO)).revision, 1);
+    assert.deepEqual((await rpcGet(own, 'myology', 0)).snapshot, MYO);
+
+    const pass = token(PID, sidOf(7));
+    await openSession(PID, sidOf(7));
+    assert.equal((await rpcPut(pass, 'myology', 0, MYO)).revision, 1, 'аккаунты с паролем тоже');
+    assert.equal((await rpcGet(pass, 'study')).revision, 0);
+  });
+
+  await check('прямая синхронизация: чужой, отозванный, истёкший или поддельный токен не читает и не пишет', async () => {
+    const auth = { error: 'auth' };
+    await openSession('61002', sidOf(61002));
+    const victim = token('61002', sidOf(61002));
+    assert.equal((await rpcPut(victim, 'study', 0, snapshot(5, 1))).revision, 1);
+    const forged = [
+      token('61002', sidOf(61001)),                         // свой sid, чужой id
+      token('61002', sidOf(99999)),                         // sid без сессии
+      token('61002', sidOf(61002), Math.floor(Date.now() / 1000) - 5), // срок в токене истёк
+      token('61002', undefined),                            // старый токен без sid
+      token('61002', sidOf(61002), undefined, { kind: 'challenge' }),
+      token(61002, sidOf(61002)),
+      'garbage', '', 'a.b.c', b64u('{"kind":"session"') + '.x',
+    ];
+    for (const bad of forged) {
+      assert.deepEqual(await rpcGet(bad, 'study'), auth, 'get: ' + bad);
+      assert.deepEqual(await rpcPut(bad, 'study', 1, snapshot(9, 9)), auth, 'put: ' + bad);
+    }
+    assert.deepEqual(await rpcGet(null, 'study'), auth);
+    await openSession('61003', sidOf(61003), '-1 minute');
+    assert.deepEqual(await rpcGet(token('61003', sidOf(61003)), 'study'), auth, 'строка сессии истекла');
+    await q(`delete from public.medzo_study_sessions where user_id='61002'`);
+    assert.deepEqual(await rpcGet(victim, 'study'), auth, 'выход отзывает и прямой доступ');
+    const row = (await q(`select revision, snapshot from public.medzo_study_sync where user_id='61002'`)).rows[0];
+    assert.equal(Number(row.revision), 1); assert.deepEqual(row.snapshot, snapshot(5, 1), 'данные жертвы не тронуты');
+  });
+
+  await check('прямая синхронизация: мусор и превышение размера отклоняются', async () => {
+    const own = token('61001', sidOf(61001));
+    const invalid = { error: 'invalid' };
+    const rev = (await rpcGet(own, 'oral')).revision;
+    for (const [kind, snap] of [
+      ['study', { schema: 3, records: {} }], ['study', { schema: 2, records: [] }], ['study', { schema: 2, records: { a: 1 } }],
+      ['study', { schema: 2, records: {}, extra: 1 }], ['study', []],
+      ['oral', { schema: 1, tickets: {}, cards: { 73: 'known' } }], ['oral', { schema: 1, tickets: { 36: {} }, cards: {} }],
+      ['oral', { schema: 1, tickets: { 1: { theory: { 4: 'known' } } }, cards: {} }], ['oral', { schema: 1, tickets: { 1: { other: {} } }, cards: {} }],
+      ['oral', { schema: 1, tickets: {}, cards: { x: 'known' } }], ['oral', { schema: 1, tickets: {}, cards: { 1: 'maybe' } }], ['oral', { schema: 1, cards: {} }],
+      ['myology', { schema: 1, skills: {} }], ['myology', { schema: 1, skills: { 223: 'known' }, questions: {} }],
+      ['myology', { schema: 1, skills: {}, questions: { 0: 'known' } }],
+      ['photo', { schema: 1 }],
+    ]) assert.deepEqual(await rpcPut(own, kind, rev, snap), invalid, kind + ' ' + JSON.stringify(snap));
+    assert.deepEqual(await rpcPut(own, 'oral', -1, ORAL), invalid);
+    assert.deepEqual(await rpcPut(own, 'oral', null, ORAL), invalid);
+    assert.deepEqual(await rpcGet(own, 'photo'), invalid);
+    const cards = Object.fromEntries(Array.from({ length: 72 }, (_, i) => [i + 1, 'known']));
+    const tickets = Object.fromEntries(Array.from({ length: 35 }, (_, i) => [i + 1, { practical: Object.fromEntries(Array.from({ length: 10 }, (_, j) => [j + 1, 'again'])), theory: { 1: 'known', 2: 'known', 3: 'known' } }]));
+    assert.equal((await rpcPut(own, 'oral', rev, { schema: 1, tickets, cards })).revision, rev + 1, 'полный снимок проходит');
+    const big = snapshot(1, 1); big.records['anatomy-colloquium-v1'].progress.pad = { note: 'я'.repeat(600000) };
+    const studyRev = (await rpcGet(own, 'study')).revision;
+    assert.deepEqual(await rpcPut(own, 'study', studyRev, big), invalid, 'больше 1 МБ');
+    assert.equal((await rpcGet(own, 'study')).revision, studyRev);
+  });
+
   await db.end();
 } catch (error) {
   results.push(['FAIL', 'подготовка базы', error]);
