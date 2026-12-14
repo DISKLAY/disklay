@@ -18,13 +18,23 @@
       catch (_) { return null; }
     };
     const setMeta = (revision, hash) => {try {store.setItem(metaKey, JSON.stringify({userId, revision, hash}));} catch (_) {throw Error('metadata_storage');}};
+    /* Последний известный облачный снимок (в памяти). Сервер с ревизией
+       клиента может ответить {revision, unchanged:true} без снимка: ревизия
+       растёт при каждой записи, значит снимок тот же, что уже есть здесь. */
+    let known = null;
+    // Копия в виде строки: слияние и применение не могут незаметно изменить кэш.
+    const remember = (revision, snap, hash) => { known = {revision, text:JSON.stringify(snap), hash}; };
     async function inspect() {
       if (!isActive()) throw Error('changed');
-      const remote = await request({action:'get'});
-      if (!Number.isSafeInteger(remote.revision) || remote.revision < 0 || !snapshot.validate(remote.snapshot)) throw Error('invalid_remote');
+      const cached = known;
+      const answer = await request(cached ? {action:'get', revision:cached.revision} : {action:'get'});
+      const same = !!answer && answer.unchanged === true && !!cached && answer.revision === cached.revision;
+      const remote = same ? {revision:cached.revision, snapshot:JSON.parse(cached.text)} : answer;
+      if (!remote || !Number.isSafeInteger(remote.revision) || remote.revision < 0 || !snapshot.validate(remote.snapshot)) throw Error('invalid_remote');
       const local = snapshot.capture(store);
-      const [localHash, remoteHash] = await Promise.all([digest(local), digest(remote.snapshot)]);
+      const [localHash, remoteHash] = await Promise.all([digest(local), same ? cached.hash : digest(remote.snapshot)]);
       if (!isActive()) throw Error('changed');
+      remember(remote.revision, remote.snapshot, remoteHash);
       const meta = getMeta();
       let state;
       if (remote.revision > 0 && localHash === remoteHash) { setMeta(remote.revision, localHash); state = 'equal'; }
@@ -42,6 +52,7 @@
       if (!beforeCommit() || canonical(snapshot.capture(store)) !== canonical(plan.local)) throw Error('changed');
       const result = await request({action:'put', revision:plan.remote.revision, snapshot:plan.local});
       if (!Number.isSafeInteger(result.revision) || result.revision !== plan.remote.revision + 1) throw Error('invalid_response');
+      remember(result.revision, plan.local, plan.localHash);
       if (!isActive() || !beforeCommit()) throw Error('changed');
       setMeta(result.revision, plan.localHash);
       return result;
@@ -84,6 +95,7 @@
         const response = await request({action:'put', revision:current.remote.revision, snapshot:merged});
         if (!Number.isSafeInteger(response.revision) || response.revision !== current.remote.revision + 1) throw Error('invalid_response');
         revision = response.revision;
+        remember(revision, merged, mergedHash);
       }
       if (mergedHash === current.localHash) { setMeta(revision, mergedHash); return {applied:false, revision, summary:result.summary}; }
       // Облако уже обновлено; устройство могло измениться за время запроса — тогда
@@ -94,7 +106,7 @@
       if (options.ephemeralBackup) { try { store.removeItem(backup.backupKey); } catch (_) { /* копия не мешает */ } }
       return {applied:true, revision, backup, summary:result.summary};
     }
-    function forget() { store.removeItem(metaKey); }
+    function forget() { known = null; store.removeItem(metaKey); }
     return {inspect, push, pushed, pull, merge, forget};
   }
   const api = {makeEngine, canonical, digest, META};

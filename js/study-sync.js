@@ -5,6 +5,11 @@
   const passwordEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/functions/v1/medzo-credentials';
   const oralEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/functions/v1/medzo-oral-sync';
   const myoEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/functions/v1/medzo-myology-sync';
+  // Частая синхронизация (get/put учёбы, устных билетов, миологии) идёт напрямую
+  // в базу — функции medzo_sync_get/put через REST API с публичным ключом, без
+  // вызова Edge Function. Остальные действия — по-прежнему через функции.
+  const restEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/rest/v1/rpc/';
+  const PUBLIC_KEY='sb_publishable_tcu08GCVD_Qbm82aOSa53Q_JmPLiqFH';
   const SESSION='medzo-study-sync-session-v1';
   const S=window.MedzoStudySnapshot, E=window.MedzoSyncEngine, J=window.MedzoStudyMerge;
   // Слияние по вопросам: сводка переживает перезагрузку, хранится одна резервная копия слияния.
@@ -167,20 +172,44 @@
     return Error('network');
   }
   const retryable=(e)=>['network','unavailable','server'].includes(String(e&&e.message));
-  async function myoCall(body,expected){
+  async function functionCall(url,body,expected){
     if(!expected||expected!==auth)throw Error('changed');
-    const response=await fetch(myoEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+expected.session},body:JSON.stringify(body),cache:'no-store'});
+    const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+expected.session},body:JSON.stringify(body),cache:'no-store'});
     // Статус важнее тела: ответ платформы (например, 402) может прийти не в JSON.
     let result;try{result=await response.json();}catch(_){throw response.ok?Error('network'):failure(response,true);}
     if(!response.ok)throw failure(response,true);
     restrictedAt=0;return result;
   }
-  async function oralCall(body,expected){
+  // Прямой путь закрыт до перезагрузки, если база его не принимает (миграция не
+  // применена, ключ не подходит); для одной сессии — если база её не узнала.
+  let directBroken=false,directRejected=null;
+  // В базе проверяется только сессия с sid; старые токены без sid — через функции.
+  function hasSid(session){
+    try{const data=JSON.parse(atob(String(session).split('.')[0].replace(/-/g,'+').replace(/_/g,'/')));return !!data&&typeof data.sid==='string';}
+    catch(_){return false;}
+  }
+  async function syncCall(kind,body,expected){
     if(!expected||expected!==auth)throw Error('changed');
-    const response=await fetch(oralEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+expected.session},body:JSON.stringify(body),cache:'no-store'});
+    // Старые функции не знают ревизию клиента в get — отправляем им прежний запрос.
+    const plain=body.action==='get'?{action:'get'}:body;
+    const viaFunction=()=>kind==='study'?call(plain,true,expected):functionCall(kind==='oral'?oralEndpoint:myoEndpoint,plain,expected);
+    if(directBroken||directRejected===expected.session||!hasSid(expected.session))return viaFunction();
+    const get=body.action==='get';
+    const args=get?{p_token:expected.session,p_kind:kind,p_known:Number.isSafeInteger(body.revision)?body.revision:null}
+      :{p_token:expected.session,p_kind:kind,p_expected:body.revision,p_snapshot:body.snapshot};
+    const response=await fetch(restEndpoint+(get?'medzo_sync_get':'medzo_sync_put'),{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLIC_KEY},body:JSON.stringify(args),cache:'no-store'});
+    // 4xx самого REST API (кроме лимитов и размера) — не повод выходить из
+    // аккаунта: до перезагрузки работаем через функции, как раньше.
+    if(response.status>=400&&response.status<500&&![402,413,429].includes(response.status)){directBroken=true;return viaFunction();}
     let result;try{result=await response.json();}catch(_){throw response.ok?Error('network'):failure(response,true);}
     if(!response.ok)throw failure(response,true);
-    restrictedAt=0;return result;
+    restrictedAt=0;
+    // База не узнала сессию — перепроверяет функция: при отозванной сессии она
+    // ответит 401, и клиент выйдет из аккаунта, как и раньше.
+    if(result&&result.error==='auth'){directRejected=expected.session;return viaFunction();}
+    if(!result||result.error)throw Error('invalid');
+    if(result.conflict)throw Error('changed');
+    return result;
   }
   function loadScript(src) {
     return new Promise((resolve,reject)=>{
@@ -233,12 +262,12 @@
         }).catch(()=>null);
       }
     }catch(_){}photo=null;photoStatus='';photoVersion++;leaders=[];member=null;memberKnownFor=null;memberCheckedFor=null;leaderStatus='';leaderVersion++;leaderNeedsForm=true;leaderDirty=false;
-    engine=E.makeEngine({store:localStorage,snapshot:S,request:body=>call(body,true,data),userId:String(data.userId),isActive:()=>auth===data});
+    engine=E.makeEngine({store:localStorage,snapshot:S,request:body=>syncCall('study',body,data),userId:String(data.userId),isActive:()=>auth===data});
     oralPlan=null;oralAlert='';oralRetry=5000;
-    oralEngine=O?E.makeEngine({store:localStorage,snapshot:O,request:body=>oralCall(body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:ORAL_META}):null;
+    oralEngine=O?E.makeEngine({store:localStorage,snapshot:O,request:body=>syncCall('oral',body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:ORAL_META}):null;
     wake(O,ORAL_META,oralEmpty,oralOpen,scheduleOral);
     myoPlan=null;myoAlert='';myoRetry=5000;
-    myoEngine=M?E.makeEngine({store:localStorage,snapshot:M,request:body=>myoCall(body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:MYO_META}):null;
+    myoEngine=M?E.makeEngine({store:localStorage,snapshot:M,request:body=>syncCall('myology',body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:MYO_META}):null;
     wake(M,MYO_META,myoEmpty,myoOpen,scheduleMyo);
   }
   // Оценки устных билетов и миологии при входе: сразу — если открыт их раздел или
