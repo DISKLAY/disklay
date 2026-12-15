@@ -70,3 +70,19 @@ test('push is a single put guarded by the server revision; pushed() needs no sec
  assert.equal(zp.state,'conflict');await z.pull(zp);save(other,{c:4});await z.push(await z.inspect());
  await assert.rejects(x.push(next),/conflict/);
 });
+test('«не изменилось»: повторное чтение с ревизией клиента, снимок берётся из памяти, чужая ревизия отклоняется',async()=>{
+ const c=cloud(),s=storage(),bodies=[];save(s,{a:1});
+ const request=async body=>{bodies.push(body);if(body.action==='get'&&Number.isSafeInteger(body.revision)){const r=await c.request({action:'get'});if(r.revision===body.revision)return {revision:r.revision,unchanged:true};}return c.request(body);};
+ const engine=E.makeEngine({store:s,snapshot:S,request,userId:'1'});
+ const sent=await engine.push(await engine.inspect());
+ assert.deepEqual(bodies[0],{action:'get'},'первое чтение — без ревизии');
+ let plan=await engine.inspect();
+ assert.deepEqual(bodies.at(-1),{action:'get',revision:sent.revision});
+ assert.equal(plan.state,'equal');assert.deepEqual(plan.remote.snapshot,S.capture(s),'снимок из памяти');
+ plan.remote.snapshot.records[key]='испорчено';
+ save(s,{a:1,b:2});plan=await engine.inspect();
+ assert.equal(plan.state,'local-changed');assert.notEqual(plan.remote.snapshot.records[key],'испорчено','копия в памяти не меняется снаружи');
+ await engine.push(plan);
+ const bad=E.makeEngine({store:storage(),snapshot:S,request:async()=>({revision:5,unchanged:true}),userId:'1'});
+ await assert.rejects(bad.inspect(),/invalid_remote/,'без снимка в памяти «не изменилось» не принимается');
+});

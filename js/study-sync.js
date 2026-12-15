@@ -5,6 +5,11 @@
   const passwordEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/functions/v1/medzo-credentials';
   const oralEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/functions/v1/medzo-oral-sync';
   const myoEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/functions/v1/medzo-myology-sync';
+  // Частая синхронизация (get/put учёбы, устных билетов, миологии) идёт напрямую
+  // в базу — функции medzo_sync_get/put через REST API с публичным ключом, без
+  // вызова Edge Function. Остальные действия — по-прежнему через функции.
+  const restEndpoint='https://pgkimwwxoxizlmncdevq.supabase.co/rest/v1/rpc/';
+  const PUBLIC_KEY='sb_publishable_tcu08GCVD_Qbm82aOSa53Q_JmPLiqFH';
   const SESSION='medzo-study-sync-session-v1';
   const S=window.MedzoStudySnapshot, E=window.MedzoSyncEngine, J=window.MedzoStudyMerge;
   // Слияние по вопросам: сводка переживает перезагрузку, хранится одна резервная копия слияния.
@@ -101,9 +106,16 @@
      — оценки устных билетов и миологии — так же, но только когда открыт их раздел;
      — фото профиля — при входе и при возвращении на вкладку раз в PHOTO_GAP. */
   const UPLOAD_DELAY=3000, UPLOAD_GAP=20000, FOCUS_GAP=60000, POLL_GAP=300000, PHOTO_GAP=1800000;
+  /* Ответ 402 — Supabase ограничил проект из-за превышения квот (наши функции 402
+     не возвращают). Повторять раз в минуту бессмысленно: автоматические проверки
+     ждут RESTRICTED_GAP; возвращение на вкладку — повтор, если с 402 прошла минута. */
+  const RESTRICTED_GAP=900000;
+  let restrictedAt=0;
+  const restrictedWait=()=>restrictedAt?Math.max(0,restrictedAt+RESTRICTED_GAP-Date.now()):0;
   let autoDue=0, lastUpload=0, lastCheck=0, lastOralCheck=0, lastMyoCheck=0, dirty=false;
   function schedule(delay=1500){
     if(!auth)return;
+    delay=Math.max(delay,restrictedWait());
     if(autoTimer!==null)clearTimeout(autoTimer);
     autoDue=Date.now()+delay;
     autoTimer=setTimeout(()=>{autoTimer=null;if(!auth)return;if(busy){schedule(1500);return;}inspect(true);},delay);
@@ -132,11 +144,13 @@
 
   function scheduleOral(delay=UPLOAD_DELAY){
     if(!auth||!oralEngine)return;
+    delay=Math.max(delay,restrictedWait());
     if(oralTimer!==null)clearTimeout(oralTimer);
     oralTimer=setTimeout(()=>{oralTimer=null;inspectOral();},delay);
   }
   function scheduleMyo(delay=UPLOAD_DELAY){
     if(!auth||!myoEngine)return;
+    delay=Math.max(delay,restrictedWait());
     if(myoTimer!==null)clearTimeout(myoTimer);
     myoTimer=setTimeout(()=>{myoTimer=null;inspectMyo();},delay);
   }
@@ -146,6 +160,7 @@
   // 502/503 — сервис или Telegram временно недоступны. Без ответа — 'network'.
   function failure(response,authenticated){
     const status=response.status;
+    if(status===402){restrictedAt=Date.now();return Error('restricted');}
     if(status===409)return Error('changed');
     if(status===401)return Error(authenticated?'auth':'rejected');
     if(status===400)return Error('invalid');
@@ -157,18 +172,43 @@
     return Error('network');
   }
   const retryable=(e)=>['network','unavailable','server'].includes(String(e&&e.message));
-  async function myoCall(body,expected){
+  async function functionCall(url,body,expected){
     if(!expected||expected!==auth)throw Error('changed');
-    const response=await fetch(myoEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+expected.session},body:JSON.stringify(body),cache:'no-store'});
-    let result;try{result=await response.json();}catch(_){throw Error('network');}
+    const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+expected.session},body:JSON.stringify(body),cache:'no-store'});
+    // Статус важнее тела: ответ платформы (например, 402) может прийти не в JSON.
+    let result;try{result=await response.json();}catch(_){throw response.ok?Error('network'):failure(response,true);}
     if(!response.ok)throw failure(response,true);
-    return result;
+    restrictedAt=0;return result;
   }
-  async function oralCall(body,expected){
+  // Прямой путь закрыт до перезагрузки, если база его не принимает (миграция не
+  // применена, ключ не подходит); для одной сессии — если база её не узнала.
+  let directBroken=false,directRejected=null;
+  // В базе проверяется только сессия с sid; старые токены без sid — через функции.
+  function hasSid(session){
+    try{const data=JSON.parse(atob(String(session).split('.')[0].replace(/-/g,'+').replace(/_/g,'/')));return !!data&&typeof data.sid==='string';}
+    catch(_){return false;}
+  }
+  async function syncCall(kind,body,expected){
     if(!expected||expected!==auth)throw Error('changed');
-    const response=await fetch(oralEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+expected.session},body:JSON.stringify(body),cache:'no-store'});
-    let result;try{result=await response.json();}catch(_){throw Error('network');}
+    // Старые функции не знают ревизию клиента в get — отправляем им прежний запрос.
+    const plain=body.action==='get'?{action:'get'}:body;
+    const viaFunction=()=>kind==='study'?call(plain,true,expected):functionCall(kind==='oral'?oralEndpoint:myoEndpoint,plain,expected);
+    if(directBroken||directRejected===expected.session||!hasSid(expected.session))return viaFunction();
+    const get=body.action==='get';
+    const args=get?{p_token:expected.session,p_kind:kind,p_known:Number.isSafeInteger(body.revision)?body.revision:null}
+      :{p_token:expected.session,p_kind:kind,p_expected:body.revision,p_snapshot:body.snapshot};
+    const response=await fetch(restEndpoint+(get?'medzo_sync_get':'medzo_sync_put'),{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLIC_KEY},body:JSON.stringify(args),cache:'no-store'});
+    // 4xx самого REST API (кроме лимитов и размера) — не повод выходить из
+    // аккаунта: до перезагрузки работаем через функции, как раньше.
+    if(response.status>=400&&response.status<500&&![402,413,429].includes(response.status)){directBroken=true;return viaFunction();}
+    let result;try{result=await response.json();}catch(_){throw response.ok?Error('network'):failure(response,true);}
     if(!response.ok)throw failure(response,true);
+    restrictedAt=0;
+    // База не узнала сессию — перепроверяет функция: при отозванной сессии она
+    // ответит 401, и клиент выйдет из аккаунта, как и раньше.
+    if(result&&result.error==='auth'){directRejected=expected.session;return viaFunction();}
+    if(!result||result.error)throw Error('invalid');
+    if(result.conflict)throw Error('changed');
     return result;
   }
   function loadScript(src) {
@@ -189,9 +229,9 @@
     if(authenticated && (!expected || expected!==auth))throw Error('changed');
     if(authenticated) headers.Authorization='Bearer '+expected.session;
     const response=await fetch(authenticated && expected && String(expected.userId).startsWith('p_')?passwordEndpoint:endpoint,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});
-    let result;try { result=await response.json(); } catch (_) { throw Error('network'); }
+    let result;try { result=await response.json(); } catch (_) { throw response.ok?Error('network'):failure(response,authenticated); }
     if(!response.ok) throw failure(response,authenticated);
-    return result;
+    restrictedAt=0;return result;
   }
   function validAuth(data) {
     return data && /^(?:[1-9][0-9]{0,19}|p_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(String(data.userId)) && typeof data.session==='string' && Number.isSafeInteger(data.expiresAt) && data.expiresAt>Date.now()/1000+5;
@@ -222,12 +262,12 @@
         }).catch(()=>null);
       }
     }catch(_){}photo=null;photoStatus='';photoVersion++;leaders=[];member=null;memberKnownFor=null;memberCheckedFor=null;leaderStatus='';leaderVersion++;leaderNeedsForm=true;leaderDirty=false;
-    engine=E.makeEngine({store:localStorage,snapshot:S,request:body=>call(body,true,data),userId:String(data.userId),isActive:()=>auth===data});
+    engine=E.makeEngine({store:localStorage,snapshot:S,request:body=>syncCall('study',body,data),userId:String(data.userId),isActive:()=>auth===data});
     oralPlan=null;oralAlert='';oralRetry=5000;
-    oralEngine=O?E.makeEngine({store:localStorage,snapshot:O,request:body=>oralCall(body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:ORAL_META}):null;
+    oralEngine=O?E.makeEngine({store:localStorage,snapshot:O,request:body=>syncCall('oral',body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:ORAL_META}):null;
     wake(O,ORAL_META,oralEmpty,oralOpen,scheduleOral);
     myoPlan=null;myoAlert='';myoRetry=5000;
-    myoEngine=M?E.makeEngine({store:localStorage,snapshot:M,request:body=>myoCall(body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:MYO_META}):null;
+    myoEngine=M?E.makeEngine({store:localStorage,snapshot:M,request:body=>syncCall('myology',body,data),userId:String(data.userId),isActive:()=>auth===data,metaKey:MYO_META}):null;
     wake(M,MYO_META,myoEmpty,myoOpen,scheduleMyo);
   }
   // Оценки устных билетов и миологии при входе: сразу — если открыт их раздел или
@@ -397,6 +437,7 @@
       else if(e.message==='invalid_merge'){syncAlert='Не удалось автоматически объединить данные. Откройте профиль и выберите, какую версию сохранить.';}
       else if(e.message==='local_save'||e.message==='metadata_storage'){syncAlert='Не удалось сохранить данные на устройстве. Синхронизация остановлена.';schedule(10000);}
       else if(e.message==='invalid'||e.message==='too_large'){syncAlert='Сервер отклонил учебные данные. Они остаются на устройстве; сохраните резервную копию в профиле и сообщите разработчику.';schedule(300000);}
+      else if(e.message==='restricted'){syncAlert='Облако временно ограничено. Данные остаются на устройстве; синхронизация возобновится автоматически.';schedule(RESTRICTED_GAP);}
       else if(e.message==='unavailable'||e.message==='server'){syncAlert='Облако временно недоступно. Данные остаются на устройстве; повторим синхронизацию.';schedule(retryDelay);retryDelay=Math.min(retryDelay*2,60000);}
       else {syncAlert=e.message==='auth'?'Не удалось подтвердить вход. Откройте профиль.':'Нет связи с облаком. Данные остаются на устройстве; повторим синхронизацию.';schedule(retryDelay);retryDelay=Math.min(retryDelay*2,60000);}
     } finally {busy=false;notify();}
@@ -424,6 +465,7 @@
       }else{setOralOwner(active);oralAlert='';oralRetry=5000;}
     }catch(e){if(!current())return;
       if(e.message==='changed'){oralAlert='Оценки изменились во время синхронизации. Повторяем проверку.';scheduleOral(1500);}
+      else if(e.message==='restricted'){oralAlert='Облако временно ограничено. Оценки карточек и билетов сохранены на устройстве.';scheduleOral(RESTRICTED_GAP);}
       else{oralAlert='Не удалось синхронизировать оценки карточек и билетов. Они сохранены на устройстве.';scheduleOral(oralRetry);oralRetry=Math.min(oralRetry*2,60000);}
     }finally{oralBusy=false;notify();}
   }
@@ -465,6 +507,7 @@
       }else{setMyoOwner(active);myoAlert='';myoRetry=5000;}
     }catch(e){if(!current())return;
       if(e.message==='changed'){myoAlert='Оценки миологии изменились во время синхронизации. Повторяем проверку.';scheduleMyo(1500);}
+      else if(e.message==='restricted'){myoAlert='Облако временно ограничено. Оценки миологии сохранены на устройстве.';scheduleMyo(RESTRICTED_GAP);}
       else{myoAlert='Не удалось синхронизировать оценки миологии. Они сохранены на устройстве.';scheduleMyo(myoRetry);myoRetry=Math.min(myoRetry*2,60000);}
     }finally{myoBusy=false;notify();}
   }
@@ -874,8 +917,10 @@
   // Раз в минуту только сверяемся с часами; в сеть — если пора (POLL_GAP, с допуском
   // в полтика, чтобы период был 5 минут, а не 6).
   setInterval(()=>{if(auth && !document.hidden)refresh(POLL_GAP-30000);},60000);
-  window.addEventListener('online',()=>{schedule(0);scheduleOral(0);scheduleMyo(0);});
-  const comeBack=()=>{refresh(FOCUS_GAP);refreshPhoto();};
+  // Сеть вернулась: прогресс — сразу; оценки — если открыт их раздел (неотправленные
+  // оценки и так повторяются своим таймером после ошибки).
+  window.addEventListener('online',()=>{schedule(0);if(oralOpen())scheduleOral(0);if(myoOpen())scheduleMyo(0);});
+  const comeBack=()=>{if(restrictedAt&&Date.now()-restrictedAt>=FOCUS_GAP)restrictedAt=0;refresh(FOCUS_GAP);refreshPhoto();};
   window.addEventListener('focus',comeBack);
   // Уходя со вкладки, отправляем несохранённое сразу — она может больше не открыться.
   const leave=()=>{if(auth&&dirty)schedule(0);};
