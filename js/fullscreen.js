@@ -157,9 +157,19 @@
     if (document.fullscreenEnabled === false && document.webkitFullscreenEnabled !== true) return false;
     return !!(root.requestFullscreen || root.webkitRequestFullscreen);
   }
+  /* Mini App до загрузки SDK (он грузится из сети и может опоздать на секунды):
+     параметры запуска, сохранённые js/telegram-boot.js, уже говорят, умеет ли
+     клиент полный экран, — кнопку показываем сразу, а нажатие до SDK лишь
+     снимает отказ, и telegramReady развернёт окно. */
+  const telegramHint = (function () {
+    try {
+      const p = JSON.parse(window.sessionStorage.getItem('__telegram__initParams') || 'null') || {};
+      return parseFloat(p.tgWebAppVersion) >= 8 && ['android', 'ios'].indexOf(p.tgWebAppPlatform) !== -1;
+    } catch (e) { return false; }
+  })();
   function supported() {
     if (telegram) return telegramCapable(telegram);
-    if (window.MedzoTelegramLaunch) return false;
+    if (window.MedzoTelegramLaunch) return telegramHint;
     return domCapable() && !standalone();
   }
   /* Страница встроена во фрейм, который не разрешает полный экран (нет
@@ -221,6 +231,8 @@
       try { telegram.requestFullscreen(); } catch (e) { telegramOrientation(false); return Promise.resolve(false); }
       return Promise.resolve(true);
     }
+    // Telegram без SDK: браузерный Fullscreen в Mini App не используем.
+    if (window.MedzoTelegramLaunch) return Promise.resolve(false);
     // Установленное приложение — никогда, даже по кнопке или из настроек:
     // в окне PWA на Android вход в полный экран давал чёрный экран и зависание.
     if (standalone()) return Promise.resolve(false);
@@ -267,7 +279,7 @@
   function toggle() {
     if (framedBlocked()) { openOutsideFrame(); return; }
     // В Telegram выбор кнопкой, как и раньше, решает, разворачивать ли Mini App при запуске.
-    if (telegram) setOptOut(active());
+    if (telegram || window.MedzoTelegramLaunch) setOptOut(active());
     if (active()) exit();
     else request('button');
     setTimeout(sync, 300);
