@@ -2198,7 +2198,7 @@ html.focus-mode .main { padding-top: calc(60px + var(--focus-top, 0px)); padding
 html.focus-mode .content-shell { width: 100%; }
 html.focus-mode .histo-run-top, html.focus-mode .ps-run-top { justify-content: flex-end; }
 :root { --focus-top: env(safe-area-inset-top, 0px); }
-html.tg-fullscreen { --focus-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)); }
+html.tg-fullscreen { --focus-top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px)); }
 .focus-bar {
   position: fixed; z-index: 60; inset: 0 0 auto;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -2214,9 +2214,10 @@ html.tg-fullscreen { --focus-top: calc(var(--tg-safe-area-inset-top, 0px) + var(
 .focus-bar button:hover, .focus-bar button:focus-visible { color: var(--primary); border-color: var(--primary); }
 .focus-bar__full { min-width: 38px; padding-inline: 10px !important; font-size: 1.05rem !important; }
 .focus-bar__full[hidden] { display: none; }
-/* Telegram в полноэкранном режиме: сверху кнопки клиента — сдвигаем шапку. */
-html.tg-fullscreen body { padding-top: var(--focus-top); }
-html.tg-fullscreen.focus-mode body { padding-top: 0; }
+/* Telegram в полноэкранном режиме: сверху строка состояния и кнопки клиента.
+   Отступ — у самой липкой шапки, а не у body: иначе при прокрутке шапка
+   прилипает к top: 0 и уезжает под кнопки Telegram. */
+html.tg-fullscreen .topbar { padding-top: var(--focus-top); }
 
 /* Слова «Проверить», «Пропустить», «Назад», «Далее», «Продолжить» на узких
    экранах заменяются галочкой, skip и стрелками: остаётся иконка/символ. */

@@ -57,11 +57,15 @@
     exit.className = 'focus-bar__exit';
     exit.addEventListener('click', runExit);
     el.appendChild(exit);
+    // Кнопка полного экрана есть всегда, а видимость решает js/fullscreen.js
+    // при каждой синхронизации: в Telegram полный экран становится доступен
+    // только после загрузки SDK — возможно, уже посреди теста.
     const fs = window.MedzoFullscreen;
-    if (fs && fs.supported && fs.supported()) {
+    if (fs) {
       const full = document.createElement('button');
       full.type = 'button';
       full.className = 'focus-bar__full';
+      full.hidden = !fs.supported();
       full.setAttribute('data-fullscreen-toggle', '');
       full.addEventListener('click', () => fs.toggle());
       el.appendChild(full);

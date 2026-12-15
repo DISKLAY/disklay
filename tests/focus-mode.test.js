@@ -157,7 +157,7 @@ test('вложенная отрисовка (AT.go из mount) решает са
   assert.ok(!t.classList.names.has('focus-mode'));
 });
 
-test('кнопка полного экрана в полоске — только если Fullscreen доступен', () => {
+test('кнопка полного экрана в полоске есть всегда, видна — когда Fullscreen доступен', () => {
   let toggled = 0;
   const fs = { supported: () => true, toggle: () => { toggled++; }, sync() {} };
   const t = make({ small: true, fullscreen: fs });
@@ -165,11 +165,14 @@ test('кнопка полного экрана в полоске — тольк�
   const full = t.appended[0].children.find(c => c.className === 'focus-bar__full');
   assert.ok(full, 'кнопка есть');
   assert.ok(full.hasAttribute('data-fullscreen-toggle'));
+  assert.equal(full.hidden, false);
   full.click();
   assert.equal(toggled, 1);
   const plain = make({ small: true, fullscreen: { supported: () => false, sync() {} } });
   plain.render(() => plain.mode.enter({ exit: '#/train' }));
-  assert.equal(plain.appended[0].children.length, 1);
+  // Telegram до загрузки SDK: кнопка создана скрытой, fullscreen.js покажет её при синхронизации.
+  const late = plain.appended[0].children.find(c => c.className === 'focus-bar__full');
+  assert.ok(late && late.hidden === true);
 });
 
 test('роутер собирает фокус за одну отрисовку и помнит последнюю обычную страницу', () => {

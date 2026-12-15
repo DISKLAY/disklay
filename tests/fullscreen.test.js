@@ -219,6 +219,29 @@ test('Telegram Mini App: requestFullscreen 8.0+, отключение верти
   assert.equal(asked, 0);
 });
 
+test('Telegram до загрузки SDK: кнопка видна сразу по параметрам запуска, нажатие не трогает браузерный Fullscreen', () => {
+  const params = (platform, version) => ({ __telegram__initParams: JSON.stringify({ tgWebAppData: 'x', tgWebAppPlatform: platform, tgWebAppVersion: version }) });
+  const button = { hidden: true, setAttribute() {}, getAttribute() {}, hasAttribute: () => true };
+  const t = make({ telegramLaunch: true, session: params('ios', '8.0'), buttons: [button], store: { 'medzo-fullscreen-off': '1' } });
+  assert.equal(t.fs.supported(), true);
+  assert.equal(button.hidden, false, 'кнопка в шапке показана до SDK');
+  t.fs.toggle();
+  assert.equal(t.requests(), 0, 'requestFullscreen документа в Mini App не зовём');
+  assert.equal(t.store['medzo-fullscreen-off'], undefined, 'нажатие снимает отказ — SDK развернёт окно');
+  let asked = 0;
+  t.fs.telegramReady({ initData: 'x', platform: 'ios', isFullscreen: false, isVersionAtLeast: () => true, requestFullscreen() { asked++; } });
+  assert.equal(asked, 1);
+  // Старый клиент и Telegram Desktop — кнопки нет и до SDK.
+  assert.equal(make({ telegramLaunch: true, session: params('android', '7.10') }).fs.supported(), false);
+  assert.equal(make({ telegramLaunch: true, session: params('tdesktop', '8.0') }).fs.supported(), false);
+});
+
+test('Telegram в полном экране: отступ под кнопки клиента — у липкой шапки, а не у body', () => {
+  const css = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+  assert.match(css, /html\.tg-fullscreen \.topbar \{ padding-top: var\(--focus-top\); \}/);
+  assert.doesNotMatch(css, /html\.tg-fullscreen body/, 'отступ у body при прокрутке оставляет шапку под кнопками Telegram');
+});
+
 test('подключение: скрипт до фокус-режима, в кэше; Telegram-хук в study-sync, переключатель в настройках', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
