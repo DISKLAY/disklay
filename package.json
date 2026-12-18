@@ -16,6 +16,7 @@
     "serve": "node scripts/serve.cjs",
     "audit": "node scripts/run-audits.cjs",
     "smoke:functions": "node scripts/smoke-functions.mjs",
+    "keep-alive": "node scripts/keep-alive.mjs",
     "check": "npm run check:functions && npm run check:version && npm run check:syntax && npm test"
   },
   "engines": {

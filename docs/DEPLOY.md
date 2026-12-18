@@ -114,6 +114,10 @@ npm run smoke:functions
 
 Скрипт `scripts/smoke-functions.mjs` шлёт в прод только безопасные запросы (CORS, чужой Origin, битый JSON, запросы без сессии и с поддельной сессией, публичные `config`/`challenge`/`histology-get`, неверный промокод, webhook без секрета) и падает на любом ответе 5xx или неожиданном статусе. Ничего не пишет в базу и не расходует лимиты входа. В GitHub Actions та же проверка — workflow «Prod Edge Functions smoke»: запускается вручную (Run workflow) и в PR, которые меняют `supabase/**`.
 
+## Пауза бесплатного проекта
+
+Supabase ставит бесплатный проект на паузу, если за неделю в базу почти не было запросов (каникулы, время после коллоквиумов). Workflow «Supabase keep-alive» (`scripts/keep-alive.mjs`, `npm run keep-alive`) раз в день делает один запрос к базе без записи: `medzo_sync_get` с публичным ключом и заведомо чужой сессией. Красный запуск — проект уже на паузе (HTTP 540): панель Supabase → Resume project; данные при паузе сохраняются. GitHub отключает расписание, если в репозитории 60 дней не было коммитов, — тогда включить workflow заново во вкладке Actions.
+
 ## Откат
 
 - Функции: повторно выложить предыдущий коммит (`git checkout <commit> -- supabase/functions && supabase functions deploy …`).

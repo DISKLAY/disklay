@@ -318,6 +318,20 @@ try {
     assert.equal(Number(row.revision), 1); assert.deepEqual(row.snapshot, snapshot(5, 1), 'данные жертвы не тронуты');
   });
 
+  await check('keep-alive: пробный запрос доходит до поиска сессии и получает auth, ничего не пишет', async () => {
+    const { probeToken } = await import('./keep-alive.mjs');
+    const probe = probeToken();
+    const before = (await q('select (select count(*) from public.medzo_study_sync) a, (select count(*) from public.medzo_activity_days) b')).rows[0];
+    assert.deepEqual(await rpcGet(probe, 'study', null), { error: 'auth' });
+    const after = (await q('select (select count(*) from public.medzo_study_sync) a, (select count(*) from public.medzo_activity_days) b')).rows[0];
+    assert.deepEqual(after, before, 'без записи');
+    // Формат токена проходит все проверки: будь такая сессия, функция нашла бы её.
+    const sid = JSON.parse(Buffer.from(probe.split('.')[0], 'base64url').toString('utf8')).sid;
+    await openSession('1', sid);
+    assert.equal((await rpcGet(probe, 'study')).revision, 0);
+    await q(`delete from public.medzo_study_sessions where user_id='1'`);
+  });
+
   await check('прямая синхронизация: мусор и превышение размера отклоняются', async () => {
     const own = token('61001', sidOf(61001));
     const invalid = { error: 'invalid' };
