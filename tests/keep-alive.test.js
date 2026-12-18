@@ -1,4 +1,4 @@
-/* Защита от паузы бесплатного проекта Supabase: раз в день один запрос,
+/* Защита от паузы бесплатного проекта Supabase: каждые 4 часа запрос,
    который доходит до базы (scripts/keep-alive.mjs, .github/workflows/keep-alive.yml). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,9 +40,9 @@ test('ответы: база ответила, проект на паузе, ч�
   assert.equal(classify(401, { message: 'Invalid API key' }), 'unexpected');
 });
 
-test('расписание: раз в день и ручной запуск, только чтение репозитория', () => {
+test('расписание: несколько раз в день и ручной запуск, только чтение репозитория', () => {
   const yml = fs.readFileSync(path.join(root, '.github', 'workflows', 'keep-alive.yml'), 'utf8');
-  assert.match(yml, /schedule:\s*\n\s*- cron: '\d+ \d+ \* \* \*'/);
+  assert.match(yml, /schedule:\s*\n\s*- cron: '23 \*\/4 \* \* \*'/, 'каждые 4 часа: Supabase просит несколько запросов в день');
   assert.match(yml, /workflow_dispatch:/);
   assert.match(yml, /contents: read/);
   assert.match(yml, /node scripts\/keep-alive\.mjs/);
