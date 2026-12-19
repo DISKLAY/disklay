@@ -96,6 +96,7 @@ test('подключение: оценка до записи попытки, ш�
 });
 
 test('стили: шкала вертикальная, на телефоне горизонтальная; цвета значков контрастны; часы в экзамене', () => {
+  assert.match(css, /@media \(max-width: 760px\) \{\n  \[data-accent="chess"\] \.feedback__head \.move-mark,\n  \[data-accent="chess"\] \.feedback \.chess-check \{\n    position: absolute; width: 1px; height: 1px;[^}]*clip: rect\(0 0 0 0\)/, 'на телефоне во время теста без реплик, текст — для чтецов экрана');
   assert.match(css, /\[data-accent="chess"\] \.chess-runner \{ display: grid; grid-template-columns: 32px minmax\(0, 1fr\)/);
   assert.match(css, /@media \(max-width: 760px\) \{\n  \[data-accent="chess"\] \.chess-runner \{ grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \[data-accent="chess"\] \.eval-bar__white \{ transition: none; \}/);

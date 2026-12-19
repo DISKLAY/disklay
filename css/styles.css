@@ -2144,6 +2144,14 @@ kbd {
   background: var(--chess-ink); color: #f3d39b; font-weight: 800; letter-spacing: .02em;
 }
 [data-accent="chess"] .feedback .chess-check span { font-size: 1.15rem; }
+/* Телефон: во время теста без реплик — тип хода уже виден по значку в углу карточки.
+   Текст остаётся для чтецов экрана (скрыт только визуально). */
+@media (max-width: 760px) {
+  [data-accent="chess"] .feedback__head .move-mark,
+  [data-accent="chess"] .feedback .chess-check {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+}
 
 /* Итоги: анализ партии как на chess.com (js/chess-review.js).
    Слева «доска» — график, вопрос хода и запись; справа тёмная панель обзора. */
