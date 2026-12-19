@@ -106,6 +106,10 @@ supabase secrets unset MEDZO_BOT_INSTALL_KEY
 
 Уведомления приходят в Telegram на `MEDZO_STATS_ADMIN_TELEGRAM_ID` (или в `MEDZO_FEEDBACK_CHAT_ID`, если задан). Бот может писать только тем, кто сам нажал у него /start; если уведомление не дошло, сообщение всё равно сохранено, в ответе `notified: false`.
 
+## Ключ клиента по cf-connecting-ip — выложено 2026-12-19
+
+PR #107. Выложены только функции, которые вызывают `clientKey`: medzo-feedback v3 и medzo-credentials v14 (`bundle.js`), `verify_jwt = false`. Остальные пять функций содержат тот же общий блок, но `clientKey` не используют — поведение у них не меняется, обновятся при следующей выкладке. Миграций нет. После выкладки дымовая проверка (`smoke-functions.yml`) прошла.
+
 ## Проверка после выкладки
 
 ```bash
