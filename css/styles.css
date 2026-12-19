@@ -2069,12 +2069,16 @@ kbd {
 
 /* «Шахматы» в тестах: шкала преимущества (как на chess.com), оценки ходов,
    «Шах!», обзор партии в итогах и шахматные часы в экзамене. */
-[data-accent="chess"] .chess-runner { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; align-items: start; }
+[data-accent="chess"] .chess-runner { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 14px; align-items: start; }
 [data-accent="chess"] .chess-runner__main { min-width: 0; }
 [data-accent="chess"] .eval-bar {
   position: sticky; top: 92px; height: min(440px, calc(100vh - 140px)); min-height: 260px; overflow: hidden;
-  border-radius: 6px; background: #312e2b; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35), 0 8px 20px -14px rgba(0,0,0,.7);
+  border-radius: 7px; background: #312e2b; border: 2px solid var(--eval-frame);
+  box-shadow: 0 0 0 1px var(--eval-frame-outer), 0 8px 20px -12px rgba(0,0,0,.6);
 }
+/* Рамка отделяет белую часть от светлого фона и тёмную — от тёмного (≥ 5.7:1). */
+[data-accent="chess"] { --eval-frame: #6b4423; --eval-frame-outer: rgba(243, 211, 155, .7); }
+[data-theme="dark"][data-accent="chess"] { --eval-frame: #c9a26b; --eval-frame-outer: rgba(0, 0, 0, .55); }
 [data-accent="chess"] .eval-bar__white {
   position: absolute; left: 0; right: 0; bottom: 0; height: var(--eval, 50%); background: #f1efe9;
   transition: height .6s cubic-bezier(.22, .61, .36, 1);

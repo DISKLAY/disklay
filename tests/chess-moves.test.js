@@ -92,7 +92,7 @@ test('подключение: оценка до записи попытки, ш�
 });
 
 test('стили: шкала вертикальная, на телефоне горизонтальная; цвета значков контрастны; часы в экзамене', () => {
-  assert.match(css, /\[data-accent="chess"\] \.chess-runner \{ display: grid; grid-template-columns: 28px minmax\(0, 1fr\)/);
+  assert.match(css, /\[data-accent="chess"\] \.chess-runner \{ display: grid; grid-template-columns: 32px minmax\(0, 1fr\)/);
   assert.match(css, /@media \(max-width: 760px\) \{\n  \[data-accent="chess"\] \.chess-runner \{ grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \[data-accent="chess"\] \.eval-bar__white \{ transition: none; \}/);
   const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
@@ -102,6 +102,11 @@ test('стили: шкала вертикальная, на телефоне г�
     const fgRule = css.match(new RegExp('\\.move-mark--' + id + ' \\.move-mark__icon \\{ color: (#[0-9a-f]{6}); \\}'));
     assert.ok(contrast(fgRule ? fgRule[1] : '#ffffff', bg) >= 4.5, id);
   }
+  const frame = css.match(/\[data-accent="chess"\] \{ --eval-frame: (#[0-9a-f]{6});/)[1];
+  const darkFrame = css.match(/\[data-theme="dark"\]\[data-accent="chess"\] \{ --eval-frame: (#[0-9a-f]{6});/)[1];
+  assert.match(css, /\.eval-bar \{[^}]*border: 2px solid var\(--eval-frame\)/);
+  assert.ok(contrast(frame, '#f1efe9') >= 3 && contrast(frame, '#f4eee6') >= 3, 'светлая тема: белая часть не сливается с фоном');
+  assert.ok(contrast(darkFrame, '#312e2b') >= 3 && contrast(darkFrame, '#14100c') >= 3, 'тёмная тема: тёмная часть не сливается с фоном');
   assert.match(css, /\[data-accent="chess"\] \.runner__timer::before \{/, 'кнопка часов');
   assert.match(css, /\[data-accent="chess"\] \.feedback \.chess-check \{\n  display: flex; flex-direction: row;/, 'общий .feedback p — колонка, «Шах!» в строку');
   assert.doesNotMatch(css, /\[data-accent="chess"\][^{]*\{[^}]*animation:/);
