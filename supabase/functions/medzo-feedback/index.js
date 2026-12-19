@@ -117,11 +117,51 @@ async function requireLiveSession(db,session){
   if(!Number.isFinite(expires)||expires<=Date.now())throw new HttpError(401,'request_failed');
 }
 
-/* Обезличенный ключ клиента для лимитов: хэш IP, сам IP не хранится. */
+/* Адрес из заголовка: IPv4 как есть, IPv6 — сеть /64 (у одного абонента обычно
+ * целая /64, иначе смена адреса внутри неё давала бы новые лимиты), IPv4 в IPv6
+ * (::ffff:1.2.3.4) — как IPv4. Мусор — null. */
+function v4(text){
+  const m=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text);
+  return m&&m.slice(1).every(n=>Number(n)<=255)?m.slice(1).map(Number).join('.'):null;
+}
+function parseIp(raw){
+  let text=String(raw||'').trim();
+  if(!text||text.length>64)return null;
+  const port=/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/.exec(text)||/^\[([^\]]+)\](?::\d+)?$/.exec(text);
+  if(port)text=port[1];
+  if(v4(text))return v4(text);
+  text=text.replace(/%.*$/,'').toLowerCase();
+  if(!text.includes(':')||!/^[0-9a-f:.]+$/.test(text))return null;
+  const halves=text.split('::');if(halves.length>2)return null;
+  const head=halves[0]?halves[0].split(':'):[],tail=halves.length===2&&halves[1]?halves[1].split(':'):[];
+  const groups=halves.length===2?tail:head,last=groups[groups.length-1];
+  if(last&&last.includes('.')){
+    const four=v4(last);if(!four)return null;
+    const b=four.split('.').map(Number);
+    groups.splice(groups.length-1,1,((b[0]<<8)|b[1]).toString(16),((b[2]<<8)|b[3]).toString(16));
+  }
+  let full;
+  if(halves.length===2){if(head.length+tail.length>7)return null;full=[...head,...Array(8-head.length-tail.length).fill('0'),...tail];}
+  else{if(head.length!==8)return null;full=head;}
+  if(!full.every(g=>/^[0-9a-f]{1,4}$/.test(g)))return null;
+  const n=full.map(g=>parseInt(g,16));
+  if(n.slice(0,5).every(x=>x===0)&&n[5]===0xffff)return [n[6]>>8,n[6]&255,n[7]>>8,n[7]&255].join('.');
+  return n.slice(0,4).map(x=>x.toString(16)).join(':')+'::/64';
+}
+/* Адрес клиента для лимитов. Перед Supabase стоит Cloudflare: cf-connecting-ip он
+ * ставит сам и подделать его клиент не может. Первый адрес x-forwarded-for клиент
+ * задаёт сам (Cloudflare дописывает настоящий в конец) — это лишь запасной путь,
+ * если cf-connecting-ip нет; так работало раньше, поэтому хуже не станет. */
+function clientIp(req){
+  return parseIp(req.headers.get('cf-connecting-ip'))
+    ||parseIp((req.headers.get('x-forwarded-for')||'').split(',')[0])
+    ||parseIp(req.headers.get('x-real-ip'))
+    ||'unknown';
+}
+/* Обезличенный ключ клиента для лимитов: хэш IP, сам IP не хранится.
+ * Для IPv4 ключ тот же, что и раньше, — счётчики не сбрасываются. */
 async function clientKey(req){
-  const forwarded=(req.headers.get('x-forwarded-for')||'').split(',')[0].trim();
-  const ip=forwarded||req.headers.get('cf-connecting-ip')||req.headers.get('x-real-ip')||'unknown';
-  return (await sha256Hex('medzo-client/v1:'+ip)).slice(0,32);
+  return (await sha256Hex('medzo-client/v1:'+clientIp(req))).slice(0,32);
 }
 function corsHeaders(origin,allowHeaders){
   return origin===MEDZO_SITE?{'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Headers':allowHeaders,'Access-Control-Allow-Methods':'POST, OPTIONS'}:{};
