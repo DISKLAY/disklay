@@ -75,6 +75,8 @@ test('значки: подпись текстом, без эмодзи; пока
   assert.equal(C.active(), true);
   assert.equal(load('default').active(), false);
   assert.equal(C.markHtml('nonsense'), '');
+  assert.match(C.stampHtml('brilliant'), /^<span class="move-stamp move-mark--brilliant" aria-hidden="true" title="Бриллиантовый ход"><b class="move-mark__icon">!!<\/b><\/span>$/, 'значок в углу скрыт от чтецов — название звучит в блоке ответа');
+  assert.equal(C.stampHtml('nonsense'), '');
 });
 
 test('подключение: оценка до записи попытки, шкала не в экзамене, разбор и обзор партии, скрипт в кэше', () => {
@@ -82,7 +84,9 @@ test('подключение: оценка до записи попытки, ш�
   assert.ok(study.indexOf("rateMove(q, entry, keyApi.forQuestion(q), true);") < study.indexOf('AT.recordAttempt(q, false, []);'));
   assert.match(study, /if \(isExam \|\| !C \|\| !C\.active\(\)\) return inner;/, 'в экзамене шкала выдала бы ответы');
   assert.match(study, /\(window\.MedzoChess && window\.MedzoChess\.active\(\) \? '' : progressBar\(/, 'полоски прогресса вопросов в «Шахматах» нет');
-  assert.match(study, /html \+= gameReview\(session, qs\);/);
+  assert.match(study, /if \(revealed && entry\.move && C && C\.active\(\)\) html \+= C\.stampHtml\(entry\.move\);/, 'значок в углу карточки после проверки');
+  assert.match(study, /const chessReview = chessReviewHtml\(session, qs, actions\);/, 'итоги в «Шахматах» — анализ партии');
+  assert.match(study, /window\.MedzoChessReview\.mount\(host, AT\.onCleanup\)/, 'клавиши ← → снимаются при уходе со страницы');
   assert.match(study, /moveMark \+\n\s*'<span class="review__status">'/);
   const core = read('js/core.js');
   assert.ok(core.indexOf('entry.move = window.MedzoChess.classify') < core.indexOf('recordAttempt(q, res.correct, selected);', core.indexOf('function gradeSession')), 'экзамен оценивается до записи');
@@ -107,6 +111,8 @@ test('стили: шкала вертикальная, на телефоне г�
   assert.match(css, /\.eval-bar \{[^}]*border: 2px solid var\(--eval-frame\)/);
   assert.ok(contrast(frame, '#f1efe9') >= 3 && contrast(frame, '#f4eee6') >= 3, 'светлая тема: белая часть не сливается с фоном');
   assert.ok(contrast(darkFrame, '#312e2b') >= 3 && contrast(darkFrame, '#14100c') >= 3, 'тёмная тема: тёмная часть не сливается с фоном');
+  assert.match(css, /\[data-accent="chess"\] \.move-stamp \.move-mark__icon \{\n  width: 50px; height: 50px;/, 'крупный значок в углу');
+  assert.match(css, /\[data-accent="chess"\] \.feedback__head \.move-mark \.move-mark__icon \{ width: 34px; height: 34px;/, 'крупная плашка в блоке ответа');
   assert.match(css, /\[data-accent="chess"\] \.runner__timer::before \{/, 'кнопка часов');
   assert.match(css, /\[data-accent="chess"\] \.feedback \.chess-check \{\n  display: flex; flex-direction: row;/, 'общий .feedback p — колонка, «Шах!» в строку');
   assert.doesNotMatch(css, /\[data-accent="chess"\][^{]*\{[^}]*animation:/);

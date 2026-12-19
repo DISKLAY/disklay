@@ -2,8 +2,9 @@
 (function(root){
   'use strict';
   // Пример для добавления по запросу владельца: { code: 'MEDZO', appearance: 'ocean' }.
-  // Пока активных промокодов нет.
-  const codes=[];
+  const codes=[
+    { code: 'KOGOTBOBRA', appearance: 'chess' },
+  ];
   function redeem(input,game,entries=codes){
     const code=String(input || '').trim().toUpperCase();
     if(!/^[A-Z0-9_-]{1,64}$/.test(code))return {ok:false,message:'Введите промокод латинскими буквами и цифрами.'};

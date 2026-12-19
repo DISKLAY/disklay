@@ -92,13 +92,22 @@
     return typeof document !== 'undefined' && document.documentElement.getAttribute('data-accent') === 'chess';
   }
 
-  function markHtml(move, compact) {
+  // compact — только значок (название для чтецов), short — короткое название («Лучший» вместо «Лучший ход»).
+  function markHtml(move, compact, short) {
     const m = MOVES[move];
     if (!m) return '';
     return '<span class="move-mark move-mark--' + move + (compact ? ' move-mark--compact' : '') + '" title="' + esc(m.label) + '">' +
       '<b class="move-mark__icon" aria-hidden="true">' + m.symbol + '</b>' +
-      (compact ? '<span class="visually-hidden">' + esc(m.label) + '</span>' : '<span class="move-mark__label">' + esc(m.label) + '</span>') +
+      (compact ? '<span class="visually-hidden">' + esc(m.label) + '</span>' : '<span class="move-mark__label">' + esc(short ? m.short : m.label) + '</span>') +
       '</span>';
+  }
+
+  // Крупный значок в углу карточки вопроса, как значок хода на фигуре в chess.com.
+  // Для экранных чтецов — скрыт: название хода произносится в блоке «Верно / Неверно».
+  function stampHtml(move) {
+    const m = MOVES[move];
+    if (!m) return '';
+    return '<span class="move-stamp move-mark--' + move + '" aria-hidden="true" title="' + esc(m.label) + '"><b class="move-mark__icon">' + m.symbol + '</b></span>';
   }
 
   function barHtml(moves, fromShare) {
@@ -111,5 +120,5 @@
       '<span class="eval-bar__score" aria-hidden="true">' + evalLabel(ev) + '</span></div>';
   }
 
-  window.MedzoChess = { MOVES, ORDER, CHECK_EVERY, classify, nextRun, isCheck, evaluate, whiteShare, evalLabel, accuracy, counts, isMate, active, markHtml, barHtml };
+  window.MedzoChess = { MOVES, ORDER, CHECK_EVERY, classify, nextRun, isCheck, evaluate, whiteShare, evalLabel, accuracy, counts, isMate, active, markHtml, stampHtml, barHtml };
 })();

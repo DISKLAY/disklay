@@ -816,6 +816,8 @@
       html += '</div>';
     }
 
+    const C = window.MedzoChess;
+    if (revealed && entry.move && C && C.active()) html += C.stampHtml(entry.move);
     html += commentField(q) + '</article>';
 
     if (!isExam && revealed) html += feedbackHtml(session, q, entry);
@@ -1226,24 +1228,20 @@
 
   /* ----------------------------------------------------------------- итоги */
 
-  // «Шахматы»: итоги как «Обзор партии» на chess.com — точность, ходы каждого типа, «Мат!».
-  function gameReview(session, qs) {
-    const C = window.MedzoChess;
-    if (!C || !C.active()) return '';
-    const moves = qs.map((q) => session.results[q.id]).filter((r) => r && r.move).map((r) => r.move);
+  // «Шахматы»: модель для анализа партии — ходы в порядке теста, варианты в показанном порядке.
+  function chessReviewHtml(session, qs, actions) {
+    const C = window.MedzoChess, R = window.MedzoChessReview;
+    if (!C || !R || !C.active()) return '';
+    const moves = qs.map((q) => ({ q, r: session.results[q.id], answer: AT.keyApi.forQuestion(q) }))
+      .filter((x) => x.r && x.r.move && x.answer && C.MOVES[x.r.move])
+      .map(({ q, r, answer }) => ({
+        qid: q.id, num: q.num, text: q.text, move: r.move,
+        best: inDisplayOrder(session, q, answer.answers).map((i) => displayNumber(session, q, i)).join(', '),
+        options: AT.optionOrder(session, q).map((idx, pos) => ({ number: pos + 1, text: q.options[idx - 1], correct: answer.answers.indexOf(idx) !== -1, selected: (r.selected || []).indexOf(idx) !== -1 })),
+      }));
     if (!moves.length) return '';
-    const counts = C.counts(moves);
-    const acc = C.accuracy(moves);
-    const ev = C.evaluate(moves);
-    const mate = C.isMate(moves);
-    return '<section class="game-review" aria-labelledby="gameReviewTitle">' +
-      '<div class="game-review__head"><div><span class="game-review__kicker">Обзор партии</span>' +
-      '<h2 id="gameReviewTitle">' + (mate ? 'Мат! Партия без единой ошибки' : 'Точность ' + (acc === null ? '—' : acc + '%')) + '</h2></div>' +
-      '<div class="game-review__score"><span>Итоговая оценка</span><strong>' + C.evalLabel(ev) + '</strong></div></div>' +
-      (mate ? '<p class="game-review__mate"><span aria-hidden="true">♚</span> Король повержен: ' + moves.length + ' ' + utils.plural(moves.length, 'ход', 'хода', 'ходов') + ' — и все точные.</p>' : '') +
-      '<ul class="game-review__list">' + C.ORDER.map((id) =>
-        '<li class="game-review__row' + (counts[id] ? '' : ' is-empty') + '">' + C.markHtml(id) + '<b>' + counts[id] + '</b></li>').join('') +
-      '</ul></section>';
+    const full = AT.baseShortLabel ? AT.baseShortLabel(AT.colloquium) : (AT.colloquium.name || 'Тест');
+    return R.html({ moves, player: 'Вы', opponent: full.split(' · ')[0] || 'Тест', opponentFull: full, actions });
   }
 
   views.summary = function () {
@@ -1279,8 +1277,16 @@
     const memo = session.memo && window.MedzoMemorize && window.MedzoMemorize.valid(session.memo) ? window.MedzoMemorize.stats(session.memo) : null;
     const hardIds = memo ? memo.hard.filter((id) => qs.some((q) => q.id === id)) : [];
 
-    let html = '<div class="view view--summary">';
-    html += '<section class="result-hero' + (isExam ? ' result-hero--exam' : '') + '">' +
+    const actions = (memo ? (hardIds.length ? '<button class="btn btn--primary" data-action="retry-hard">' + icon('refresh') + 'Заучить трудные ещё раз (' + hardIds.length + ')</button>' : '')
+        : wrongQs.length ? '<button class="btn btn--primary" data-action="retry-wrong">' + icon('refresh') + 'Разобрать ' + wrongQs.length + '</button>' : '') +
+      '<button class="btn btn--ghost" data-action="retry-all">' + icon('play') + 'Пройти заново</button>' +
+      '<a class="btn btn--ghost" href="#/">На главную</a>';
+    // «Шахматы»: вместо шапки и карточек — анализ партии как на chess.com (js/chess-review.js).
+    const chessReview = chessReviewHtml(session, qs, actions);
+
+    let html = '<div class="view view--summary' + (chessReview ? ' view--chess-review' : '') + '">';
+    if (chessReview) html += chessReview;
+    else html += '<section class="result-hero' + (isExam ? ' result-hero--exam' : '') + '">' +
       '<div class="result-hero__ring">' + ring(scorePct, 156, stats.answered ? scorePct + '%' : '—', isExam ? 'результат' : 'верных') + '</div>' +
       '<div class="result-hero__body">' +
       '<span class="eyebrow"><span class="eyebrow__dot"></span>' + (isExam ? 'Экзамен завершён' : 'Тренировка завершена') + '</span>' +
@@ -1288,14 +1294,10 @@
       '<p>' + stats.correct + ' из ' + stats.answered + ' оценённых вопросов верно' + (ungraded.length ? ' · без оценки: ' + ungraded.length : '') +
       (duration ? ' · ' + utils.formatDuration(duration) : '') +
       (session.selfCheck || stats.self ? ' · с самопроверкой' : '') + '</p>' +
-      '<div class="result-hero__actions">' +
-      (memo ? (hardIds.length ? '<button class="btn btn--primary" data-action="retry-hard">' + icon('refresh') + 'Заучить трудные ещё раз (' + hardIds.length + ')</button>' : '')
-        : wrongQs.length ? '<button class="btn btn--primary" data-action="retry-wrong">' + icon('refresh') + 'Разобрать ' + wrongQs.length + '</button>' : '') +
-      '<button class="btn btn--ghost" data-action="retry-all">' + icon('play') + 'Пройти заново</button>' +
-      '<a class="btn btn--ghost" href="#/">На главную</a>' +
+      '<div class="result-hero__actions">' + actions +
       '</div></div></section>';
 
-    html += '<div class="stat-grid stat-grid--compact">' +
+    if (!chessReview) html += '<div class="stat-grid stat-grid--compact">' +
       statCard('Верно', stats.correct, 'вопросов', 'check') +
       statCard('Ошибки', stats.wrong, 'вопросов', 'x') +
       statCard('Точность', stats.answered ? stats.accuracy + '%' : '—', 'по оценённым вопросам', 'target') +
@@ -1318,8 +1320,6 @@
         (game.germsPopped ? '<p>Микробы: ' + game.germsPopped + ' · +' + game.germCoins + ' валюты.</p>' : '') +
         (game.hintsUsed || game.bonusUsed ? '<p>Использованы усиления' + (game.hintsUsed ? ': подсказок — ' + game.hintsUsed : '') + (game.bonusUsed ? ' · ' + game.bonusEffects.map(effect => effect === 'currency' ? '×2 валюта' : '×2 рейтинг').join(', ') : '') + '.</p>' : '') + '</div>';
     }
-
-    html += gameReview(session, qs);
 
     if (ungraded.length) {
       html += '<div class="banner banner--info"><span class="banner__icon">' + icon('info') + '</span>' +
@@ -1407,6 +1407,7 @@
     const host = root.querySelector('.view--summary');
     if (!host) return;
     mountAnnotations(host);
+    if (window.MedzoChessReview) window.MedzoChessReview.mount(host, AT.onCleanup);
     host.addEventListener('click', (e) => {
       const el = e.target.closest('[data-action]');
       if (!el) return;
