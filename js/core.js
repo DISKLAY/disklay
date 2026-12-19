@@ -913,6 +913,8 @@
         entry = session.results[q.id] = { selected: [], revealed: true, correct: null, self: false };
       }
       entry.gamePreviouslyMastered = (progressOf(q.id).streak || 0) >= 2;
+      // Оценка хода для «Шахмат» — по истории до этого ответа (js/chess-moves.js).
+      if (window.MedzoChess) entry.move = window.MedzoChess.classify({ before: progressOf(q.id), answers: answer.answers, selected });
       entry.correct = res.correct;
       entry.revealed = true;
       entry.self = false;

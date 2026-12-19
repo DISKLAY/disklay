@@ -327,7 +327,7 @@ test('сезонные рисунки локальны, статичны и до
 test('новогоднее оформление: в каталоге среди сезонных, выбирается и сохраняется, остальные не изменились', () => {
   const storage = {}; let AT = app(storage, '1');
   const ids = Object.keys(AT.game.appearances);
-  assert.deepEqual(ids, ['default', 'ocean', 'ruby', 'amber', 'autumn', 'winter', 'newyear', 'spring', 'anime', 'rickmorty', 'breakingbad', 'patriotic'], 'встало после «Зимы», порядок прочих прежний');
+  assert.deepEqual(ids, ['default', 'ocean', 'ruby', 'amber', 'autumn', 'winter', 'newyear', 'spring', 'anime', 'rickmorty', 'breakingbad', 'patriotic', 'chess'], 'встало после «Зимы», порядок прочих прежний');
   const style = AT.game.appearances.newyear;
   assert.equal(style.title, 'Новый год');
   assert.match(style.description, /Ёлка/);
@@ -403,7 +403,7 @@ test('новогоднее оформление: зимний фон, главн
   assert.match(paper, /stroke-dasharray/, 'пунктирная рамка ромба');
   assert.doesNotMatch(paper, /<script\b|https?:\/\/(?!www\.w3\.org)/i);
   assert.match(css, /\[data-accent="newyear"\] \.hero:not\(\.hero--credit\)::after \{[^}]*newyear-bow\.svg/, 'бант на пересечении лент');
-  assert.match(css, /:not\(\[data-accent="newyear"\]\) \.hero:not\(\.hero--credit\) \{/, 'общий фон главного блока не перекрывает упаковку');
+  assert.match(css, /:not\(\[data-accent="newyear"\]\)(?::not\(\[data-accent="chess"\]\))? \.hero:not\(\.hero--credit\) \{/, 'общий фон главного блока не перекрывает упаковку');
   const garland = css.match(/\[data-accent="newyear"\] \.garland \{([^}]*)\}/);
   assert.ok(garland && /top: calc\(100% - 3px\)/.test(garland[1]) && /pointer-events: none/.test(garland[1]), 'гирлянда под верхней строкой (подробно — tests/garland.test.js)');
   const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{\n  \/\* Снег идёт[\s\S]*?\n\}\n/);
@@ -425,15 +425,15 @@ test('аниме покупается за 1500 через общую оплат
 });
 
 test('достижение за все доступные оформления учитывает покупку аниме и сохраняется между базами', () => {
-  const purchases = {ocean:true, ruby:true, amber:true, autumn:true, winter:true, newyear:true, spring:true, rickmorty:true, breakingbad:true, patriotic:true};
+  const purchases = {ocean:true, ruby:true, amber:true, autumn:true, winter:true, newyear:true, spring:true, chess:true, rickmorty:true, breakingbad:true, patriotic:true};
   const storage = {'anatomy-colloquium-rewards-shared-v1': JSON.stringify({appearances:purchases, achievements:{}})};
   let AT = app(storage, '1'); let badge = AT.game.achievements().find(a => a.id === 'absolute-collector');
-  assert.equal(badge.absolute, true); assert.equal(badge.goal, 11); assert.equal(badge.current, 10); assert.equal(badge.unlocked, false);
+  assert.equal(badge.absolute, true); assert.equal(badge.goal, 12); assert.equal(badge.current, 11); assert.equal(badge.unlocked, false);
   AT.game.ensure().coins = 2500; AT.save(true);
   AT = app(storage, '2'); AT.game.ensure().coins = 2500; AT.save(true);
   assert.equal(AT.game.buyAppearance('anime', {'1':2500, '2':2500}).ok, true);
   badge = AT.game.achievements().find(a => a.id === 'absolute-collector');
-  assert.equal(badge.current, 11); assert.equal(badge.unlocked, true);
+  assert.equal(badge.current, 12); assert.equal(badge.unlocked, true);
   AT.resetProgress(); AT = app(storage, 'credit-1');
   assert.equal(AT.game.achievements().find(a => a.id === 'absolute-collector').unlocked, true);
 });
@@ -887,7 +887,7 @@ test('оформления сериалов покупаются из общег
 test('ранее полученное достижение коллекционера сохраняется после расширения магазина', () => {
   const storage = {'anatomy-colloquium-rewards-shared-v1': JSON.stringify({achievements:{'absolute-collector':123}, appearances:{anime:true}})};
   const badge = app(storage).game.achievements().find(a => a.id === 'absolute-collector');
-  assert.equal(badge.goal, 11); assert.equal(badge.unlocked, true);
+  assert.equal(badge.goal, 12); assert.equal(badge.unlocked, true);
 });
 
 
@@ -1006,7 +1006,7 @@ test('ошибка записи не активирует промокод на 
 
 
 test('особые оформления стоят 1500, отображаются в магазине и сохраняют прежние покупки', () => {
-  const ids = ['anime', 'rickmorty', 'breakingbad', 'patriotic'];
+  const ids = ['anime', 'rickmorty', 'breakingbad', 'patriotic', 'chess'];
   for (const id of ids) {
     const storage = {}; let AT = app(storage);
     const premium = Object.entries(AT.game.appearances).filter(([, style]) => style.premium);

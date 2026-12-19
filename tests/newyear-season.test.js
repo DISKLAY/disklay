@@ -140,7 +140,7 @@ test('«леденцовый» прогресс: красно-белые пол�
   assert.match(css, /\.progress--ok span \{ background: linear-gradient\(90deg, #10b981, #34d399\); \}/);
   assert.match(css, /\.progress--mid span \{ background: linear-gradient\(90deg, #f59e0b, #fbbf24\); \}/);
   assert.match(css, /\.progress--low span \{ background: linear-gradient\(90deg, #818cf8, #a5b4fc\); \}/);
-  assert.match(css, /\[data-accent\]:not\(\[data-accent="default"\]\):not\(\[data-accent="newyear"\]\) \.progress:not\(\.progress--ok\):not\(\.progress--mid\):not\(\.progress--low\) span \{ background: linear-gradient\(90deg, var\(--primary\), color-mix\(in srgb, var\(--primary\) 65%, white\)\); \}/, 'остальные оформления — прежний градиент');
+  assert.match(css, /\[data-accent\]:not\(\[data-accent="default"\]\):not\(\[data-accent="newyear"\]\)(?::not\(\[data-accent="chess"\]\))? \.progress:not\(\.progress--ok\):not\(\.progress--mid\):not\(\.progress--low\) span \{ background: linear-gradient\(90deg, var\(--primary\), color-mix\(in srgb, var\(--primary\) 65%, white\)\); \}/, 'остальные оформления — прежний градиент');
   for (const line of css.split('\n').filter((l) => /newyear-candy|repeating-linear-gradient\(45deg, #b3122f/.test(l) && !l.startsWith('@keyframes'))) {
     assert.match(line, /\[data-accent="newyear"\]|^\s+background: repeating/, 'правила леденца только под «Новым годом»');
   }
