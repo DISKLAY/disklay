@@ -334,8 +334,28 @@
     return state === 'new' || state === 'shown';
   }
 
+  /* Новое оформление: та же красная точка у «Награды» и на карточке, пока раздел
+     с ним не открыли. Для следующей новинки достаточно поменять NEW_APPEARANCE. */
+  const NEW_APPEARANCE = 'chess';
+  const NEW_APPEARANCE_KEY = 'medzo-new-appearance-v1';
+
+  /** id новинки, если её ещё не видели на этом устройстве, иначе ''. */
+  function newAppearance() {
+    try {
+      if (localStorage.getItem(NEW_APPEARANCE_KEY) === NEW_APPEARANCE) return '';
+    } catch (e) {
+      return '';
+    }
+    const game = window.AT.game;
+    if (!game || !game.appearances || !Object.prototype.hasOwnProperty.call(game.appearances, NEW_APPEARANCE)) return '';
+    // Купили или открыли промокодом — значит, уже видели.
+    return game.profile().appearances[NEW_APPEARANCE] ? '' : NEW_APPEARANCE;
+  }
+
   function updateGiftDot() {
-    const fresh = giftFresh();
+    const gift = giftFresh();
+    const fresh = gift || !!newAppearance();
+    const news = (gift ? ['подарок «Новый год»'] : []).concat(newAppearance() ? ['оформление «' + window.AT.game.appearances[NEW_APPEARANCE].title + '»'] : []);
     // На телефоне ссылки скрыты в свёрнутой навигации — точка и на её кнопке.
     const toggle = document.getElementById('courseToggle');
     if (toggle) {
@@ -354,7 +374,7 @@
         dot.remove();
       }
       const label = link.textContent.trim();
-      link.setAttribute('aria-label', fresh ? label + ' (новое: подарок «Новый год»)' : label);
+      link.setAttribute('aria-label', fresh ? label + ' (новое: ' + news.join(', ') + ')' : label);
     });
   }
 
@@ -385,6 +405,10 @@
   /** Вызывается после каждой отрисовки страницы. */
   function newYearGift(routeName) {
     if (routeName === 'rewards' && giftFresh()) setGiftState('seen');
+    // Карточка уже отрисована с точкой; со следующего визита точек нет.
+    if (routeName === 'rewards' && newAppearance()) {
+      try { localStorage.setItem(NEW_APPEARANCE_KEY, NEW_APPEARANCE); } catch (e) { /* без хранилища точка останется */ }
+    }
     updateGiftDot();
     if (!giftTimer && giftState() === 'new') giftTimer = setTimeout(showGift, GIFT_DELAY);
   }
@@ -416,6 +440,7 @@
     plural,
     settingsTip,
     giftState,
+    newAppearance,
     claimNewYearGift,
     newYearGift,
   };

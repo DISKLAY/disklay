@@ -28,9 +28,11 @@
       const disabled = active || (!owned && totalCoins < style.price);
       // Подарок новогодней акции: подпись и точка, пока раздел не открывали.
       const gift = id === 'newyear' && owned ? AT.ui.giftState() : '';
-      return '<article class="appearance-card' + (style.premium ? ' appearance-card--premium' : '') + (active ? ' is-active' : '') + (gift === 'new' || gift === 'shown' ? ' appearance-card--gift"><span class="gift-dot" aria-hidden="true"></span>' : '">') +
+      // Новинка: точка при первом визите, пока оформление не видели.
+      const fresh = !owned && AT.ui.newAppearance && AT.ui.newAppearance() === id;
+      return '<article class="appearance-card' + (style.premium ? ' appearance-card--premium' : '') + (active ? ' is-active' : '') + (gift === 'new' || gift === 'shown' || fresh ? ' appearance-card--gift"><span class="gift-dot" aria-hidden="true"></span>' : '">') +
         '<div class="appearance-preview appearance-preview--' + esc(id) + '" aria-hidden="true" style="--preview-color:' + esc(style.color) + '"><span></span><span></span><span></span></div>' +
-        '<div class="appearance-card__body"><h3>' + esc(style.title) + '</h3><p>' + esc(style.description) + '</p>' +
+        '<div class="appearance-card__body"><h3>' + (fresh ? '<span class="visually-hidden">Новое: </span>' : '') + esc(style.title) + '</h3><p>' + esc(style.description) + '</p>' +
         '<div class="appearance-card__footer"><span>' + (active ? 'Используется' : gift ? 'Подарок · навсегда' : owned ? 'Открыто' : style.premium ? 'Особое · навсегда' : 'Навсегда') + '</span>' +
         '<button class="btn ' + (owned ? 'btn--ghost' : 'btn--primary') + ' btn--sm" data-action="' + action + '" data-appearance="' + esc(id) + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button></div></div></article>';
     }

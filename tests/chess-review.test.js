@@ -51,11 +51,46 @@ test('фазы — трети теста; тренер подводит итог
   assert.equal(R.phaseMove(100), 'best');
   assert.equal(R.phaseMove(10), 'blunder');
   const text = R.coachSummary(MOVES);
-  assert.match(text, /Вы нашли 1 бриллиантовый ход, 1 замечательный, зевков: 1/);
+  assert.match(text, /Вы нашли 1 бриллиантовый ход, 1 замечательный, зевков: 1 — это вопрос, который/);
+  assert.equal(R.coachSummary(MOVES), text, 'итог одной и той же партии не меняется');
   assert.match(R.coachSummary(['best', 'best', 'best', 'great', 'good']), /^Мат!/);
   assert.match(R.coachSummary(['brilliant', 'brilliant', 'best']), /2 бриллиантовых хода/);
   assert.equal(R.evals(MOVES).length, MOVES.length + 1, 'график начинается с равенства');
   assert.equal(R.evals(MOVES)[0], 0);
+});
+
+test('тренер: несколько фраз на тип хода, без повторов подряд, с разбором ответа и контекстом партии', () => {
+  const C = Object.keys(R.COMMENTS);
+  assert.equal(C.length, 9, 'фразы на все типы ходов');
+  for (const id of C) {
+    assert.ok(R.COMMENTS[id].length >= 3, id + ': минимум 3 фразы');
+    assert.equal(new Set(R.COMMENTS[id]).size, R.COMMENTS[id].length, id + ': без дублей');
+  }
+  const opts = (sel) => [1, 2, 3, 4].map((n) => ({ number: n, correct: n === 1 || n === 3, selected: sel.includes(n) }));
+  const m = (move, num, sel) => ({ move, num, options: opts(sel) });
+  // Пять лучших подряд: фразы идут по кругу, соседние разные; на пятом — «Шах!».
+  const run = { moves: [1, 2, 3, 4, 5].map((n) => m('best', n, [1, 3])) };
+  const lines = run.moves.map((_, i) => R.comment(run, i));
+  const bases = lines.map((l) => R.COMMENTS.best.find((p) => l.startsWith(p)));
+  assert.ok(bases.every(Boolean));
+  assert.equal(new Set(bases).size, R.COMMENTS.best.length, 'все пять фраз о лучшем ходе, без повторов');
+  assert.match(lines[0], /Первый ход партии\./);
+  assert.match(lines[2], /Уже три верных хода подряд\./);
+  assert.match(lines[4], /Шах! 5 верных ходов подряд\./);
+  assert.ok(!/подряд/.test(lines[3]), 'серия — только на вехах');
+  assert.equal(R.comment(run, 2), lines[2], 'повторное открытие хода — та же фраза');
+  // Разбор ответа и контекст: прерванная серия, отыгрыш, мат в конце.
+  const game = { moves: [m('best', 1, [1, 3]), m('good', 2, [1, 3]), m('best', 3, [1, 3]), m('inaccuracy', 4, [1]), m('mistake', 5, [2, 4]), m('blunder', 6, [1, 2]), m('best', 7, [1, 3])] };
+  assert.match(R.comment(game, 3), /Не хватило варианта 3\. Серия из 3 верных ходов прервана\./);
+  assert.match(R.comment(game, 4), /Не хватило вариантов 1 и 3, лишние — 2 и 4\./);
+  assert.match(R.comment(game, 5), /Не хватило варианта 3, лишний — 2\./);
+  assert.match(R.comment(game, 6), /Отыгрались после промаха\.|Перевес снова на вашей стороне\./);
+  const mate = { moves: [1, 2, 3, 4, 5, 6].map((n) => m('good', n, [1, 3])) };
+  assert.match(R.comment(mate, 5), /Последний ход — и мат!/);
+  // Итог: вывод о слабой фазе и о серии.
+  assert.match(R.coachSummary(['best', 'best', 'best', 'best', 'best', 'best', 'mistake', 'blunder', 'mistake']), /К концу партии промахов больше/);
+  assert.match(R.coachSummary(['mistake', 'blunder', 'mistake', 'best', 'best', 'best', 'best', 'best', 'best']), /Начало далось тяжелее всего/);
+  assert.match(R.coachSummary(['best', 'best', 'best', 'best', 'best', 'best', 'inaccuracy', 'best', 'best']), /Самая длинная серия — 6 верных ходов подряд\./);
 });
 
 test('разметка: график, тренер, две колонки игроков, таблица ходов, запись и «Начать обзор»', () => {
@@ -103,7 +138,7 @@ test('пошаговый обзор: стрелки, клавиши, Esc и сн
   key('Escape');
   assert.ok(!el.classList.contains('is-reviewing'));
   assert.equal(app.querySelector('.cr__view').hidden, true);
-  assert.match(app.querySelector('.cr-coach__bubble').textContent, /Отличная|Хорошая|Есть|Великолепная|Тяжёлая/);
+  assert.equal(app.querySelector('.cr-coach__bubble').textContent, RR.coachSummary(MOVES), 'после Esc — снова итог партии');
   assert.equal(cleanups.length, 1);
   cleanups[0]();
   key('ArrowRight');
