@@ -140,7 +140,7 @@ test('«леденцовый» прогресс: красно-белые пол�
   assert.match(css, /\.progress--ok span \{ background: linear-gradient\(90deg, #10b981, #34d399\); \}/);
   assert.match(css, /\.progress--mid span \{ background: linear-gradient\(90deg, #f59e0b, #fbbf24\); \}/);
   assert.match(css, /\.progress--low span \{ background: linear-gradient\(90deg, #818cf8, #a5b4fc\); \}/);
-  assert.match(css, /\[data-accent\]:not\(\[data-accent="default"\]\):not\(\[data-accent="newyear"\]\) \.progress:not\(\.progress--ok\):not\(\.progress--mid\):not\(\.progress--low\) span \{ background: linear-gradient\(90deg, var\(--primary\), color-mix\(in srgb, var\(--primary\) 65%, white\)\); \}/, 'остальные оформления — прежний градиент');
+  assert.match(css, /\[data-accent\]:not\(\[data-accent="default"\]\):not\(\[data-accent="newyear"\]\)(?::not\(\[data-accent="chess"\]\))? \.progress:not\(\.progress--ok\):not\(\.progress--mid\):not\(\.progress--low\) span \{ background: linear-gradient\(90deg, var\(--primary\), color-mix\(in srgb, var\(--primary\) 65%, white\)\); \}/, 'остальные оформления — прежний градиент');
   for (const line of css.split('\n').filter((l) => /newyear-candy|repeating-linear-gradient\(45deg, #b3122f/.test(l) && !l.startsWith('@keyframes'))) {
     assert.match(line, /\[data-accent="newyear"\]|^\s+background: repeating/, 'правила леденца только под «Новым годом»');
   }
@@ -157,7 +157,7 @@ test('навыки (остеология и миология): сугроб на
   assert.match(css, /\[data-theme="dark"\]\[data-accent="newyear"\] :is\([^)]*\.ps-card[^)]*\)::before \{/, 'тёмная тема');
   assert.match(css, /\[data-accent="newyear"\] :is\(\.progress:not\(\.progress--ok\):not\(\.progress--mid\):not\(\.progress--low\), \.ps-progress\) span::before \{[^}]*repeating-linear-gradient\(45deg, #b3122f 0 8px, #fff 8px 16px\)/, 'полоса подборки в навыках — леденец');
   for (const line of css.split('\n').filter((l) => /\.ps-(?:panel|card|progress)\b/.test(l) && /::before|position: relative/.test(l))) {
-    assert.match(line, /^\[data-(?:theme="dark"\]\[data-)?accent="newyear"\]|^\s+\[data-accent="newyear"\]/, 'правила для навыков только под «Новым годом»: ' + line.slice(0, 60));
+    assert.match(line, /^\[data-(?:theme="dark"\]\[data-)?accent="(?:newyear|chess)"\]|^\s+\[data-accent="(?:newyear|chess)"\]/, 'правила для навыков только под «Новым годом» и «Шахматами»: ' + line.slice(0, 60));
   }
   assert.match(skillsCss, /\.ps-progress span \{ display:block; height:100%; background:var\(--primary\); border-radius:inherit; \}/, 'в остальных оформлениях полоса навыков прежняя');
   assert.doesNotMatch(skillsCss, /newyear/, 'css навыков не меняется');

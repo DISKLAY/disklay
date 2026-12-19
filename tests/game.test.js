@@ -314,7 +314,7 @@ test('сезонные оформления покупаются, сохраня
 
 test('сезонные рисунки локальны, статичны и доступны в обеих темах', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'css/styles.css'), 'utf8');
-  for (const id of ['autumn', 'winter', 'newyear', 'spring', 'chess']) {
+  for (const id of ['autumn', 'winter', 'newyear', 'spring']) {
     const image = fs.readFileSync(path.join(__dirname, '..', 'assets', 'season-' + id + '.svg'), 'utf8');
     assert.match(image, /<svg\b/);
     assert.match(image, /<use\b/);
@@ -327,7 +327,7 @@ test('сезонные рисунки локальны, статичны и до
 test('новогоднее оформление: в каталоге среди сезонных, выбирается и сохраняется, остальные не изменились', () => {
   const storage = {}; let AT = app(storage, '1');
   const ids = Object.keys(AT.game.appearances);
-  assert.deepEqual(ids, ['default', 'ocean', 'ruby', 'amber', 'autumn', 'winter', 'newyear', 'spring', 'chess', 'anime', 'rickmorty', 'breakingbad', 'patriotic'], 'встало после «Зимы», порядок прочих прежний');
+  assert.deepEqual(ids, ['default', 'ocean', 'ruby', 'amber', 'autumn', 'winter', 'newyear', 'spring', 'anime', 'rickmorty', 'breakingbad', 'patriotic', 'chess'], 'встало после «Зимы», порядок прочих прежний');
   const style = AT.game.appearances.newyear;
   assert.equal(style.title, 'Новый год');
   assert.match(style.description, /Ёлка/);
@@ -403,7 +403,7 @@ test('новогоднее оформление: зимний фон, главн
   assert.match(paper, /stroke-dasharray/, 'пунктирная рамка ромба');
   assert.doesNotMatch(paper, /<script\b|https?:\/\/(?!www\.w3\.org)/i);
   assert.match(css, /\[data-accent="newyear"\] \.hero:not\(\.hero--credit\)::after \{[^}]*newyear-bow\.svg/, 'бант на пересечении лент');
-  assert.match(css, /:not\(\[data-accent="newyear"\]\) \.hero:not\(\.hero--credit\) \{/, 'общий фон главного блока не перекрывает упаковку');
+  assert.match(css, /:not\(\[data-accent="newyear"\]\)(?::not\(\[data-accent="chess"\]\))? \.hero:not\(\.hero--credit\) \{/, 'общий фон главного блока не перекрывает упаковку');
   const garland = css.match(/\[data-accent="newyear"\] \.garland \{([^}]*)\}/);
   assert.ok(garland && /top: calc\(100% - 3px\)/.test(garland[1]) && /pointer-events: none/.test(garland[1]), 'гирлянда под верхней строкой (подробно — tests/garland.test.js)');
   const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{\n  \/\* Снег идёт[\s\S]*?\n\}\n/);
@@ -1006,7 +1006,7 @@ test('ошибка записи не активирует промокод на 
 
 
 test('особые оформления стоят 1500, отображаются в магазине и сохраняют прежние покупки', () => {
-  const ids = ['anime', 'rickmorty', 'breakingbad', 'patriotic'];
+  const ids = ['anime', 'rickmorty', 'breakingbad', 'patriotic', 'chess'];
   for (const id of ids) {
     const storage = {}; let AT = app(storage);
     const premium = Object.entries(AT.game.appearances).filter(([, style]) => style.premium);

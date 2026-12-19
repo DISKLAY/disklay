@@ -60,7 +60,7 @@ test('четыре слоя включённых лампочек с ореол�
   }
   assert.match(rule('.garland__layer'), /background-size: 168px 30px; background-repeat: repeat-x/);
   assert.ok(!fs.existsSync(path.join(root, 'assets', 'newyear-garland-glow.svg')), 'размытый слой свечения удалён');
-  assert.doesNotMatch(css, /\.topbar::after/, 'старой гирлянды-псевдоэлемента нет');
+  assert.doesNotMatch(css.replace(/\[data-accent="chess"\] \.topbar::after/g, ''), /\.topbar::after/, 'старой гирлянды-псевдоэлемента нет (клетчатая полоса «Шахмат» — отдельно)');
 });
 
 test('режим по умолчанию — медленное мигание; кнопка по кругу меняет шесть режимов, подпись и подсказка меняются', async () => {

@@ -1683,55 +1683,43 @@ kbd {
 [data-accent="autumn"] { --primary: #9c3c22; --primary-strong: #7c2f1b; --primary-soft: #fff0e5; --primary-border: #e9c0a8; --season-art: url('../assets/season-autumn.svg'); }
 [data-accent="winter"] { --primary: #245f8c; --primary-strong: #1b4c71; --primary-soft: #eaf4fb; --primary-border: #b7d6e9; --season-art: url('../assets/season-winter.svg'); }
 [data-accent="spring"] { --primary: #a03456; --primary-strong: #80233f; --primary-soft: #fcecf1; --primary-border: #ecc1cf; --season-art: url('../assets/season-spring.svg'); }
-[data-accent="chess"] { --primary: #6b4423; --primary-strong: #523318; --primary-soft: #f6ecdc; --primary-border: #dcc3a1; --season-art: url('../assets/season-chess.svg'); --chess-ink: #6f4a28; }
 [data-accent="newyear"] { --primary: #b3122f; --primary-strong: #8a0c24; --primary-soft: #fbe9ed; --primary-border: #ebb8c4; --season-art: url('../assets/season-newyear.svg'); }
 [data-theme="dark"][data-accent="autumn"] { --primary: #f3a67e; --primary-strong: #ffc2a4; --primary-soft: #3d251c; --primary-border: #79523e; }
 [data-theme="dark"][data-accent="winter"] { --primary: #8bd2f4; --primary-strong: #b5e4fa; --primary-soft: #172d3d; --primary-border: #355d73; }
 [data-theme="dark"][data-accent="spring"] { --primary: #f3a4ba; --primary-strong: #ffc4d4; --primary-soft: #3a202e; --primary-border: #754555; }
-[data-theme="dark"][data-accent="chess"] { --primary: #e6c590; --primary-strong: #f3dcb4; --primary-soft: #2c241b; --primary-border: #6b553a; --chess-ink: #e6c590; }
 [data-theme="dark"][data-accent="newyear"] { --primary: #f58aa0; --primary-strong: #ffd27a; --primary-soft: #33161e; --primary-border: #74344a; }
 [data-accent="autumn"] body { background-image: radial-gradient(900px 520px at 8% -12%, rgba(218, 118, 53, .15), transparent 60%), radial-gradient(760px 460px at 96% 4%, rgba(195, 74, 54, .09), transparent 62%); }
 [data-accent="winter"] body { background-image: radial-gradient(900px 520px at 8% -12%, rgba(93, 169, 212, .16), transparent 60%), radial-gradient(760px 460px at 96% 4%, rgba(102, 146, 202, .10), transparent 62%); }
 [data-accent="spring"] body { background-image: radial-gradient(900px 520px at 8% -12%, rgba(230, 130, 163, .14), transparent 60%), radial-gradient(760px 460px at 96% 4%, rgba(109, 172, 118, .11), transparent 62%); }
-/* «Шахматы»: тёплое дерево доски, в углу — едва заметная клетка. */
-[data-accent="chess"] body { background-image: radial-gradient(900px 520px at 8% -12%, rgba(181, 136, 99, .16), transparent 60%), radial-gradient(760px 460px at 96% 4%, rgba(111, 74, 40, .09), transparent 62%); }
-[data-accent="autumn"] body, [data-accent="winter"] body, [data-accent="spring"] body, [data-accent="chess"] body, [data-accent="newyear"] body { isolation: isolate; }
-[data-accent="autumn"] body::before, [data-accent="winter"] body::before, [data-accent="spring"] body::before, [data-accent="chess"] body::before {
+[data-accent="autumn"] body, [data-accent="winter"] body, [data-accent="spring"] body, [data-accent="newyear"] body { isolation: isolate; }
+[data-accent="autumn"] body::before, [data-accent="winter"] body::before, [data-accent="spring"] body::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background-image: var(--season-art); background-size: 320px 320px; background-repeat: repeat; opacity: .22;
 }
 [data-theme="dark"][data-accent="autumn"] body::before, [data-theme="dark"][data-accent="winter"] body::before, [data-theme="dark"][data-accent="spring"] body::before { opacity: .28; }
-/* «Шахматы»: рисунок — маска, цвет фигур задаёт тема (в тёмной — светлое дерево). */
-[data-accent="chess"] body::before { background: var(--chess-ink); -webkit-mask: var(--season-art) 0 0 / 320px 320px repeat; mask: var(--season-art) 0 0 / 320px 320px repeat; }
-[data-theme="dark"][data-accent="chess"] body::before { opacity: .16; }
 /* «Новый год»: зимний пейзаж на весь экран, приглушённый под тему, чтобы текст читался. */
 [data-accent="newyear"] body { background-image: none; }
 [data-accent="newyear"] body::before { content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; background: linear-gradient(rgba(246,247,252,.42), rgba(246,247,252,.42)), url('../assets/newyear-background.webp') center / cover no-repeat; }
 [data-theme="dark"][data-accent="newyear"] body::before { background-image: linear-gradient(rgba(10,12,26,.62), rgba(10,12,26,.62)), url('../assets/newyear-background.webp'); }
-[data-accent="autumn"] .hero::after, [data-accent="winter"] .hero::after, [data-accent="spring"] .hero::after, [data-accent="chess"] .hero::after, [data-accent="newyear"] .hero::after {
+[data-accent="autumn"] .hero::after, [data-accent="winter"] .hero::after, [data-accent="spring"] .hero::after, [data-accent="newyear"] .hero::after {
   inset: auto 0 0 auto; width: 120px; height: 120px;
   background-image: var(--season-art); background-size: 240px 240px; background-position: right bottom; background-repeat: no-repeat;
   mask-image: none; opacity: .4;
 }
-/* Главный блок: шахматная доска справа, растворяется к тексту. */
-[data-accent="chess"] .hero::after { inset: 0 0 0 auto; width: 48%; height: auto; background: repeating-conic-gradient(var(--chess-ink) 0 25%, transparent 0 50%) right top / 44px 44px; opacity: .1; -webkit-mask: linear-gradient(to left, #000 15%, transparent); mask: linear-gradient(to left, #000 15%, transparent); }
-[data-accent="autumn"] .hero__body, [data-accent="winter"] .hero__body, [data-accent="spring"] .hero__body, [data-accent="chess"] .hero__body, [data-accent="newyear"] .hero__body { position: relative; z-index: 1; }
+[data-accent="autumn"] .hero__body, [data-accent="winter"] .hero__body, [data-accent="spring"] .hero__body, [data-accent="newyear"] .hero__body { position: relative; z-index: 1; }
 [data-accent="autumn"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #b5502e, #8a341f); box-shadow: 0 10px 24px -14px rgba(150, 58, 31, .8); }
 [data-accent="winter"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #327cab, #245b88); box-shadow: 0 10px 24px -14px rgba(34, 94, 139, .8); }
 [data-accent="spring"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #ba4a6e, #8c294a); box-shadow: 0 10px 24px -14px rgba(151, 49, 86, .8); }
-[data-accent="chess"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #7d5330, #4e3119); box-shadow: 0 10px 24px -14px rgba(78, 49, 25, .8); }
 [data-accent="newyear"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #c8183b, #8f0e27); box-shadow: 0 10px 24px -14px rgba(143, 14, 39, .8), inset 0 -2px 0 rgba(224, 177, 44, .55); }
 
-.appearance-preview--autumn, .appearance-preview--winter, .appearance-preview--spring, .appearance-preview--chess, .appearance-preview--newyear { position: relative; overflow: hidden; }
-.appearance-preview--autumn::after, .appearance-preview--winter::after, .appearance-preview--spring::after, .appearance-preview--chess::after, .appearance-preview--newyear::after {
+.appearance-preview--autumn, .appearance-preview--winter, .appearance-preview--spring, .appearance-preview--newyear { position: relative; overflow: hidden; }
+.appearance-preview--autumn::after, .appearance-preview--winter::after, .appearance-preview--spring::after, .appearance-preview--newyear::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background-position: right center; background-repeat: no-repeat; background-size: 190px 190px;
 }
 .appearance-preview--autumn::after { background-image: url('../assets/season-autumn.svg'); }
 .appearance-preview--winter::after { background-image: url('../assets/season-winter.svg'); }
 .appearance-preview--spring::after { background-image: url('../assets/season-spring.svg'); }
-.appearance-preview--chess { background: linear-gradient(125deg, #6b4423, rgba(59, 36, 20, .9) 58%, rgba(59, 36, 20, .35)), repeating-conic-gradient(#f0d9b5 0 25%, #b58863 0 50%) 0 0 / 24px 24px; }
-.appearance-preview--chess::after { background: #f3e3c7; opacity: .7; -webkit-mask: url('../assets/season-chess.svg') right center / 190px 190px no-repeat; mask: url('../assets/season-chess.svg') right center / 190px 190px no-repeat; }
 .appearance-preview--newyear { background: linear-gradient(125deg, #b3122f, #6e0a1e 55%, #1f5a37); }
 .appearance-preview--newyear::after { background-image: url('../assets/season-newyear.svg'); }
 
@@ -1946,8 +1934,8 @@ kbd {
 
 /* Декоративные цвета следуют выбранному оформлению; цвета верных и неверных ответов остаются смысловыми. */
 [data-accent]:not([data-accent="default"]) { --violet: var(--primary); --violet-soft: var(--primary-soft); --teal: var(--primary); --teal-soft: var(--primary-soft); }
-[data-accent]:not([data-accent="default"]):not([data-accent="anime"]):not([data-accent="rickmorty"]):not([data-accent="breakingbad"]):not([data-accent="patriotic"]):not([data-accent="newyear"]) .hero:not(.hero--credit) { background: radial-gradient(520px 300px at 88% 0%, color-mix(in srgb, var(--primary) 15%, transparent), transparent 65%), radial-gradient(620px 380px at 6% 100%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 62%), var(--surface); }
-[data-accent]:not([data-accent="default"]):not([data-accent="newyear"]) .progress:not(.progress--ok):not(.progress--mid):not(.progress--low) span { background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 65%, white)); }
+[data-accent]:not([data-accent="default"]):not([data-accent="anime"]):not([data-accent="rickmorty"]):not([data-accent="breakingbad"]):not([data-accent="patriotic"]):not([data-accent="newyear"]):not([data-accent="chess"]) .hero:not(.hero--credit) { background: radial-gradient(520px 300px at 88% 0%, color-mix(in srgb, var(--primary) 15%, transparent), transparent 65%), radial-gradient(620px 380px at 6% 100%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 62%), var(--surface); }
+[data-accent]:not([data-accent="default"]):not([data-accent="newyear"]):not([data-accent="chess"]) .progress:not(.progress--ok):not(.progress--mid):not(.progress--low) span { background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 65%, white)); }
 [data-accent]:not([data-accent="default"]) .rewards-hero { background: linear-gradient(125deg, color-mix(in srgb, var(--primary) 24%, #161927), color-mix(in srgb, var(--primary) 38%, #211a2a)); }
 /* Нейтральные поверхности и подписи тоже учитывают выбранную палитру. */
 [data-accent]:not([data-accent="default"]) {
@@ -2040,6 +2028,56 @@ kbd {
     background: linear-gradient(color-mix(in srgb, var(--series-ink) 83%, transparent), color-mix(in srgb, var(--series-ink) 85%, transparent)), var(--series-art) center / cover no-repeat;
   }
 }
+
+/* «Шахматы» (особое): деревянная доска на весь экран, главный блок — фото коня
+   и короля, клетчатая кромка под шапкой и на верхнем крае блоков, полосы
+   прогресса — клетками. Всё декоративное: статично и не ловит клики. */
+[data-accent="chess"] { --primary: #6b4423; --primary-strong: #523318; --primary-soft: #f6ecdc; --primary-border: #dcc3a1; --chess-dark: #6b4423; --chess-light: #f0d9b5; --chess-ink: #1d130b; --chess-highlight: #f3d39b; }
+[data-theme="dark"][data-accent="chess"] { --primary: #e6c590; --primary-strong: #f3dcb4; --primary-soft: #2c241b; --primary-border: #6b553a; --chess-dark: #8a5d36; --chess-light: #e9cf9f;
+  --bg: #0e0a07; --bg-soft: #140f0a; --surface: #19130e; --surface-2: #1f1812; --surface-3: #281f17; --border: #34281d; --border-strong: #463626;
+  --text: #f3ebe0; --text-2: #d8cab8; --muted: #a9977f; }
+[data-accent="chess"] body { isolation: isolate; background-image: none; }
+[data-accent="chess"] body::before {
+  content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
+  background: linear-gradient(rgba(250,246,240,.8), rgba(250,246,240,.8)), url('../assets/chess-background.webp') center / cover no-repeat;
+}
+[data-theme="dark"][data-accent="chess"] body::before { background-image: linear-gradient(rgba(14,10,7,.8), rgba(14,10,7,.8)), url('../assets/chess-background.webp'); }
+/* Клетчатая кромка: ряд клеток ореха и клёна, по краям растворяется. */
+[data-accent="chess"] { --chess-edge: repeating-conic-gradient(var(--chess-dark) 0 25%, var(--chess-light) 0 50%) 0 0 / 8px 8px; }
+[data-accent="chess"] .topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 8px; pointer-events: none; background: var(--chess-edge); opacity: .92;
+}
+[data-accent="chess"] :is(.hero, .card, .stat-card, .mode-card, .rating-invite, .game-overview, .appearance-card, .question, .ps-panel, .ps-card, .ps-resume, .ps-catalog, .ps-stats > div) { position: relative; }
+[data-accent="chess"] :is(.card, .stat-card, .mode-card, .rating-invite, .game-overview, .appearance-card, .question, .ps-panel, .ps-card, .ps-resume, .ps-catalog, .ps-stats > div)::before {
+  content: ""; position: absolute; z-index: 2; top: -1px; left: 18px; right: 18px; height: 8px; pointer-events: none;
+  background: var(--chess-edge);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+/* Главный блок: фото справа, текст слева на тёмном дереве. */
+[data-accent="chess"] .hero:not(.hero--credit) {
+  color: #fff; border-color: #3b2615;
+  background: linear-gradient(90deg, var(--chess-ink) 10%, rgba(29,19,11,.7) 42%, transparent 62%), url('../assets/chess-hero.webp') 70% center / cover no-repeat, var(--chess-ink);
+}
+[data-accent="chess"] .hero:not(.hero--credit)::after { display: none; }
+[data-accent="chess"] .hero:not(.hero--credit) :is(.hero__body, .hero__aside) { position: relative; z-index: 1; }
+[data-accent="chess"] .hero:not(.hero--credit) :is(.eyebrow, .hero__ring-note, .ring__label span, .hero__lead) { color: #f1e6d6; }
+[data-accent="chess"] .hero:not(.hero--credit) .eyebrow__dot { background: var(--chess-highlight); box-shadow: 0 0 0 4px rgba(243, 211, 155, .2); }
+[data-accent="chess"] .hero:not(.hero--credit) .hero__module { color: var(--chess-highlight); }
+[data-accent="chess"] .hero:not(.hero--credit) .ring__track { stroke: rgba(255,255,255,.22); }
+[data-accent="chess"] .hero:not(.hero--credit) .ring__value { stroke: var(--chess-highlight); }
+[data-accent="chess"] .hero:not(.hero--credit) .btn--ghost { --btn-fg: #fff; --btn-border: rgba(255,255,255,.6); --btn-bg: rgba(29,19,11,.3); }
+[data-accent="chess"] .hero:not(.hero--credit) .btn--ghost:hover { --btn-bg: rgba(255,255,255,.12); }
+[data-accent="chess"] .hero:not(.hero--credit) :focus-visible { outline-color: #fff; }
+[data-accent="chess"] .btn--primary:not(.btn--credit) { --btn-bg: linear-gradient(135deg, #7d5330, #4e3119); box-shadow: 0 10px 24px -14px rgba(78, 49, 25, .8), inset 0 -2px 0 rgba(243, 211, 155, .45); }
+[data-accent="chess"] .hero:not(.hero--credit) .btn--primary { --btn-bg: linear-gradient(135deg, #f3d39b, #d6aa68); --btn-fg: #2a1a0c; box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .8); }
+@media (max-width: 760px) {
+  [data-accent="chess"] .hero:not(.hero--credit) { background: linear-gradient(rgba(29,19,11,.84), rgba(29,19,11,.88)), url('../assets/chess-hero.webp') 66% center / cover no-repeat, var(--chess-ink); }
+}
+/* Полосы прогресса — клетки доски. */
+[data-accent="chess"] :is(.progress:not(.progress--ok):not(.progress--mid):not(.progress--low), .ps-progress) span { background: repeating-linear-gradient(90deg, var(--chess-dark) 0 8px, color-mix(in srgb, var(--chess-dark) 55%, var(--chess-light)) 8px 16px); }
+.appearance-preview--chess { position: relative; overflow: hidden; background: #1d130b url('../assets/chess-hero.webp') 64% 30% / auto 165% no-repeat; }
+.appearance-preview--chess span { display: none; }
 
 /* Вступительная сцена Рика и Морти: постер скрыт только во время GIF. */
 @media (min-width: 761px) {
