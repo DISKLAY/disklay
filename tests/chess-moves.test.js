@@ -81,6 +81,7 @@ test('подключение: оценка до записи попытки, ш�
   assert.ok(study.indexOf('rateMove(q, entry, answer, false);') < study.indexOf('AT.recordAttempt(q, res.correct, entry.selected);'), 'оценка по истории ДО ответа');
   assert.ok(study.indexOf("rateMove(q, entry, keyApi.forQuestion(q), true);") < study.indexOf('AT.recordAttempt(q, false, []);'));
   assert.match(study, /if \(isExam \|\| !C \|\| !C\.active\(\)\) return inner;/, 'в экзамене шкала выдала бы ответы');
+  assert.match(study, /\(window\.MedzoChess && window\.MedzoChess\.active\(\) \? '' : progressBar\(/, 'полоски прогресса вопросов в «Шахматах» нет');
   assert.match(study, /html \+= gameReview\(session, qs\);/);
   assert.match(study, /moveMark \+\n\s*'<span class="review__status">'/);
   const core = read('js/core.js');

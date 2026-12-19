@@ -888,7 +888,8 @@
         '<span class="runner__counter">' + (memo ? 'Выучено ' + memo.learned.length + ' из ' + qs.length : (session.index + 1) + ' из ' + qs.length) + '</span>' +
         (memo ? '<button class="btn btn--ghost btn--sm" data-action="memo-finish">' + icon('flag') + '<span class="btn-text">Завершить</span></button>' : '') +
         '</div>' +
-        progressBar(((memo ? memo.learned.length : session.index + 1) / qs.length) * 100, 'thin') +
+        // В «Шахматах» полоски «сколько пройдено» нет: её место заняла шкала преимущества, счёт — текстом выше.
+        (window.MedzoChess && window.MedzoChess.active() ? '' : progressBar(((memo ? memo.learned.length : session.index + 1) / qs.length) * 100, 'thin')) +
         dotGrid +
         chessBoard(questionCard(session, q, entry) +
         (memo && entry.revealed && memo.last ? memoNote(memo.last) : '')) +
