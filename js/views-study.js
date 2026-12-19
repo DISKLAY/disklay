@@ -699,15 +699,19 @@
         '</div></div>';
     }
 
+    const C = window.MedzoChess;
+    const chess = C && C.active() && entry.move;
+    const mark = chess ? C.markHtml(entry.move) : '';
+    const check = chess && entry.chessCheck ? '<p class="chess-check" role="status"><span aria-hidden="true">♚</span> Шах! ' + C.CHECK_EVERY + ' верных ходов подряд</p>' : '';
     if (entry.correct) {
       return '<div class="feedback feedback--ok">' +
-        '<div class="feedback__head">' + icon('check') + '<strong>Верно</strong></div>' +
+        '<div class="feedback__head">' + icon('check') + '<strong>Верно</strong>' + mark + '</div>' + check +
         '<p>Правильный ответ: <b>' + answerLabel(inDisplayOrder(session, q, answer.answers).map(i => displayNumber(session, q, i))) + '</b></p>' +
         '</div>';
     }
 
     return '<div class="feedback feedback--bad">' +
-      '<div class="feedback__head">' + icon('x') + '<strong>Неверно</strong></div>' +
+      '<div class="feedback__head">' + icon('x') + '<strong>' + (chess && entry.move === 'skip' ? 'Пропущено' : 'Неверно') + '</strong>' + mark + '</div>' +
       '<div class="feedback__grid">' +
       '<div><span class="feedback__label">Правильный ответ</span><p>' +
       inDisplayOrder(session, q, answer.answers).map((i) => '<span class="answer-pill">' + displayNumber(session, q, i) + '. ' + esc(q.options[i - 1]) + '</span>').join('') +
@@ -886,8 +890,8 @@
         '</div>' +
         progressBar(((memo ? memo.learned.length : session.index + 1) / qs.length) * 100, 'thin') +
         dotGrid +
-        questionCard(session, q, entry) +
-        (memo && entry.revealed && memo.last ? memoNote(memo.last) : '') +
+        chessBoard(questionCard(session, q, entry) +
+        (memo && entry.revealed && memo.last ? memoNote(memo.last) : '')) +
         (isExam
           ? '<div class="question__actions question__actions--exam">' +
             '<button class="btn btn--ghost btn--nav" data-action="prev"' + (session.index === 0 ? ' disabled' : '') + ' aria-label="Назад">' + icon('arrowLeft') + '<span class="btn-text">Назад</span></button>' +
@@ -898,6 +902,25 @@
             '</div>'
           : '') +
         '</div>';
+    }
+
+    // «Шахматы»: шкала преимущества слева от вопроса (на телефоне — над ним).
+    // В экзамене её нет: она выдала бы правильность ответов до конца.
+    let lastShare = null;
+    function chessBoard(inner) {
+      const C = window.MedzoChess;
+      if (isExam || !C || !C.active()) return inner;
+      const moves = qs.map((item) => session.results[item.id]).filter((r) => r && r.move).map((r) => r.move);
+      const html = C.barHtml(moves, lastShare === null ? undefined : lastShare);
+      lastShare = C.whiteShare(C.evaluate(moves));
+      return '<div class="chess-runner">' + html + '<div class="chess-runner__main">' + inner + '</div></div>';
+    }
+
+    // Шкала рисуется с прежним значением и плавно переезжает к новому.
+    function animateEval(host) {
+      const fill = host.querySelector('.eval-bar__white[data-to]');
+      if (!fill || typeof requestAnimationFrame !== 'function') return;
+      requestAnimationFrame(() => requestAnimationFrame(() => fill.style.setProperty('--eval', fill.getAttribute('data-to'))));
     }
 
     function elapsed() {
@@ -922,6 +945,7 @@
       const host = document.getElementById('runnerHost');
       if (!host) return;
       host.innerHTML = render();
+      animateEval(host);
       if (squad) squad.refresh();
       if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1072,6 +1096,7 @@
           const res = AT.gradeQuestion(q, entry.selected);
           entry.correct = res.correct;
           entry.self = false;
+          rateMove(q, entry, answer, false);
           if (!repeat) {
             const previouslyMastered = (AT.progressOf(q.id).streak || 0) >= 2;
             AT.recordAttempt(q, res.correct, entry.selected);
@@ -1083,6 +1108,15 @@
         }
         persist();
         renderInto(true);
+      }
+
+      // Оценка хода для «Шахмат»: пишется всегда, показывается только в этом оформлении.
+      function rateMove(q, entry, answer, skipped) {
+        const C = window.MedzoChess;
+        if (!C || !answer) return;
+        entry.move = C.classify({ before: AT.progressOf(q.id), answers: answer.answers, selected: skipped ? [] : entry.selected, skipped });
+        session.chessRun = C.nextRun(session.chessRun, entry.move);
+        entry.chessCheck = C.isCheck(session.chessRun) || undefined;
       }
 
       function isRepeatEntry(entry) {
@@ -1102,6 +1136,7 @@
         if (keyApi.has(q)) {
           entry.correct = false;
           entry.self = false;
+          rateMove(q, entry, keyApi.forQuestion(q), true);
           if (!isRepeatEntry(entry)) AT.recordAttempt(q, false, []);
         } else {
           entry.correct = null;
@@ -1190,6 +1225,26 @@
 
   /* ----------------------------------------------------------------- итоги */
 
+  // «Шахматы»: итоги как «Обзор партии» на chess.com — точность, ходы каждого типа, «Мат!».
+  function gameReview(session, qs) {
+    const C = window.MedzoChess;
+    if (!C || !C.active()) return '';
+    const moves = qs.map((q) => session.results[q.id]).filter((r) => r && r.move).map((r) => r.move);
+    if (!moves.length) return '';
+    const counts = C.counts(moves);
+    const acc = C.accuracy(moves);
+    const ev = C.evaluate(moves);
+    const mate = C.isMate(moves);
+    return '<section class="game-review" aria-labelledby="gameReviewTitle">' +
+      '<div class="game-review__head"><div><span class="game-review__kicker">Обзор партии</span>' +
+      '<h2 id="gameReviewTitle">' + (mate ? 'Мат! Партия без единой ошибки' : 'Точность ' + (acc === null ? '—' : acc + '%')) + '</h2></div>' +
+      '<div class="game-review__score"><span>Итоговая оценка</span><strong>' + C.evalLabel(ev) + '</strong></div></div>' +
+      (mate ? '<p class="game-review__mate"><span aria-hidden="true">♚</span> Король повержен: ' + moves.length + ' ' + utils.plural(moves.length, 'ход', 'хода', 'ходов') + ' — и все точные.</p>' : '') +
+      '<ul class="game-review__list">' + C.ORDER.map((id) =>
+        '<li class="game-review__row' + (counts[id] ? '' : ' is-empty') + '">' + C.markHtml(id) + '<b>' + counts[id] + '</b></li>').join('') +
+      '</ul></section>';
+  }
+
   views.summary = function () {
     const state = AT.getState();
     const session = state.session;
@@ -1263,6 +1318,8 @@
         (game.hintsUsed || game.bonusUsed ? '<p>Использованы усиления' + (game.hintsUsed ? ': подсказок — ' + game.hintsUsed : '') + (game.bonusUsed ? ' · ' + game.bonusEffects.map(effect => effect === 'currency' ? '×2 валюта' : '×2 рейтинг').join(', ') : '') + '.</p>' : '') + '</div>';
     }
 
+    html += gameReview(session, qs);
+
     if (ungraded.length) {
       html += '<div class="banner banner--info"><span class="banner__icon">' + icon('info') + '</span>' +
         '<span class="banner__body"><strong>' + ungraded.length + ' ' + utils.plural(ungraded.length, 'вопрос', 'вопроса', 'вопросов') + ' без оценки</strong>' +
@@ -1300,11 +1357,14 @@
       const topic = dataset.topic(q.topic);
       const status = r.correct === true ? 'ok' : r.correct === false ? 'bad' : 'unknown';
       const icons = { ok: icon('check'), bad: icon('x'), unknown: icon('info') };
+      const C = window.MedzoChess;
+      const moveMark = C && C.active() && r.move ? C.markHtml(r.move, true) : '';
 
       html += '<details class="review review--' + status + '">' +
         '<summary>' +
         '<span class="review__num">' + (i + 1) + '</span>' +
         '<span class="review__text">' + esc(q.text) + '</span>' +
+        moveMark +
         '<span class="review__status">' + icons[status] + '</span>' +
         '</summary>' +
         '<div class="review__body">' +

@@ -157,7 +157,7 @@ test('навыки (остеология и миология): сугроб на
   assert.match(css, /\[data-theme="dark"\]\[data-accent="newyear"\] :is\([^)]*\.ps-card[^)]*\)::before \{/, 'тёмная тема');
   assert.match(css, /\[data-accent="newyear"\] :is\(\.progress:not\(\.progress--ok\):not\(\.progress--mid\):not\(\.progress--low\), \.ps-progress\) span::before \{[^}]*repeating-linear-gradient\(45deg, #b3122f 0 8px, #fff 8px 16px\)/, 'полоса подборки в навыках — леденец');
   for (const line of css.split('\n').filter((l) => /\.ps-(?:panel|card|progress)\b/.test(l) && /::before|position: relative/.test(l))) {
-    assert.match(line, /^\[data-(?:theme="dark"\]\[data-)?accent="(?:newyear|chess)"\]|^\s+\[data-accent="(?:newyear|chess)"\]/, 'правила для навыков только под «Новым годом» и «Шахматами»: ' + line.slice(0, 60));
+    assert.match(line, /^\[data-(?:theme="dark"\]\[data-)?accent="newyear"\]|^\s+\[data-accent="newyear"\]/, 'правила для навыков только под «Новым годом»: ' + line.slice(0, 60));
   }
   assert.match(skillsCss, /\.ps-progress span \{ display:block; height:100%; background:var\(--primary\); border-radius:inherit; \}/, 'в остальных оформлениях полоса навыков прежняя');
   assert.doesNotMatch(skillsCss, /newyear/, 'css навыков не меняется');

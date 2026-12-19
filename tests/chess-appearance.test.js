@@ -1,5 +1,5 @@
 /* Оформление «Шахматы»: «особое» (как сериалы и «Патриотическое») за 1500, последним в каталоге.
-   Фото-фон и фото-шапка, клетчатые кромки как «шапки» у новогоднего, без анимации и filter. */
+   Фото-фон и фото-шапка, без анимации и filter. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -34,10 +34,8 @@ test('фото: локальные лёгкие webp, используются �
   assert.match(css, /\.appearance-preview--chess \{[^}]*chess-hero\.webp/);
 });
 
-test('клетчатые детали: полоса под шапкой, кромки карточек и полосы прогресса', () => {
-  assert.match(css, /\[data-accent="chess"\] \{ --chess-edge: repeating-conic-gradient\(var\(--chess-dark\) 0 25%, var\(--chess-light\) 0 50%\)/);
-  assert.match(css, /\[data-accent="chess"\] \.topbar::after \{[^}]*background: var\(--chess-edge\)/);
-  assert.match(css, /\[data-accent="chess"\] :is\([^)]*\.card[^)]*\)::before \{[^}]*background: var\(--chess-edge\)/);
+test('без клетчатых полос над блоками и под верхней строкой; прогресс — в клетку', () => {
+  assert.doesNotMatch(css, /--chess-edge|\[data-accent="chess"\] \.topbar::after|\[data-accent="chess"\] :is\([^)]*\)::before/);
   assert.match(css, /\[data-accent="chess"\] :is\(\.progress[^{]*span \{ background: repeating-linear-gradient/);
   assert.match(css, /:not\(\[data-accent="newyear"\]\):not\(\[data-accent="chess"\]\) \.progress/, 'общая заливка прогресса не перебивает клетку');
 });
