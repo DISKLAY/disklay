@@ -104,6 +104,7 @@
     winter: { title: 'Зима', description: 'Морозные оттенки и снежинки.', price: 1500, color: '#316f9e' },
     newyear: { title: 'Новый год', description: 'Ёлка, гирлянда, шары и подарки в красно-зелёных и золотых тонах.', price: 1500, color: '#b3122f' },
     spring: { title: 'Весна', description: 'Цветы, лепестки и свежая зелень.', price: 1500, color: '#ae4264' },
+    chess: { title: 'Шахматы', description: 'Деревянная доска, клетки и фигуры в тёплых тонах.', price: 1500, color: '#6b4423' },
     anime: { title: 'Аниме · Атака титанов', description: 'Атмосфера Attack on Titan: титаны, тёмный город и огонь.', price: 1500, color: '#745337', premium: true },
     rickmorty: { title: 'Рик и Морти', description: 'Портал в другие измерения и приключения Рика и Морти.', price: 1500, color: '#367741', premium: true },
     breakingbad: { title: 'Во все тяжкие', description: 'Уолтер и Джесси в жёлто-зелёных тонах сериала.', price: 1500, color: '#647232', premium: true },
