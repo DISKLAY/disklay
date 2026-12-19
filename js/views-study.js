@@ -816,6 +816,8 @@
       html += '</div>';
     }
 
+    const C = window.MedzoChess;
+    if (revealed && entry.move && C && C.active()) html += C.stampHtml(entry.move);
     html += commentField(q) + '</article>';
 
     if (!isExam && revealed) html += feedbackHtml(session, q, entry);

@@ -101,6 +101,14 @@
       '</span>';
   }
 
+  // Крупный значок в углу карточки вопроса, как значок хода на фигуре в chess.com.
+  // Для экранных чтецов — скрыт: название хода произносится в блоке «Верно / Неверно».
+  function stampHtml(move) {
+    const m = MOVES[move];
+    if (!m) return '';
+    return '<span class="move-stamp move-mark--' + move + '" aria-hidden="true" title="' + esc(m.label) + '"><b class="move-mark__icon">' + m.symbol + '</b></span>';
+  }
+
   function barHtml(moves, fromShare) {
     const ev = evaluate(moves);
     const share = whiteShare(ev);
@@ -111,5 +119,5 @@
       '<span class="eval-bar__score" aria-hidden="true">' + evalLabel(ev) + '</span></div>';
   }
 
-  window.MedzoChess = { MOVES, ORDER, CHECK_EVERY, classify, nextRun, isCheck, evaluate, whiteShare, evalLabel, accuracy, counts, isMate, active, markHtml, barHtml };
+  window.MedzoChess = { MOVES, ORDER, CHECK_EVERY, classify, nextRun, isCheck, evaluate, whiteShare, evalLabel, accuracy, counts, isMate, active, markHtml, stampHtml, barHtml };
 })();

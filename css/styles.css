@@ -2101,7 +2101,27 @@ kbd {
 
 /* Значки ходов: цвета как в разборе chess.com, контраст символа ≥ 4.5:1. */
 [data-accent="chess"] .move-mark { display: inline-flex; align-items: center; gap: 7px; font-size: .86rem; font-weight: 700; color: var(--text); }
-[data-accent="chess"] .feedback__head .move-mark { margin-left: auto; }
+/* В блоке «Верно / Неверно» — крупная плашка цвета хода. */
+[data-accent="chess"] .feedback__head .move-mark {
+  margin-left: auto; gap: 10px; padding: 4px 14px 4px 4px; border-radius: var(--r-full);
+  font-size: 1.02rem; font-weight: 800;
+  background: color-mix(in srgb, var(--move-bg) 16%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--move-bg) 60%, transparent);
+}
+[data-accent="chess"] .feedback__head .move-mark .move-mark__icon { width: 34px; height: 34px; font-size: 1rem; }
+[data-accent="chess"] .feedback__head .move-mark .move-mark__icon svg { width: 17px; height: 17px; }
+/* Значок в углу карточки вопроса: виден сразу, даже если блок с ответом ниже экрана. */
+[data-accent="chess"] .question { position: relative; }
+[data-accent="chess"] .move-stamp { position: absolute; top: -18px; right: -18px; z-index: 3; pointer-events: none; }
+[data-accent="chess"] .move-stamp .move-mark__icon {
+  width: 50px; height: 50px; font-size: 1.3rem; border: 3px solid var(--surface);
+  box-shadow: 0 6px 16px -6px rgba(0,0,0,.55), 0 2px 0 rgba(0,0,0,.18);
+}
+[data-accent="chess"] .move-stamp .move-mark__icon svg { width: 24px; height: 24px; }
+@media (max-width: 760px) {
+  [data-accent="chess"] .move-stamp { top: -4px; right: -6px; }
+  [data-accent="chess"] .move-stamp .move-mark__icon { width: 42px; height: 42px; font-size: 1.1rem; }
+  [data-accent="chess"] .feedback__head { flex-wrap: wrap; }
+}
 [data-accent="chess"] .move-mark__icon {
   flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
   font-size: .74rem; font-weight: 900; letter-spacing: -.06em; line-height: 1; color: #fff; background: var(--move-bg);
