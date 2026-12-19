@@ -2145,23 +2145,185 @@ kbd {
 }
 [data-accent="chess"] .feedback .chess-check span { font-size: 1.15rem; }
 
-/* Итоги: «Обзор партии». */
-[data-accent="chess"] .game-review {
-  margin: 18px 0; padding: 20px 22px; border-radius: var(--r-lg, 18px); color: #f3ebe0;
-  background: linear-gradient(115deg, rgba(29,19,11,.97), rgba(29,19,11,.86)), url('../assets/chess-background.webp') center / cover no-repeat;
-  border: 1px solid #4a3622;
+/* Итоги: анализ партии как на chess.com (js/chess-review.js).
+   Слева «доска» — график, вопрос хода и запись; справа тёмная панель обзора. */
+[data-accent="chess"] .cr {
+  --cr-panel: #262421; --cr-row: #312e2b; --cr-line: rgba(255,255,255,.08); --cr-muted: #a9a49c;
+  display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "graph panel" "view panel" "moves panel";
+  grid-template-rows: auto auto 1fr; gap: 14px 18px; align-items: start; margin-bottom: 22px;
 }
-[data-accent="chess"] .game-review__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
-[data-accent="chess"] .game-review__kicker { font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #f3d39b; }
-[data-accent="chess"] .game-review h2 { margin: 4px 0 0; font-size: 1.45rem; color: #fff; }
-[data-accent="chess"] .game-review__score { display: grid; justify-items: end; font-size: .78rem; color: #d8cab8; }
-[data-accent="chess"] .game-review__score strong { padding: 2px 10px; border-radius: 6px; background: #f1efe9; color: #312e2b; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-[data-accent="chess"] .game-review__mate { margin: 0 0 14px; color: #f3d39b; font-weight: 700; }
-[data-accent="chess"] .game-review__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 18px; }
-[data-accent="chess"] .game-review__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
-[data-accent="chess"] .game-review__row .move-mark { color: #f3ebe0; }
-[data-accent="chess"] .game-review__row b { font-variant-numeric: tabular-nums; font-size: 1rem; }
-[data-accent="chess"] .game-review__row.is-empty { opacity: .55; }
+[data-accent="chess"] .cr__graph { grid-area: graph; }
+[data-accent="chess"] .cr__view { grid-area: view; }
+[data-accent="chess"] .cr__moves { grid-area: moves; }
+[data-accent="chess"] .cr__panel {
+  grid-area: panel; position: sticky; top: 88px; color: #fff; background: var(--cr-panel);
+  border-radius: 12px; overflow: hidden; box-shadow: 0 18px 40px -24px rgba(0,0,0,.8); border: 1px solid #3a3733;
+}
+[data-accent="chess"] .cr__title {
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 12px 16px;
+  font-size: 1.05rem; font-weight: 800; color: #fff; background: #1f1e1b; border-bottom: 1px solid #3a3733;
+}
+[data-accent="chess"] .cr__title span { color: #95c45f; font-size: 1.15rem; }
+
+/* График оценки: тёмный фон, белая область снизу — ваше преимущество. */
+[data-accent="chess"] .cr-graph {
+  position: relative; height: 150px; border-radius: 10px; overflow: hidden; background: #403d39;
+  border: 2px solid var(--eval-frame); box-shadow: 0 0 0 1px var(--eval-frame-outer);
+}
+[data-accent="chess"] .cr-graph__svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+[data-accent="chess"] .cr-graph__area { fill: #f1efe9; }
+[data-accent="chess"] .cr-graph__mid { stroke: rgba(214,170,104,.7); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 4 4; }
+[data-accent="chess"] .cr-graph__pt {
+  position: absolute; top: 0; bottom: 0; width: var(--w); min-width: 8px; transform: translateX(-50%);
+  padding: 0; border: 0; background: transparent; cursor: pointer;
+}
+[data-accent="chess"] .cr-graph__pt::after {
+  content: ""; position: absolute; left: 50%; top: var(--y); width: 0; height: 0; border-radius: 50%;
+  transform: translate(-50%, -50%); background: var(--move-dot, #9e9a94);
+}
+[data-accent="chess"] .cr-graph__pt.is-notable::after { width: 11px; height: 11px; box-shadow: 0 0 0 2px #fff; }
+[data-accent="chess"] .cr-graph__pt:hover::before, [data-accent="chess"] .cr-graph__pt.is-current::before, [data-accent="chess"] .cr-graph__pt:focus-visible::before {
+  content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); background: rgba(149,196,95,.9);
+}
+[data-accent="chess"] .cr-graph__pt:hover::after, [data-accent="chess"] .cr-graph__pt.is-current::after { width: 13px; height: 13px; box-shadow: 0 0 0 2px #fff; }
+[data-accent="chess"] .cr-graph__pt:focus-visible { outline: none; }
+[data-accent="chess"] .cr-graph__pt--brilliant { --move-dot: #26c2a3; }
+[data-accent="chess"] .cr-graph__pt--great { --move-dot: #5c8bb0; }
+[data-accent="chess"] .cr-graph__pt--best, [data-accent="chess"] .cr-graph__pt--excellent { --move-dot: #81b64c; }
+[data-accent="chess"] .cr-graph__pt--good { --move-dot: #95b776; }
+[data-accent="chess"] .cr-graph__pt--inaccuracy { --move-dot: #f7c631; }
+[data-accent="chess"] .cr-graph__pt--mistake { --move-dot: #ffa459; }
+[data-accent="chess"] .cr-graph__pt--blunder { --move-dot: #fa412d; }
+
+/* Запись ходов. */
+[data-accent="chess"] .cr-moves {
+  list-style: none; margin: 0; padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px;
+  max-height: 260px; overflow: auto; border-radius: 10px; background: var(--cr-panel); border: 1px solid #3a3733;
+}
+[data-accent="chess"] .cr-moves__item {
+  width: 100%; display: flex; align-items: center; gap: 7px; padding: 5px 8px; border: 0; border-radius: 6px;
+  background: transparent; color: #fff; font: inherit; font-size: .84rem; cursor: pointer; text-align: left;
+}
+[data-accent="chess"] .cr-moves__item:hover { background: var(--cr-row); }
+[data-accent="chess"] .cr-moves__item.is-current { background: #4b4847; box-shadow: inset 0 -2px 0 #95c45f; }
+[data-accent="chess"] .cr-moves__n { min-width: 24px; color: var(--cr-muted); font-variant-numeric: tabular-nums; }
+[data-accent="chess"] .cr-moves__q { font-weight: 700; }
+
+/* Тренер. */
+[data-accent="chess"] .cr-coach { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px 6px; }
+[data-accent="chess"] .cr-coach__avatar {
+  flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; font-size: 1.9rem; line-height: 1;
+  color: #1d130b; background: linear-gradient(145deg, #f3d39b, #c99a5b); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2);
+}
+[data-accent="chess"] .cr-coach__bubble {
+  position: relative; margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff; color: #312e2b;
+  font-size: .9rem; font-weight: 600; line-height: 1.4;
+}
+[data-accent="chess"] .cr-coach__bubble::before {
+  content: ""; position: absolute; left: -7px; top: 16px; border: 7px solid transparent; border-left: 0; border-right-color: #fff;
+}
+
+/* Игроки, точность, таблица ходов, рейтинг и фазы — три колонки: подпись · вы · тест. */
+[data-accent="chess"] .cr-summary { padding: 8px 16px 16px; }
+[data-accent="chess"] .cr-players, [data-accent="chess"] .cr-row, [data-accent="chess"] .cr-table tr {
+  display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; align-items: center; gap: 8px;
+}
+[data-accent="chess"] .cr-players { padding: 8px 0; font-size: .8rem; }
+[data-accent="chess"] .cr-player { display: grid; justify-items: center; gap: 4px; min-width: 0; text-align: center; }
+[data-accent="chess"] .cr-player b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+[data-accent="chess"] .cr-avatar {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px; font-size: 1.7rem; line-height: 1;
+  background: #f1efe9; color: #312e2b; box-shadow: inset 0 -3px 0 rgba(0,0,0,.15);
+}
+[data-accent="chess"] .cr-avatar--dark { background: #403d39; color: #fff; box-shadow: inset 0 0 0 1px #5a5650; }
+[data-accent="chess"] .cr-row { padding: 7px 0; font-weight: 700; font-size: .9rem; }
+[data-accent="chess"] .cr-row small { display: block; color: var(--cr-muted); font-weight: 600; font-size: .7rem; }
+[data-accent="chess"] .cr-row--acc { padding: 10px 0 12px; border-bottom: 1px solid var(--cr-line); }
+[data-accent="chess"] .cr-row--acc .cr-box { font-size: 1.25rem; padding: 6px 0; }
+[data-accent="chess"] .cr-box {
+  display: block; text-align: center; padding: 4px 0; border-radius: 6px; font-weight: 800; font-variant-numeric: tabular-nums;
+  background: #fff; color: #312e2b;
+}
+[data-accent="chess"] .cr-box--dark { background: #403d39; color: #fff; box-shadow: inset 0 0 0 1px #5a5650; }
+[data-accent="chess"] .cr-table { width: 100%; border-collapse: collapse; margin: 6px 0; display: block; }
+[data-accent="chess"] .cr-table tbody { display: block; }
+[data-accent="chess"] .cr-table tr { padding: 3px 0; }
+[data-accent="chess"] .cr-table th { text-align: left; font-weight: 700; }
+[data-accent="chess"] .cr-table td { text-align: center; font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums; }
+[data-accent="chess"] .cr-table .move-mark { color: var(--move-text); font-size: .88rem; }
+[data-accent="chess"] .cr-table__row.is-empty { opacity: .5; }
+[data-accent="chess"] .cr-table__row--brilliant { --move-text: #26c2a3; }
+[data-accent="chess"] .cr-table__row--great { --move-text: #8db4d6; }
+[data-accent="chess"] .cr-table__row--best, [data-accent="chess"] .cr-table__row--excellent { --move-text: #95c45f; }
+[data-accent="chess"] .cr-table__row--good { --move-text: #a9c48e; }
+[data-accent="chess"] .cr-table__row--inaccuracy { --move-text: #f7c631; }
+[data-accent="chess"] .cr-table__row--mistake { --move-text: #ffa459; }
+[data-accent="chess"] .cr-table__row--blunder { --move-text: #ff6b5b; }
+[data-accent="chess"] .cr-table__row--skip { --move-text: #b5b1aa; }
+[data-accent="chess"] .cr-row--rating { border-top: 1px solid var(--cr-line); margin-top: 4px; padding-top: 10px; }
+[data-accent="chess"] .cr-phases { border-top: 1px solid var(--cr-line); margin-top: 6px; padding-top: 4px; }
+[data-accent="chess"] .cr-phase { display: grid; place-items: center; color: var(--cr-muted); }
+[data-accent="chess"] .cr-start {
+  display: block; width: 100%; margin-top: 14px; padding: 14px; border: 0; border-radius: 10px; cursor: pointer;
+  font: inherit; font-size: 1.15rem; font-weight: 800; color: #fff; background: #3f7d2c; box-shadow: inset 0 -4px 0 #2c5a1f;
+}
+[data-accent="chess"] .cr-start:hover { background: #458a30; }
+[data-accent="chess"] .cr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+[data-accent="chess"] .cr-actions .btn { flex: 1 1 auto; justify-content: center; --btn-fg: #fff; --btn-border: rgba(255,255,255,.28); --btn-bg: transparent; }
+[data-accent="chess"] .cr-actions .btn--primary { --btn-bg: linear-gradient(135deg, #f3d39b, #d6aa68); --btn-fg: #2a1a0c; --btn-border: transparent; box-shadow: none; }
+[data-accent="chess"] .cr :focus-visible { outline: 2px solid #95c45f; outline-offset: 2px; }
+
+/* Пошаговый обзор: слева вопрос хода, справа оценка и стрелки. */
+[data-accent="chess"] .cr-view__card {
+  position: relative; padding: 22px 24px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-md);
+}
+[data-accent="chess"] .cr-view__meta { margin: 0 0 6px; font-size: .78rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+[data-accent="chess"] .cr-view__q { margin: 0 44px 14px 0; font-size: 1.15rem; line-height: 1.35; }
+[data-accent="chess"] .cr-view__options { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+[data-accent="chess"] .cr-opt {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px;
+  border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); font-size: .94rem;
+}
+[data-accent="chess"] .cr-opt__n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); font-weight: 800; font-size: .8rem; }
+[data-accent="chess"] .cr-opt b { font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; }
+[data-accent="chess"] .cr-opt.is-ok { border-color: var(--ok); background: var(--ok-soft); }
+[data-accent="chess"] .cr-opt.is-ok b { color: var(--ok); }
+[data-accent="chess"] .cr-opt.is-missed { border: 1px dashed var(--ok); }
+[data-accent="chess"] .cr-opt.is-missed b { color: var(--ok); }
+[data-accent="chess"] .cr-opt.is-bad { border-color: var(--rose); background: var(--rose-soft); }
+[data-accent="chess"] .cr-opt.is-bad b { color: var(--rose); }
+[data-accent="chess"] .cr-view__best { margin: 12px 0 0; font-size: .92rem; color: var(--text-2); }
+[data-accent="chess"] .cr-step { padding: 6px 16px 16px; }
+[data-accent="chess"] .cr-step__mark { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--cr-line); }
+[data-accent="chess"] .cr-step__mark .move-mark { color: #fff; font-size: 1.05rem; gap: 10px; }
+[data-accent="chess"] .cr-step__mark .move-mark__icon { width: 34px; height: 34px; font-size: 1rem; }
+[data-accent="chess"] .cr-step__eval { padding: 3px 10px; border-radius: 6px; background: #fff; color: #312e2b; font-weight: 800; font-variant-numeric: tabular-nums; }
+[data-accent="chess"] .cr-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 14px; }
+[data-accent="chess"] .cr-nav button {
+  display: grid; place-items: center; padding: 11px 0; border: 0; border-radius: 8px; cursor: pointer; font-size: 1rem; color: #fff; background: #403d39; box-shadow: inset 0 -3px 0 rgba(0,0,0,.3);
+}
+[data-accent="chess"] .cr-nav button:hover:not([disabled]) { background: #4b4847; }
+[data-accent="chess"] .cr-nav button[disabled] { opacity: .4; cursor: default; }
+[data-accent="chess"] .cr-step__hint { margin: 10px 0 0; font-size: .76rem; color: var(--cr-muted); text-align: center; }
+[data-accent="chess"] .cr-back {
+  display: block; width: 100%; margin-top: 12px; padding: 10px; border-radius: 8px; cursor: pointer; font: inherit; font-weight: 700;
+  color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.28);
+}
+[data-accent="chess"] .cr-back:hover { background: rgba(255,255,255,.08); }
+@media (max-width: 520px) {
+  [data-accent="chess"] .cr-opt { grid-template-columns: 28px minmax(0, 1fr); row-gap: 2px; }
+  [data-accent="chess"] .cr-opt b { grid-column: 2; }
+  [data-accent="chess"] .cr-view__card .move-stamp { top: -12px; right: -6px; }
+  [data-accent="chess"] .cr-players, [data-accent="chess"] .cr-row, [data-accent="chess"] .cr-table tr { grid-template-columns: minmax(0, 1fr) 66px 66px; gap: 6px; }
+  [data-accent="chess"] .cr-summary { padding: 6px 12px 14px; }
+}
+@media (max-width: 900px) {
+  /* На телефоне панель (тренер и стрелки) — сразу под графиком, вопрос хода — под ней. */
+  [data-accent="chess"] .cr { grid-template-columns: minmax(0, 1fr); grid-template-areas: "graph" "panel" "view" "moves"; }
+  [data-accent="chess"] .cr__panel { position: static; }
+  [data-accent="chess"] .cr-graph { height: 110px; }
+  [data-accent="chess"] .cr-view__card { padding: 18px 16px; }
+}
 
 /* Экзамен: таймер в виде шахматных часов. */
 [data-accent="chess"] .runner__timer {

@@ -92,12 +92,13 @@
     return typeof document !== 'undefined' && document.documentElement.getAttribute('data-accent') === 'chess';
   }
 
-  function markHtml(move, compact) {
+  // compact — только значок (название для чтецов), short — короткое название («Лучший» вместо «Лучший ход»).
+  function markHtml(move, compact, short) {
     const m = MOVES[move];
     if (!m) return '';
     return '<span class="move-mark move-mark--' + move + (compact ? ' move-mark--compact' : '') + '" title="' + esc(m.label) + '">' +
       '<b class="move-mark__icon" aria-hidden="true">' + m.symbol + '</b>' +
-      (compact ? '<span class="visually-hidden">' + esc(m.label) + '</span>' : '<span class="move-mark__label">' + esc(m.label) + '</span>') +
+      (compact ? '<span class="visually-hidden">' + esc(m.label) + '</span>' : '<span class="move-mark__label">' + esc(short ? m.short : m.label) + '</span>') +
       '</span>';
   }
 
