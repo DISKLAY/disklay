@@ -876,7 +876,7 @@ img, svg { display: block; }
 }
 .dot:hover { border-color: var(--primary-border); color: var(--primary); }
 .dot.is-filled { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-strong); }
-[data-theme="dark"] .dot.is-filled { color: var(--primary); }
+[data-theme="dark"] .dot.is-filled:not(.is-current) { color: var(--primary); }
 .dot.is-current { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 
 .question {
