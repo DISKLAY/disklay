@@ -50,13 +50,14 @@ function functionsFetch(handlers, calls) {
  * @param {boolean} [options.seenTour] mark the first-visit tour as seen (default true)
  * @param {boolean} [options.seenSettingsHint] the one-time settings hint was already shown (default true)
  * @param {boolean} [options.seenGift] the New Year gift pop-up and dot were already seen (default true)
+ * @param {boolean} [options.seenNewAppearance] the red dot of the new appearance was already seen (default true)
  * @param {number} [options.now] fixed Date.now() for date-dependent features
  * @param {object} [options.functions] { 'medzo-study-sync': body => response, ... }
  * @param {boolean} [options.reducedMotion] matchMedia reports prefers-reduced-motion: reduce
  * @param {boolean} [options.offline] navigator.onLine is false at start (app.setOnline() changes it)
  */
 async function bootApp(options = {}) {
-  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, seenGift = true, now, functions = {}, offline = false, reducedMotion = false } = options;
+  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, seenGift = true, seenNewAppearance = true, now, functions = {}, offline = false, reducedMotion = false } = options;
   let onLine = !offline;
   const errors = [], calls = [];
   let reloadRequested = false;
@@ -79,6 +80,7 @@ async function bootApp(options = {}) {
       if (seenTour) window.localStorage.setItem('medzo-tour-seen-v1', '1');
       if (seenSettingsHint) window.localStorage.setItem('medzo-settings-tip-v1', 'hint');
       if (seenGift) window.localStorage.setItem('medzo-newyear-gift-v1', 'seen');
+      if (seenNewAppearance) window.localStorage.setItem('medzo-new-appearance-v1', 'chess');
       if (now !== undefined) window.Date.now = () => now;
       for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
       const small = /max-width:\s*(\d+)px/;
