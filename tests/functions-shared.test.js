@@ -83,10 +83,39 @@ test('verifySession не принимает чужой тип аккаунта, 
   assert.equal((await Sync.verifySession(noSid, e, now, { types: ['telegram'], legacyWithoutSid: true })).sid, null);
 });
 
-test('ключ клиента для лимитов — хэш первого адреса из x-forwarded-for', async () => {
-  const a = await Sync.clientKey(new Request('https://e.test', { headers: { 'x-forwarded-for': '203.0.113.5, 10.0.0.1' } }));
-  const b = await Sync.clientKey(new Request('https://e.test', { headers: { 'x-forwarded-for': '203.0.113.5' } }));
-  const c = await Sync.clientKey(new Request('https://e.test', { headers: { 'x-forwarded-for': '198.51.100.7' } }));
-  assert.match(a, /^[0-9a-f]{32}$/); assert.equal(a, b); assert.notEqual(a, c);
-  assert.ok(!a.includes('203'));
+test('ключ клиента для лимитов: cf-connecting-ip важнее подделываемого x-forwarded-for', async () => {
+  const key = (headers) => Sync.clientKey(new Request('https://e.test', { headers }));
+  const real = await key({ 'cf-connecting-ip': '203.0.113.5', 'x-forwarded-for': '203.0.113.5' });
+  assert.match(real, /^[0-9a-f]{32}$/);
+  assert.ok(!real.includes('203'), 'хранится только хэш');
+  // Подмена первого адреса x-forwarded-for больше не даёт новый лимит.
+  for (const spoofed of ['198.51.100.1', '198.51.100.2, 203.0.113.5', '10.0.0.' + Math.floor(Math.random() * 250)]) {
+    assert.equal(await key({ 'cf-connecting-ip': '203.0.113.5', 'x-forwarded-for': spoofed }), real, spoofed);
+  }
+  assert.notEqual(await key({ 'cf-connecting-ip': '198.51.100.7' }), real);
+  // Для IPv4 ключ тот же, что и до исправления: счётчики при выкладке не сбрасываются.
+  assert.equal(real, (await Sync.sha256Hex('medzo-client/v1:203.0.113.5')).slice(0, 32));
+  // Без cf-connecting-ip — как раньше: первый адрес x-forwarded-for, затем x-real-ip.
+  assert.equal(await key({ 'x-forwarded-for': '203.0.113.5, 10.0.0.1' }), real);
+  assert.equal(await key({ 'x-real-ip': '203.0.113.5' }), real);
+  assert.equal(await key({ 'cf-connecting-ip': 'not-an-ip', 'x-forwarded-for': '203.0.113.5' }), real, 'испорченный cf — запасной путь');
+  assert.equal(Sync.clientIp(new Request('https://e.test')), 'unknown');
+});
+
+test('адрес клиента: IPv6 по сети /64, IPv4 в IPv6 — как IPv4, мусор отбрасывается', () => {
+  const ip = Sync.parseIp;
+  assert.equal(ip('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), '2001:db8:1:2::/64');
+  assert.equal(ip('2001:DB8:1:2::1'), '2001:db8:1:2::/64', 'регистр и сокращение ::');
+  assert.equal(ip('2001:0db8:0001:0002:0:0:0:ffff'), '2001:db8:1:2::/64', 'ведущие нули');
+  assert.equal(ip('2001:db8::'), '2001:db8:0:0::/64');
+  assert.equal(ip('::1'), '0:0:0:0::/64');
+  assert.equal(ip('[2001:db8:1:2::5]:443'), '2001:db8:1:2::/64', 'в скобках с портом');
+  assert.equal(ip('fe80::1%eth0'), 'fe80:0:0:0::/64', 'зона интерфейса');
+  assert.equal(ip('::ffff:203.0.113.5'), '203.0.113.5');
+  assert.equal(ip('::ffff:cb00:7105'), '203.0.113.5');
+  assert.equal(ip(' 203.0.113.5 '), '203.0.113.5');
+  assert.equal(ip('203.0.113.5:8080'), '203.0.113.5', 'порт');
+  for (const junk of ['', null, 'unknown', '256.1.1.1', '1.2.3', '1:2:3:4:5:6:7:8:9', '1::2::3', 'g::1', '2001:db8::1.2.3.999', 'x'.repeat(100), '<script>']) {
+    assert.equal(ip(junk), null, String(junk));
+  }
 });
