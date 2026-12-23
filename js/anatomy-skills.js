@@ -1,11 +1,12 @@
-/* Независимая самооценка практических навыков первого коллоквиума. */
+/* Независимая самооценка практических навыков. Один движок на несколько
+   списков: engine(data, KEY) — 1 коллоквиум (остеология, AnatomySkills) и
+   3 коллоквиум (спланхнология, см. AT.loadSplanchnologySkills в app.js). */
 (function () {
   'use strict';
-  const data=window.AnatomySkillsData;
-  const KEY='anatomy-practical-skills-1-v1';
+  const scopes=['all','unseen','again','favorites'];
+  function engine(data,KEY){
   const byId=Object.fromEntries(data.items.map(item=>[item.id,item]));
   const groups=new Set(data.groups.map(g=>g.id));
-  const scopes=['all','unseen','again','favorites'];
   function create(store,random) {
     random=random||Math.random;
     const state={group:'all',scope:'all',limit:10,sequence:'random',favorites:{},stats:{},notes:{},session:null};
@@ -62,5 +63,8 @@
     function reset(){state.stats={};state.session=null;save();} // notes and favorites survive
     return {state,pool,setOptions,start,startSection,current,mark,navigate,finish,resume,hint,favorite,note,reset,storageFailed:()=>failed};
   }
-  window.AnatomySkills={data,byId,KEY,create};
+  return {data,byId,KEY,create};
+  }
+  window.MedzoSkillsEngine=engine;
+  if(window.AnatomySkillsData)window.AnatomySkills=engine(window.AnatomySkillsData,'anatomy-practical-skills-1-v1');
 })();

@@ -76,6 +76,10 @@
 .ps-favorite.is-active { color:#b77905; background:var(--warn-soft); }
 .ps-term { font-size:clamp(1.55rem,3vw,2.35rem); margin:14px 0; overflow-wrap:anywhere; }
 .ps-term:focus { outline:none; }
+/* Русское название под латынью (навыки 3 коллоквиума). */
+.ps-term-ru { display:block; margin:-6px 0 14px; color:var(--text-2, var(--muted)); font-size:clamp(1rem,1.6vw,1.18rem); font-weight:500; overflow-wrap:anywhere; }
+.ps-list-item__text { display:grid; gap:1px; min-width:0; }
+.ps-list-item__ru, .ps-summary-item__ru { color:var(--text-2, var(--muted)); font-size:.8rem; font-weight:400; }
 .ps-hint { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin:22px 0; color:var(--text-2); }
 .ps-hint__button { display:inline-flex; gap:8px; align-items:center; padding:9px 13px; border:1px solid var(--primary-border); border-radius:10px; background:var(--primary-soft); color:var(--primary); font-weight:700; font-size:.84rem; cursor:pointer; }
 .ps-review { border-top:1px solid var(--border); padding-top:20px; }

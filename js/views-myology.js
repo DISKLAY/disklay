@@ -97,6 +97,8 @@
       '<h1 tabindex="-1" class="ps-term" lang="la">' + esc(item.latin) + '</h1>' +
       (s.index === 0 && !coarsePointer ? '<p class="ps-prompt kbd-hint"><kbd>1</kbd> знаю · <kbd>2</kbd> повторить · <kbd>H</kbd> подсказка · <kbd>←</kbd> <kbd>→</kbd> листать</p>' : '') +
       '<div class="ps-hint">' + hintContent(item, showHint) + '</div>' +
+      // Фото с меткой (js/myology-atlas-view.js), если снимок есть.
+      (window.MedzoMyologyAtlasView ? window.MedzoMyologyAtlasView.html(item.id) : '') +
       '<div class="ps-review">' + markButtons(status) + '</div>' +
       '<details class="ps-notes"><summary>Заметка</summary><label class="visually-hidden" for="ps-note">Заметка к навыку</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">' + esc(game.state.notes[item.id] || '') + '</textarea></details>' +
       '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev" aria-label="Назад"' + (s.index === 0 ? ' disabled' : '') + '><span class="ps-pagination__arrow" aria-hidden="true">←</span><span class="btn-text"> Назад</span></button><button type="button" class="btn btn--primary" data-ps="' + (s.index === s.order.length - 1 ? 'finish"' : 'next" aria-label="Далее"') + '>' + (s.index === s.order.length - 1 ? 'К итогам' : '<span class="btn-text">Далее </span><span class="ps-pagination__arrow" aria-hidden="true">→</span>') + '</button></div></article>';
@@ -253,6 +255,10 @@
         }
       }
       if (section === 'skills' && screen === 'setup') syncSearch(view);
+      if (section === 'skills' && screen === 'run' && window.MedzoMyologyAtlasView) {
+        const unmountAtlas = window.MedzoMyologyAtlasView.mount(view);
+        if (AT.onCleanup) AT.onCleanup(unmountAtlas);
+      }
       async function start(sectionId) {
         const s = game.state.session;
         if (s && !s.finished) { const ok = await AT.ui.confirmDialog({ title: 'Начать новую подборку?', text: 'Текущая подборка будет заменена. Уже выставленные оценки и избранное сохранятся.', confirm: 'Начать' }); if (!ok) return; }
@@ -284,6 +290,7 @@
         else if (action === 'favorite' || action === 'hint' || action === 'mark') {
           if (action === 'favorite') game.favorite(Number(btn.dataset.id)); else if (action === 'hint') game.hint(); else game.mark(btn.dataset.value);
           patchCard(view, action); warn();
+          if (action === 'mark' && window.MedzoMyologyAtlasView) window.MedzoMyologyAtlasView.reveal(view);
           if (action === 'hint') view.querySelector('[data-ps-hint-result]')?.focus({ preventScroll: true });
           else if (action === 'favorite') announce(view, game.state.favorites[btn.dataset.id] ? 'Добавлено в избранное' : 'Убрано из избранного');
           else { announce(view, btn.dataset.value === 'known' ? 'Отмечено: знаю и покажу' : 'Отмечено: повторить'); view.querySelector('[data-ps="next"], [data-ps="finish"]')?.focus({ preventScroll: true }); }

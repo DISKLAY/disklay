@@ -36,6 +36,11 @@
         badge: '2', title: 'Навыки миологии', subtitle: '2 коллоквиум',
         text: 'Мышцы, фасции и топография: подсказки, избранное и самооценка.',
         href: '#/anatomy-skills?colloquium=2&from=theory'
+      },
+      {
+        badge: '3', title: 'Навыки спланхнологии', subtitle: '3 коллоквиум',
+        text: 'Внутренние органы: 291 навык, латынь с русским названием, самооценка.',
+        href: '#/anatomy-skills?colloquium=3&from=theory'
       }
     ],
     cards: [

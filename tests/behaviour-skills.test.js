@@ -124,3 +124,24 @@ for (const bank of BANKS) {
     } finally { app.close(); }
   });
 }
+
+test('навыки 3 коллоквиума: латынь с русским названием, свой ключ, без облачной синхронизации', async () => {
+  const app = await bootApp({ hash: '#/anatomy-skills', storage: { 'anatomy-colloquium-selected': '3' } });
+  try {
+    await app.waitFor(() => app.$('[data-ps="start"]:not([disabled])'), { message: 'кнопка «Начать»' });
+    assert.match(app.text('.ps-stats'), /\/ 291/);
+    assert.match(app.text('.ps-catalog'), /Vestibulum oris\s*Преддверие рта/);
+    const original = app.window.MedzoStudySync.changed;
+    let sync = 0;
+    app.window.MedzoStudySync.changed = (...args) => { sync++; return original.apply(app.window.MedzoStudySync, args); };
+    app.click('[data-ps="start"]');
+    await app.waitFor(() => app.$('.ps-card [data-ps="mark"]'), { message: 'карточка навыка' });
+    assert.ok(app.text('.ps-term-ru').length > 2, 'русское название на карточке');
+    app.click('[data-ps="mark"][data-value="known"]');
+    const id = app.$('[data-ps="favorite"]').dataset.id;
+    assert.equal(saved(app, 'anatomy-practical-skills-3-v1').session.answers[id], 'known');
+    assert.equal(app.window.localStorage.getItem('anatomy-practical-skills-1-v1'), null, 'остеология не тронута');
+    assert.equal(sync, 0, 'ключа нет на сервере — синхронизацию не дёргаем');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});

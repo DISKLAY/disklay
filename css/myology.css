@@ -47,3 +47,36 @@
 .myo-table__row dd { margin: 4px 0 0; color: var(--text-2); }
 /* Сверка с рисунками вариантов в тренажёре */
 @media (max-width: 700px) { .myo-head { padding-top: 10px; } .myo-figure { margin: 12px 0; } }
+/* Фото с меткой в карточке навыка (js/myology-atlas-view.js) */
+.myo-atlas { margin: 14px 0 4px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2, rgba(127, 127, 127, .05)); }
+.myo-atlas__intro { display: flex; align-items: center; gap: 8px; }
+.myo-atlas__intro p { margin: 0; color: var(--text-2); font-size: .9rem; }
+.myo-atlas__badge { color: #e5484d; font-size: .7rem; line-height: 1; }
+.myo-atlas__start { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.myo-atlas__modes { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.myo-atlas__mode, .myo-atlas__tab { min-height: 34px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--r-full, 999px); background: var(--surface, transparent); color: var(--text-2); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; }
+.myo-atlas__mode.is-active, .myo-atlas__tab.is-active { border-color: var(--primary); color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.myo-atlas__close { margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.myo-atlas__close:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.myo-atlas__tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.myo-atlas__scene { position: relative; height: clamp(240px, 46vh, 440px); overflow: hidden; border-radius: 12px; background: #0f1114; user-select: none; -webkit-user-select: none; }
+.myo-atlas__scene.is-pannable { cursor: grab; touch-action: none; }
+.myo-atlas__scene.is-pannable:active { cursor: grabbing; }
+.myo-atlas__scene img { position: absolute; top: 0; left: 0; max-width: none; height: auto; transform-origin: 0 0; pointer-events: none; }
+.myo-atlas__dots { position: absolute; inset: 0; pointer-events: none; }
+/* Кружок-метка: яркое кольцо с тёмной обводкой виден и на светлом планшете, и на тёмном препарате. */
+.myo-atlas__dot { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border: 3px solid #ff3b47; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(0, 0, 0, .35); animation: myo-atlas-pulse 1.6s ease-out 2; }
+.myo-atlas__dot.is-approx { width: 54px; height: 54px; margin: -27px 0 0 -27px; border-style: dashed; border-color: #ffd23f; }
+@keyframes myo-atlas-pulse { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(.92); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .myo-atlas__dot { animation: none; } }
+.myo-atlas__tag { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); padding: 4px 9px; border-radius: 999px; background: rgba(0, 0, 0, .62); color: #fff; font-size: .76rem; font-weight: 600; pointer-events: none; }
+.myo-atlas__zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, .55); }
+.myo-atlas__zoom button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; }
+.myo-atlas__zoom button:hover, .myo-atlas__zoom button:focus-visible { background: rgba(255, 255, 255, .18); outline: none; }
+.myo-atlas__answer, .myo-atlas__ask { margin-top: 10px; }
+.myo-atlas__ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.myo-atlas__ask p, .myo-atlas__name, .myo-atlas__tip, .myo-atlas__note { margin: 0; font-size: .9rem; line-height: 1.5; }
+.myo-atlas__ask p, .myo-atlas__tip { color: var(--text-2); }
+.myo-atlas__tip { margin-top: 6px; }
+.myo-atlas__note { margin-top: 4px; color: var(--muted); font-size: .8rem; }
+@media (max-width: 700px) { .myo-atlas { padding: 10px; margin-left: -4px; margin-right: -4px; } .myo-atlas__scene { height: clamp(220px, 42vh, 360px); } }

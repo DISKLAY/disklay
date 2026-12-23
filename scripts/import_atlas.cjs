@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+/* Импорт снимков и координат меток для навыков миологии.
+
+   node scripts/import_atlas.cjs /путь/к/папке-атласа   (data.js + media/)
+
+   Берём только то, что нужно навыкам 2 коллоквиума: для каждой структуры атласа —
+   изображения с координатами метки (data.js → A), плюс данные билетов (T) на будущее
+   для раздела «Билеты». Видео (v*.mp4) и фото билетов (t*.webp) не копируются.
+   Результат: js/myology-atlas-data.js и assets/anatomy/myology/atlas/*.webp. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const src = process.argv[2];
+if (!src || !fs.existsSync(path.join(src, 'data.js'))) {
+  console.error('Укажите путь к папке атласа (data.js и media/)');
+  process.exit(1);
+}
+const root = path.resolve(__dirname, '..');
+const { A, T } = new Function(fs.readFileSync(path.join(src, 'data.js'), 'utf8') + ';return {A,T}')();
+
+global.window = {};
+require(path.join(root, 'js/myology-data.js'));
+const skills = window.MedzoMyologyData.skills;
+
+// Сравнение латыни: регистр, точки, скобки и порядок «m./mm.» не важны.
+const norm = s => s.toLowerCase().replace(/\(.*?\)/g, ' ').replace(/\bmm?\.\s*/g, '').replace(/[^a-z]+/g, ' ').trim();
+const byLatin = new Map();
+for (const skill of skills) {
+  const key = norm(skill.latin);
+  if (!byLatin.has(key)) byLatin.set(key, skill.id);
+}
+
+/* Структуры, у которых латынь в атласе и в нашем списке записана по-разному
+   (или в списке навыков одна позиция на несколько мышц). Сверено вручную. */
+const MANUAL = {
+  ocu: [4, 5], col: [28], rhmin: [41], rhmaj: [41], lum: [196], cost: [66], dia: [65],
+  ax: [197], bicl: [89], tria: [92], tric: [92], trm: [92], rad: [200], wrist: [205],
+  sol: [153], pb: [150], plg: [149], tg: [151, 152]
+};
+// В нашем списке навыков 2 коллоквиума этих мышц нет.
+const SKIP = new Set(['sho', 'sar']);
+
+/* Дополнительные точки для меток с несколькими номерами (как в app.js атласа). */
+const EXTRA = {
+  'p3|3,2': [[198 / 480, 156 / 676]],
+  'p5|12,11': [[313 / 496, 322 / 666]],
+  'p18|6,5,7': [[100 / 391, 135 / 676], [128 / 391, 249 / 676]],
+  'p24|8,7,9': [[396 / 844, 453 / 2048], [410 / 844, 675 / 2048]]
+};
+const round = n => Math.round(n * 100000) / 100000;
+
+const structures = {}, bySkill = {}, used = new Set(), unmatched = [];
+for (const [key, item] of Object.entries(A)) {
+  const pics = item.pics.map(([file, x, y, sw, tag]) => {
+    const pic = [file, round(x), round(y), round(sw), String(tag)];
+    const extra = EXTRA[file + '|' + tag];
+    if (extra) pic.push(extra.map(([px, py]) => [round(px), round(py)]));
+    used.add(file);
+    return pic;
+  });
+  structures[key] = { l: item.l, r: item.r, t: item.t, g: item.g, pics };
+  if (SKIP.has(key)) continue;
+  const ids = MANUAL[key] || (byLatin.has(norm(item.l)) ? [byLatin.get(norm(item.l))] : null);
+  if (!ids) { unmatched.push(key + ' ' + item.l); continue; }
+  for (const id of ids) (bySkill[id] = bySkill[id] || []).push(key);
+}
+if (unmatched.length) {
+  console.error('Нет соответствия в навыках:\n  ' + unmatched.join('\n  '));
+  process.exit(1);
+}
+for (const ticket of Object.values(T)) for (const key of ticket) {
+  if (!structures[key]) { console.error('Билет ссылается на неизвестную структуру ' + key); process.exit(1); }
+}
+
+const out = path.join(root, 'assets/anatomy/myology/atlas');
+fs.mkdirSync(out, { recursive: true });
+for (const name of fs.readdirSync(out)) if (name.endsWith('.webp')) fs.unlinkSync(path.join(out, name));
+let bytes = 0;
+for (const file of [...used].sort()) {
+  const from = path.join(src, 'media', file + '.webp');
+  if (!fs.existsSync(from)) { console.error('Нет файла ' + from); process.exit(1); }
+  fs.copyFileSync(from, path.join(out, file + '.webp'));
+  bytes += fs.statSync(from).size;
+}
+
+const data = {
+  base: 'assets/anatomy/myology/atlas/',
+  regions: ['Голова', 'Шея', 'Туловище', 'Верхняя конечность', 'Нижняя конечность'],
+  // Навык 2 коллоквиума (id из myology-data.js) → структуры атласа.
+  skills: bySkill,
+  // pics: [файл, x, y, доля ширины структуры, номер на планшете | '~' примерно | '-', доп. точки?]
+  structures,
+  // Билеты 2 коллоквиума: 10 структур атласа на билет — для будущего раздела «Билеты».
+  tickets: T,
+  // Пункты билетов «номер.позиция», прочитанные с фото предположительно.
+  dubious: ['13.7', '15.7', '26.6', '26.8', '26.9', '28.6']
+};
+const banner = '/* Сгенерировано scripts/import_atlas.cjs — не править вручную. */\n';
+fs.writeFileSync(path.join(root, 'js/myology-atlas-data.js'), banner + 'window.MedzoMyologyAtlas = ' + JSON.stringify(data) + ';\n');
+console.log('структур: ' + Object.keys(structures).length + ', навыков с фото: ' + Object.keys(bySkill).length +
+  ', изображений: ' + used.size + ' (' + (bytes / 1048576).toFixed(1) + ' МБ), билетов: ' + Object.keys(T).length);
+process.exit(0);
