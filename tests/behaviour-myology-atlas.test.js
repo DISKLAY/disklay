@@ -56,6 +56,12 @@ test('данные атласа: все снимки на месте, навык
     assert.ok(fs.existsSync(path.join(root, atlas.base, overlay + '.webp')));
     assert.match(myo.MedzoMyologyData.skills.find((s) => String(s.id) === id).hint, edge);
   }
+  // Сонный треугольник: вместо примерной точки — обведённый треугольник на p3.
+  const car = atlas.structures.car.pics[0];
+  assert.equal(car[0], 'p3');
+  assert.equal(car[4], '-', 'метка точная, не «примерно»');
+  assert.equal(car[6].length, 3, 'три вершины');
+  assert.deepEqual(atlas.skills['171'], ['car']);
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });

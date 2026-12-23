@@ -49,6 +49,12 @@ const EXTRA = {
   'p24|8,7,9': [[396 / 844, 453 / 2048], [410 / 844, 675 / 2048]]
 };
 const round = n => Math.round(n * 100000) / 100000;
+/* Метки атласа, заменённые своими (ключ структуры и билеты не меняются).
+   car — сонный треугольник на p3: контур снят с образца пользователя, где треугольник
+   обведён зелёным на фото той же модели (масштаб 0,592 и сдвиг найдены сравнением фрагментов). */
+const PIC_FIX = {
+  car: [['p3', 0.53264, 0.31657, 0.71517, '-', [], [[0.37699, 0.23742], [0.64419, 0.24869], [0.57673, 0.46359]]]]
+};
 
 const structures = {}, bySkill = {}, used = new Set(), unmatched = [];
 for (const [key, item] of Object.entries(A)) {
@@ -59,6 +65,8 @@ for (const [key, item] of Object.entries(A)) {
     used.add(file);
     return pic;
   });
+  if (PIC_FIX[key]) pics.splice(0, pics.length, ...PIC_FIX[key].map(([file, x, y, sw, tag, extra, poly]) =>
+    [file, round(x), round(y), round(sw), tag, extra, poly.map(([px, py]) => [round(px), round(py)])]));
   structures[key] = { l: item.l, r: item.r, t: item.t, g: item.g, pics };
   if (SKIP.has(key)) continue;
   const ids = MANUAL[key] || (byLatin.has(norm(item.l)) ? [byLatin.get(norm(item.l))] : null);
