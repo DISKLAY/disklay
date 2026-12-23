@@ -45,6 +45,10 @@ test('данные атласа: все снимки на месте, навык
   const fil13 = atlas.skills['194'].flatMap((key) => atlas.structures[key].pics).find((pic) => pic[0] === 'd3');
   assert.ok(fil13 && fil13[4] === '13', 'второй рисунок 194: № 13');
   assert.match(myo.MedzoMyologyData.skills.find((s) => s.id === 194).hint, /глубокого \(внутреннего\) пахового кольца/);
+  // Латеральная ножка поверхностного пахового кольца — обведённая область на d4.
+  const crl = atlas.skills['189'].flatMap((key) => atlas.structures[key].pics).find((pic) => pic[0] === 'd4');
+  assert.ok(crl && Array.isArray(crl[6]) && crl[6].length > 10, 'у 189 область вместо кружка');
+  assert.ok(crl[6].every(([x, y]) => x > 0.3 && x < 0.6 && y > 0.35 && y < 0.7), 'контур в районе пахового кольца');
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });
@@ -111,4 +115,24 @@ test('снимки навыка: метки в долях картинки и п
   }
   const zoom = fs.readFileSync(path.join(root, 'js/image-zoom.js'), 'utf8');
   assert.match(zoom, /markButton\.hidden = !marks\.length;\s*setMarks\(false\);/, 'каждая картинка открывается со скрытой меткой');
+});
+
+test('область-метка: SVG в долях картинки внутри сцены, скрыта до «Показать метку»', async () => {
+  const app = await bootApp({ hash: '#/theory' });
+  try {
+    const poly = [[0.2, 0.2], [0.6, 0.25], [0.5, 0.7]];
+    app.window.MedzoImageZoom.open([{ src: 'assets/anatomy/myology/atlas/d4.webp', marks: [{ x: 0.43, y: 0.38, poly }], caption: 'найдите', markCaption: 'ответ' }], 0);
+    const dialog = app.$('dialog.img-viewer');
+    const svg = app.$('.img-viewer__stage .img-viewer__marks svg.img-viewer__area');
+    assert.ok(svg, 'область внутри сцены');
+    assert.equal(svg.getAttribute('viewBox'), '0 0 1 1');
+    assert.equal(svg.getAttribute('preserveAspectRatio'), 'none');
+    assert.equal(app.$('.img-viewer__area-line').getAttribute('points'), '0.2,0.2 0.6,0.25 0.5,0.7');
+    assert.equal(app.$('.img-viewer__mark'), null, 'кружка нет');
+    assert.ok(!dialog.classList.contains('show-marks'));
+    app.click('[data-iv="marks"]');
+    assert.ok(dialog.classList.contains('show-marks'));
+    assert.equal(app.text('[data-iv-caption]'), 'ответ');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
 });

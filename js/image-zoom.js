@@ -6,7 +6,8 @@
    • кнопки −/+/«Вписать», счётчик и листание, если рисунков на странице
      несколько (стрелки на экране, клавиши ← →, свайп при 100 %);
    • закрытие — крестик, Esc или клик по фону;
-   • метки: у элемента open([{ src, marks: [{ x, y, approx }], markCaption }])
+   • метки: у элемента open([{ src, marks: [{ x, y, approx } | { x, y, poly: [[x, y], …] }], markCaption }])
+     (poly — обведённая область, x/y — её центр для прокрутки)
      появляется кнопка «Показать метку» (клавиша M). Метка скрыта, пока её не
      попросили; координаты — доли картинки, слой меток лежит внутри сцены и
      масштабируется вместе с ней, без пересчёта при каждом движении.
@@ -157,7 +158,16 @@
       next.disabled = index === items.length - 1;
       // Метки каждой картинки снова скрыты: сначала найти самому.
       const marks = Array.isArray(item.marks) ? item.marks.filter(m => m && isFinite(m.x) && isFinite(m.y)) : [];
-      markLayer.innerHTML = marks.map(m => '<i class="img-viewer__mark' + (m.approx ? ' is-approx' : '') + '" style="left:' + (clamp(m.x, 0, 1) * 100) + '%;top:' + (clamp(m.y, 0, 1) * 100) + '%"></i>').join('');
+      markLayer.innerHTML = marks.map(m => {
+        if (Array.isArray(m.poly) && m.poly.length > 2) {
+          // Область: SVG в долях картинки, растянут на всю сцену; толщина линии не масштабируется.
+          const points = m.poly.map(([px, py]) => clamp(Number(px), 0, 1) + ',' + clamp(Number(py), 0, 1)).join(' ');
+          return '<svg class="img-viewer__area" viewBox="0 0 1 1" preserveAspectRatio="none" focusable="false">' +
+            '<polygon class="img-viewer__area-halo" points="' + points + '" vector-effect="non-scaling-stroke"></polygon>' +
+            '<polygon class="img-viewer__area-line" points="' + points + '" vector-effect="non-scaling-stroke"></polygon></svg>';
+        }
+        return '<i class="img-viewer__mark' + (m.approx ? ' is-approx' : '') + '" style="left:' + (clamp(m.x, 0, 1) * 100) + '%;top:' + (clamp(m.y, 0, 1) * 100) + '%"></i>';
+      }).join('');
       markButton.hidden = !marks.length;
       setMarks(false);
       image.alt = item.alt || item.caption || 'Увеличенное изображение';
@@ -180,7 +190,7 @@
     /* Открытая метка вне видимой части приближенной картинки — один раз
        прокручиваем к ней. */
     function revealMark() {
-      const mark = markLayer.querySelector('.img-viewer__mark');
+      const mark = markLayer.querySelector('.img-viewer__mark, .img-viewer__area');
       if (!mark || scale <= 1) return;
       const m = items[index].marks[0], width = fitWidth * scale, height = fitHeight * scale;
       viewport.scrollLeft = clamp(m.x * width - viewport.clientWidth / 2, 0, Math.max(0, width - viewport.clientWidth));

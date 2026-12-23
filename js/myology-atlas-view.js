@@ -34,8 +34,11 @@
   /** Элементы для MedzoImageZoom.open: снимок, метки в долях, подпись до и после. */
   function items(id) {
     return picsFor(id).map(({ structure, pic }) => {
-      const [file, x, y, , tag, extra] = pic, approx = tag === '~';
-      const marks = [[x, y]].concat(extra || []).map(([mx, my]) => ({ x: mx, y: my, approx }));
+      const [file, x, y, , tag, extra, poly] = pic, approx = tag === '~';
+      // pic[6] — обведённая область вместо кружка (x, y — её центр).
+      const marks = Array.isArray(poly) && poly.length > 2
+        ? [{ x, y, poly }]
+        : [[x, y]].concat(extra || []).map(([mx, my]) => ({ x: mx, y: my, approx }));
       const tip = structure.t ? ' ' + (approx ? 'По ориентирам: ' : 'Как найти: ') + structure.t : '';
       return {
         src: atlas.base + file + '.webp',
