@@ -35,8 +35,11 @@
   function items(id) {
     return picsFor(id).map(({ structure, pic }) => {
       const [file, x, y, , tag, extra, poly] = pic, approx = tag === '~';
-      // pic[6] — обведённая область вместо кружка (x, y — её центр).
-      const marks = Array.isArray(poly) && poly.length > 2
+      // pic[6] — обведённая область вместо кружка (x, y — её центр) или имя файла-наложения
+      // с нарисованными линиями (тот же размер, что у снимка).
+      const marks = typeof poly === 'string' && poly
+        ? [{ x, y, overlay: atlas.base + poly + '.webp' }]
+        : Array.isArray(poly) && poly.length > 2
         ? [{ x, y, poly }]
         : [[x, y]].concat(extra || []).map(([mx, my]) => ({ x: mx, y: my, approx }));
       const tip = structure.t ? ' ' + (approx ? 'По ориентирам: ' : 'Как найти: ') + structure.t : '';

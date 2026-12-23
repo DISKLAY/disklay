@@ -49,6 +49,13 @@ test('данные атласа: все снимки на месте, навык
   const crl = atlas.skills['189'].flatMap((key) => atlas.structures[key].pics).find((pic) => pic[0] === 'd4');
   assert.ok(crl && Array.isArray(crl[6]) && crl[6].length > 10, 'у 189 область вместо кружка');
   assert.ok(crl[6].every(([x, y]) => x > 0.3 && x < 0.6 && y > 0.35 && y < 0.7), 'контур в районе пахового кольца');
+  // Подошвенные борозды — линии-наложения на d5, подсказки с границами.
+  for (const [id, overlay, edge] of [['221', 'd5-m1', /медиально — мышца, отводящая большой палец/], ['222', 'd5-m2', /латерально — мышца, отводящая мизинец/]]) {
+    const pic = atlas.skills[id].flatMap((key) => atlas.structures[key].pics).find((p) => p[0] === 'd5');
+    assert.equal(pic && pic[6], overlay, 'навык ' + id + ': наложение ' + overlay);
+    assert.ok(fs.existsSync(path.join(root, atlas.base, overlay + '.webp')));
+    assert.match(myo.MedzoMyologyData.skills.find((s) => String(s.id) === id).hint, edge);
+  }
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });
@@ -133,6 +140,21 @@ test('область-метка: SVG в долях картинки внутри
     app.click('[data-iv="marks"]');
     assert.ok(dialog.classList.contains('show-marks'));
     assert.equal(app.text('[data-iv-caption]'), 'ответ');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('метка-наложение: прозрачная картинка поверх снимка, того же размера, скрыта до «Показать метку»', async () => {
+  const app = await bootApp({ hash: '#/theory' });
+  try {
+    app.window.MedzoImageZoom.open([{ src: 'assets/anatomy/myology/atlas/d5.webp', marks: [{ x: 0.34, y: 0.41, overlay: 'assets/anatomy/myology/atlas/d5-m1.webp' }], caption: 'найдите', markCaption: 'ответ' }], 0);
+    const overlay = app.$('.img-viewer__stage .img-viewer__marks img.img-viewer__overlay');
+    assert.ok(overlay, 'наложение внутри сцены');
+    assert.equal(overlay.getAttribute('src'), 'assets/anatomy/myology/atlas/d5-m1.webp');
+    assert.equal(app.$('.img-viewer__stage img').getAttribute('src'), 'assets/anatomy/myology/atlas/d5.webp', 'основной снимок — первый');
+    assert.ok(!app.$('dialog.img-viewer').classList.contains('show-marks'));
+    app.click('[data-iv="marks"]');
+    assert.ok(app.$('dialog.img-viewer').classList.contains('show-marks'));
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
