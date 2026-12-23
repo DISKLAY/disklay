@@ -103,6 +103,14 @@ test('данные атласа: все снимки на месте, навык
   const subp = atlas.structures.subp.pics[0];
   assert.deepEqual([subp[0], subp[4], subp[6].length], ['d6', 'III', 3]);
   assert.ok(fs.existsSync(path.join(root, atlas.base, 'd6.webp')));
+  // Паховый канал: видимое отверстие + скрытая часть; кольцо и медиальная ножка — области.
+  const ing = atlas.structures.ing.pics[0];
+  assert.deepEqual([ing[0], ing[4], ing[7].length], ['p18', '-', 3]);
+  assert.ok(ing[6].length > 8);
+  assert.deepEqual([atlas.structures.ring.pics[0][0], atlas.structures.ring.pics[0][4]], ['p18', '12']);
+  assert.ok(atlas.structures.ring.pics[0][6].length > 8);
+  assert.deepEqual(atlas.skills['188'], ['crm']);
+  assert.equal(atlas.structures.crm.pics[0][0], 'd4');
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });
