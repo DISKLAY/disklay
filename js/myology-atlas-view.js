@@ -34,13 +34,14 @@
   /** Элементы для MedzoImageZoom.open: снимок, метки в долях, подпись до и после. */
   function items(id) {
     return picsFor(id).map(({ structure, pic }) => {
-      const [file, x, y, , tag, extra, poly] = pic, approx = tag === '~';
+      const [file, x, y, , tag, extra, poly, hidden] = pic, approx = tag === '~';
       // pic[6] — вместо кружка обведённая область [[x, y], …] (x, y — её центр)
       // или набор линий [[[x, y], …], …] (края мышц вдоль борозды).
       const marks = Array.isArray(poly) && Array.isArray(poly[0]) && Array.isArray(poly[0][0])
         ? [{ x, y, lines: poly }]
         : Array.isArray(poly) && poly.length > 2
-        ? [{ x, y, poly }]
+        // pic[7] — часть области, закрытая другой мышцей: пунктир со штриховкой, под видимой частью.
+        ? (Array.isArray(hidden) && hidden.length > 2 ? [{ x, y, poly: hidden, hidden: true }] : []).concat({ x, y, poly })
         : [[x, y]].concat(extra || []).map(([mx, my]) => ({ x: mx, y: my, approx }));
       const tip = structure.t ? ' ' + (approx ? 'По ориентирам: ' : 'Как найти: ') + structure.t : '';
       return {

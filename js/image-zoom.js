@@ -7,7 +7,8 @@
      несколько (стрелки на экране, клавиши ← →, свайп при 100 %);
    • закрытие — крестик, Esc или клик по фону;
    • метки: у элемента open([{ src, marks: [{ x, y, approx } | { x, y, poly: [[x, y], …] }], markCaption }])
-     (poly — обведённая область, x/y — её центр для прокрутки; { x, y, lines: [[[x, y], …], …] } —
+     (poly — обведённая область, x/y — её центр для прокрутки; hidden: true — та же область
+     пунктиром со штриховкой: часть, закрытая другой структурой; { x, y, lines: [[[x, y], …], …] } —
      линии, например края мышц вдоль борозды)
      появляется кнопка «Показать метку» (клавиша M). Метка скрыта, пока её не
      попросили; координаты — доли картинки, слой меток лежит внутри сцены и
@@ -163,7 +164,9 @@
         if (Array.isArray(m.poly) && m.poly.length > 2) {
           // Область: SVG в долях картинки, растянут на всю сцену; толщина линии не масштабируется.
           const points = m.poly.map(([px, py]) => clamp(Number(px), 0, 1) + ',' + clamp(Number(py), 0, 1)).join(' ');
-          return '<svg class="img-viewer__area" viewBox="0 0 1 1" preserveAspectRatio="none" focusable="false">' +
+          return '<svg class="img-viewer__area' + (m.hidden ? ' is-hidden' : '') + '" viewBox="0 0 1 1" preserveAspectRatio="none" focusable="false">' +
+            (m.hidden ? '<defs><pattern id="img-viewer-hatch" patternUnits="userSpaceOnUse" width="0.012" height="0.012" patternTransform="rotate(45)">' +
+              '<rect width="0.005" height="0.012" fill="rgba(255, 210, 63, .55)"></rect></pattern></defs>' : '') +
             '<polygon class="img-viewer__area-halo" points="' + points + '" vector-effect="non-scaling-stroke"></polygon>' +
             '<polygon class="img-viewer__area-line" points="' + points + '" vector-effect="non-scaling-stroke"></polygon></svg>';
         }

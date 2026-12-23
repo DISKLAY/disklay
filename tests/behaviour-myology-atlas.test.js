@@ -62,6 +62,14 @@ test('данные атласа: все снимки на месте, навык
   assert.equal(car[4], '-', 'метка точная, не «примерно»');
   assert.equal(car[6].length, 3, 'три вершины');
   assert.deepEqual(atlas.skills['171'], ['car']);
+  // Поднижнечелюстной треугольник: видимая часть + задний угол за шилоподъязычной мышцей.
+  const sm = atlas.structures.sm.pics[0];
+  assert.equal(sm[4], '-');
+  assert.equal(sm[6].length, 4, 'видимая часть — четырёхугольник');
+  assert.equal(sm[7].length, 3, 'скрытый угол — треугольник');
+  assert.deepEqual(sm[7][1], sm[6][0], 'части стыкуются по краю мышцы № 1');
+  assert.deepEqual(sm[7][2], sm[6][3]);
+  assert.match(atlas.structures.sm.t, /шилоподъязычной мышцей № 1.*пунктиром/);
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });
@@ -119,6 +127,9 @@ test('снимки навыка: метки в долях картинки и п
   window.MedzoImageZoom = {};
   new Function('window', fs.readFileSync(path.join(root, 'js/myology-atlas-view.js'), 'utf8'))(window);
   const view = window.MedzoMyologyAtlasView;
+  const smId = Object.keys(window.MedzoMyologyAtlas.skills).find((id) => window.MedzoMyologyAtlas.skills[id].includes('sm'));
+  const smMarks = view.items(smId).find((item) => item.src.endsWith('/p3.webp')).marks;
+  assert.deepEqual(smMarks.map((m) => Boolean(m.hidden)), [true, false], 'скрытая часть рисуется под видимой');
   const multi = Object.keys(window.MedzoMyologyAtlas.skills).find((id) => view.picsFor(id).length > 1);
   const items = view.items(multi);
   assert.ok(items.length > 1);
@@ -142,6 +153,7 @@ test('область-метка: SVG в долях картинки внутри
     assert.equal(svg.getAttribute('preserveAspectRatio'), 'none');
     assert.equal(app.$('.img-viewer__area-line').getAttribute('points'), '0.2,0.2 0.6,0.25 0.5,0.7');
     assert.equal(app.$('.img-viewer__mark'), null, 'кружка нет');
+    assert.equal(app.$('.img-viewer__area.is-hidden'), null);
     assert.ok(!dialog.classList.contains('show-marks'));
     app.click('[data-iv="marks"]');
     assert.ok(dialog.classList.contains('show-marks'));
@@ -164,6 +176,21 @@ test('метка-линии: SVG-ломаные без заливки в дол�
     assert.ok(!app.$('dialog.img-viewer').classList.contains('show-marks'));
     app.click('[data-iv="marks"]');
     assert.ok(app.$('dialog.img-viewer').classList.contains('show-marks'));
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('скрытая часть области: жёлтый пунктир со штриховкой под видимой частью', async () => {
+  const app = await bootApp({ hash: '#/theory' });
+  try {
+    app.window.MedzoImageZoom.open([{ src: 'assets/anatomy/myology/atlas/p3.webp', marks: [
+      { x: 0.5, y: 0.2, poly: [[0.39, 0.2], [0.49, 0.19], [0.6, 0.23]], hidden: true },
+      { x: 0.5, y: 0.2, poly: [[0.49, 0.19], [0.75, 0.15], [0.66, 0.23], [0.6, 0.23]] }
+    ], caption: 'найдите', markCaption: 'ответ' }], 0);
+    const areas = [...app.window.document.querySelectorAll('.img-viewer__marks svg.img-viewer__area')];
+    assert.deepEqual(areas.map((svg) => svg.classList.contains('is-hidden')), [true, false]);
+    assert.ok(areas[0].querySelector('pattern#img-viewer-hatch'), 'штриховка');
+    assert.equal(areas[1].querySelector('pattern'), null);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
