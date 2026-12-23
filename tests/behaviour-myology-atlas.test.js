@@ -93,6 +93,9 @@ test('данные атласа: все снимки на месте, навык
   assert.equal(topo.length, 52);
   assert.deepEqual(topo.filter((s) => /Топографические образования/.test(s.hint)).map((s) => s.id), []);
   assert.match(topo.find((s) => s.id === 176).hint, /передней и средней лестничными/);
+  // Ключично-грудной треугольник: обводка на p16 вместо примерной точки.
+  const clav = atlas.structures.clav.pics[0];
+  assert.deepEqual([clav[0], clav[4], clav[6].length], ['p16', '-', 3]);
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });
