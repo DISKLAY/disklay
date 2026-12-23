@@ -65,6 +65,26 @@ for (const [key, item] of Object.entries(A)) {
   if (!ids) { unmatched.push(key + ' ' + item.l); continue; }
   for (const id of ids) (bySkill[id] = bySkill[id] || []).push(key);
 }
+/* Свои рисунки (d*.webp лежат прямо в assets/anatomy/myology/atlas/, скрипт их
+   не трогает): структура → навык, координаты меток в долях рисунка. */
+const W1 = 887, H1 = 671; // d1.webp — подзатылочные мышцы, вид сзади, цифры 1–4 на рисунке
+const LOCAL = {
+  'sub-ocs': { skill: 37, l: 'M. obliquus capitis superior', r: 'Верхняя косая мышца головы', t: 'Самая латеральная пара: от поперечного отростка атланта вверх и медиально к затылочной кости над нижней выйной линией.', g: 1, pics: [['d1', 253 / W1, 202 / H1, 0.2, '1', [[644 / W1, 180 / H1]]]] },
+  'sub-rcpmin': { skill: 36, l: 'M. rectus capitis posterior minor', r: 'Малая задняя прямая мышца головы', t: 'Самая медиальная пара: от заднего бугорка атланта вверх к медиальной части нижней выйной линии.', g: 1, pics: [['d1', 391 / W1, 214 / H1, 0.2, '2', [[499 / W1, 207 / H1]]]] },
+  'sub-oci': { skill: 38, l: 'M. obliquus capitis inferior', r: 'Нижняя косая мышца головы', t: 'Нижняя пара: от остистого отростка осевого позвонка латерально и вверх к поперечному отростку атланта.', g: 1, pics: [['d1', 340 / W1, 374 / H1, 0.2, '3', [[543 / W1, 377 / H1]]]] },
+  'sub-rcpmaj': { skill: 35, l: 'M. rectus capitis posterior major', r: 'Большая задняя прямая мышца головы', t: 'От остистого отростка осевого позвонка вверх и латерально к нижней выйной линии, латеральнее малой прямой.', g: 1, pics: [['d1', 375 / W1, 296 / H1, 0.2, '4', [[529 / W1, 292 / H1]]]] }
+};
+const localFiles = new Set();
+for (const [key, item] of Object.entries(LOCAL)) {
+  const pics = item.pics.map(([file, x, y, sw, tag, extra]) => {
+    localFiles.add(file);
+    const pic = [file, round(x), round(y), round(sw), tag];
+    if (extra) pic.push(extra.map(([px, py]) => [round(px), round(py)]));
+    return pic;
+  });
+  structures[key] = { l: item.l, r: item.r, t: item.t, g: item.g, pics };
+  (bySkill[item.skill] = bySkill[item.skill] || []).push(key);
+}
 if (unmatched.length) {
   console.error('Нет соответствия в навыках:\n  ' + unmatched.join('\n  '));
   process.exit(1);
@@ -75,7 +95,10 @@ for (const ticket of Object.values(T)) for (const key of ticket) {
 
 const out = path.join(root, 'assets/anatomy/myology/atlas');
 fs.mkdirSync(out, { recursive: true });
-for (const name of fs.readdirSync(out)) if (name.endsWith('.webp')) fs.unlinkSync(path.join(out, name));
+for (const name of fs.readdirSync(out)) if (name.endsWith('.webp') && !name.startsWith('d')) fs.unlinkSync(path.join(out, name));
+for (const file of localFiles) {
+  if (!fs.existsSync(path.join(out, file + '.webp'))) { console.error('Нет своего рисунка ' + file + '.webp'); process.exit(1); }
+}
 let bytes = 0;
 for (const file of [...used].sort()) {
   const from = path.join(src, 'media', file + '.webp');
@@ -89,7 +112,8 @@ const data = {
   regions: ['Голова', 'Шея', 'Туловище', 'Верхняя конечность', 'Нижняя конечность'],
   // Навык 2 коллоквиума (id из myology-data.js) → структуры атласа.
   skills: bySkill,
-  // pics: [файл, x, y, доля ширины структуры, номер на планшете | '~' примерно | '-', доп. точки?]
+  // pics: [файл, x, y, доля ширины структуры, номер на планшете/рисунке | '~' примерно | '-', доп. точки?]
+  // Файлы: p — планшеты, f — препараты, v — кадры видео, a — атлас Грея, d — свои рисунки.
   structures,
   // Билеты 2 коллоквиума: 10 структур атласа на билет — для будущего раздела «Билеты».
   tickets: T,
@@ -99,5 +123,5 @@ const data = {
 const banner = '/* Сгенерировано scripts/import_atlas.cjs — не править вручную. */\n';
 fs.writeFileSync(path.join(root, 'js/myology-atlas-data.js'), banner + 'window.MedzoMyologyAtlas = ' + JSON.stringify(data) + ';\n');
 console.log('структур: ' + Object.keys(structures).length + ', навыков с фото: ' + Object.keys(bySkill).length +
-  ', изображений: ' + used.size + ' (' + (bytes / 1048576).toFixed(1) + ' МБ), билетов: ' + Object.keys(T).length);
+  ', изображений: ' + (used.size + localFiles.size) + ' (' + (bytes / 1048576).toFixed(1) + ' МБ), билетов: ' + Object.keys(T).length);
 process.exit(0);

@@ -27,6 +27,7 @@
     if (file[0] === 'p') return 'Планшет · с. ' + n + (withNumber && tag !== '~' && tag !== '-' ? ' · № ' + tag.split(',').join(', ') : '');
     if (file[0] === 'f') return 'Препарат · фото ' + n;
     if (file[0] === 'a') return 'Атлас Грея · рис. ' + n;
+    if (file[0] === 'd') return 'Рисунок' + (withNumber && tag !== '~' && tag !== '-' ? ' · № ' + tag.split(',').join(', ') : '');
     return 'Кадр из видео';
   }
 

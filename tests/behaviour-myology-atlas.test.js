@@ -30,6 +30,15 @@ test('данные атласа: все снимки на месте, навык
       assert.ok(x >= 0 && x <= 1 && y >= 0 && y <= 1, 'координаты в долях снимка');
     }
   }
+  // Свой рисунок подзатылочных мышц: 1 — верхняя косая, 2 — малая задняя прямая,
+  // 3 — нижняя косая, 4 — большая задняя прямая; метки на обеих сторонах.
+  const sub = { 37: '1', 36: '2', 38: '3', 35: '4' };
+  for (const [id, tag] of Object.entries(sub)) {
+    const pics = atlas.skills[id].flatMap((key) => atlas.structures[key].pics).filter((pic) => pic[0] === 'd1');
+    assert.equal(pics.length, 1, 'навык ' + id + ' на рисунке d1');
+    assert.equal(pics[0][4], tag);
+    assert.equal(pics[0][5].length, 1, 'вторая метка — на другой стороне');
+  }
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });
