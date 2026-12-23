@@ -39,6 +39,10 @@ test('данные атласа: все снимки на месте, навык
     assert.equal(pics[0][4], tag);
     assert.equal(pics[0][5].length, 1, 'вторая метка — на другой стороне');
   }
+  // Латеральная паховая ямка — свой рисунок d2 и дополненная подсказка.
+  const fil = atlas.skills['194'].flatMap((key) => atlas.structures[key].pics).find((pic) => pic[0] === 'd2');
+  assert.ok(fil && Math.abs(fil[1] - 314 / 425) < 1e-4 && Math.abs(fil[2] - 379 / 528) < 1e-4, 'метка 194 на d2');
+  assert.match(myo.MedzoMyologyData.skills.find((s) => s.id === 194).hint, /глубокого \(внутреннего\) пахового кольца/);
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });

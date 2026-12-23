@@ -15,6 +15,8 @@ assets=ROOT/'assets/anatomy/myology'
 base=Path(sys.argv[1]) if len(sys.argv)>1 else assets
 if not (base/'skills-list.pdf').exists():sys.exit(f'Нет {base}/skills-list.pdf. Исходные PDF в репозитории не хранятся (удалены в декабре 2026): получите их у владельца материалов.')
 
+# Дополнения к подсказке («Ориентир») отдельных навыков — дописаны вручную.
+HINT_EXTRA={194:'Соответствует расположению глубокого (внутреннего) пахового кольца'}
 def clean(s): return re.sub(r'\s+',' ',s).strip()
 def norm(s): return re.sub(r'[^a-z0-9]+',' ',s.lower()).strip()
 groups=[('face','Мимические мышцы',1),('chewing','Жевательные мышцы',15),('neck','Мышцы шеи',19),('back','Мышцы спины',39),('chest','Мышцы груди',54),('diaphragm','Диафрагма',65),('abdomen','Мышцы живота',74),('upper','Верхняя конечность',83),('lower','Нижняя конечность',120),('topography','Топографические образования',171)]
@@ -28,7 +30,7 @@ for i in range(1,len(parts),2):
  lines=[x for x in lines if x not in ['Musculi faciei','Musculi masticatorii','Musculi colli','Musculi dorsi','Musculi thoracis','Diaphragma','Musculi abdominis','Musculi membri superioris','Musculi membri inferioris','Топографические образования']]
  latin=clean(' '.join(lines));group=next(g for g in reversed(groups) if n>=g[2]);
  page=next(p.number+1 for p in sp if re.search(r'(?m)^\s*'+str(n)+r'\.\s*',p.get_text()))
- items.append({'id':n,'latin':latin,'group':group[0],'hint':group[1],'page':page})
+ items.append({'id':n,'latin':latin,'group':group[0],'hint':group[1]+('. '+HINT_EXTRA[n] if n in HINT_EXTRA else ''),'page':page})
 assert [x['id'] for x in items]==list(range(1,223));assert items[0]['latin']=='M. epicranius';assert items[-1]['latin']=='Sulcus plantaris lateralis'
 qdoc=fitz.open(base/'questions-list.pdf');raw='\n'.join(p.get_text() for p in qdoc);raw=raw.replace('ТОПОГРАФИЯ И ФАСЦИИ','');questions=[clean(q.replace('- «','-«')) for q in raw.split('')[1:]]
 assert len(questions)==66,len(questions)
