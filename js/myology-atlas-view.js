@@ -41,7 +41,7 @@
         ? [{ x, y, lines: poly }]
         : Array.isArray(poly) && poly.length > 2
         // pic[7] — часть области, закрытая другой мышцей: пунктир со штриховкой, под видимой частью.
-        ? (Array.isArray(hidden) && hidden.length > 2 ? [{ x, y, poly: hidden, hidden: true }] : []).concat({ x, y, poly })
+        ? (Array.isArray(hidden) && hidden.length > 2 ? [{ x, y, poly: hidden, hidden: true }] : []).concat(approx ? { x, y, poly, approx } : { x, y, poly })
         : [[x, y]].concat(extra || []).map(([mx, my]) => ({ x: mx, y: my, approx }));
       const tip = structure.t ? ' ' + (approx ? 'По ориентирам: ' : 'Как найти: ') + structure.t : '';
       return {

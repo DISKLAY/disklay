@@ -150,6 +150,12 @@ test('снимки навыка: метки в долях картинки и п
   window.MedzoImageZoom = {};
   new Function('window', fs.readFileSync(path.join(root, 'js/myology-atlas-view.js'), 'utf8'))(window);
   const view = window.MedzoMyologyAtlasView;
+  // Предлестничный промежуток: примерная метка на p3 и примерная область на p5.
+  const preMarks = view.items('177').map((item) => item.marks[0]);
+  assert.equal(preMarks.length, 2);
+  assert.ok(preMarks[0].approx && !preMarks[0].poly, 'p3 — примерный кружок');
+  assert.ok(preMarks[1].approx && preMarks[1].poly.length === 24, 'p5 — примерная область');
+  assert.match(view.items('177')[1].markCaption, /Пунктир — примерная область/);
   const smId = Object.keys(window.MedzoMyologyAtlas.skills).find((id) => window.MedzoMyologyAtlas.skills[id].includes('sm'));
   const smMarks = view.items(smId).find((item) => item.src.endsWith('/p3.webp')).marks;
   assert.deepEqual(smMarks.map((m) => Boolean(m.hidden)), [true, false], 'скрытая часть рисуется под видимой');
@@ -177,6 +183,7 @@ test('область-метка: SVG в долях картинки внутри
     assert.equal(app.$('.img-viewer__area-line').getAttribute('points'), '0.2,0.2 0.6,0.25 0.5,0.7');
     assert.equal(app.$('.img-viewer__mark'), null, 'кружка нет');
     assert.equal(app.$('.img-viewer__area.is-hidden'), null);
+    assert.equal(app.$('.img-viewer__area.is-approx'), null);
     assert.ok(!dialog.classList.contains('show-marks'));
     app.click('[data-iv="marks"]');
     assert.ok(dialog.classList.contains('show-marks'));

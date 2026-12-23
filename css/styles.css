@@ -2602,6 +2602,8 @@ html.tg-fullscreen .topbar { padding-top: var(--focus-top); }
 .img-viewer__area.is-lines .img-viewer__area-halo { stroke-width: 5px; }
 /* Скрытая часть области (за другой мышцей): жёлтый пунктир и штриховка. */
 .img-viewer__area.is-hidden .img-viewer__area-line { fill: url(#img-viewer-hatch); stroke: #ffd23f; stroke-width: 2.5px; stroke-dasharray: 7px 5px; }
+.img-viewer__area.is-approx .img-viewer__area-line { fill: rgba(255, 210, 63, .12); stroke: #ffd23f; stroke-width: 3px; stroke-dasharray: 9px 6px; }
+.img-viewer__area.is-approx .img-viewer__area-halo { stroke-dasharray: 9px 6px; }
 .img-viewer__area.is-hidden .img-viewer__area-halo { stroke-width: 5px; stroke-dasharray: 7px 5px; }
 @keyframes img-viewer-area { from { opacity: 0; } to { opacity: 1; } }
 .img-viewer__mark.is-approx { width: 54px; height: 54px; margin: -27px 0 0 -27px; border-style: dashed; border-color: #ffd23f; }

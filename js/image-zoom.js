@@ -164,7 +164,7 @@
         if (Array.isArray(m.poly) && m.poly.length > 2) {
           // Область: SVG в долях картинки, растянут на всю сцену; толщина линии не масштабируется.
           const points = m.poly.map(([px, py]) => clamp(Number(px), 0, 1) + ',' + clamp(Number(py), 0, 1)).join(' ');
-          return '<svg class="img-viewer__area' + (m.hidden ? ' is-hidden' : '') + '" viewBox="0 0 1 1" preserveAspectRatio="none" focusable="false">' +
+          return '<svg class="img-viewer__area' + (m.hidden ? ' is-hidden' : '') + (m.approx ? ' is-approx' : '') + '" viewBox="0 0 1 1" preserveAspectRatio="none" focusable="false">' +
             (m.hidden ? '<defs><pattern id="img-viewer-hatch" patternUnits="userSpaceOnUse" width="0.012" height="0.012" patternTransform="rotate(45)">' +
               '<rect width="0.005" height="0.012" fill="rgba(255, 210, 63, .55)"></rect></pattern></defs>' : '') +
             '<polygon class="img-viewer__area-halo" points="' + points + '" vector-effect="non-scaling-stroke"></polygon>' +
