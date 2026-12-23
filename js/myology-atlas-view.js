@@ -38,7 +38,8 @@
       // pic[6] — вместо кружка обведённая область [[x, y], …] (x, y — её центр)
       // или набор линий [[[x, y], …], …] (края мышц вдоль борозды).
       const marks = Array.isArray(poly) && Array.isArray(poly[0]) && Array.isArray(poly[0][0])
-        ? [{ x, y, lines: poly }]
+        // С номером на снимке — ещё и кружок у номера.
+        ? [{ x, y, lines: poly }].concat(/^\d/.test(tag) ? [{ x, y, approx: false }] : [])
         : Array.isArray(poly) && poly.length > 2
         // pic[7] — часть области, закрытая другой мышцей: пунктир со штриховкой, под видимой частью.
         ? (Array.isArray(hidden) && hidden.length > 2 ? [{ x, y, poly: hidden, hidden: true }] : []).concat(approx ? { x, y, poly, approx } : { x, y, poly })

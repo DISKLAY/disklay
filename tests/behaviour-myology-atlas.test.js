@@ -166,6 +166,14 @@ test('снимки навыка: метки в долях картинки и п
   assert.ok(preMarks[0].approx && !preMarks[0].poly, 'p3 — примерный кружок');
   assert.ok(preMarks[1].approx && preMarks[1].poly.length === 24, 'p5 — примерная область');
   assert.match(view.items('177')[1].markCaption, /Пунктир — примерная область/);
+  // Белая линия и паховая связка: кружок у номера + линия вдоль структуры.
+  for (const id of ['184', '185']) {
+    const marks = view.items(id)[0].marks;
+    assert.equal(marks.length, 2, id);
+    assert.ok(Array.isArray(marks[0].lines) && marks[0].lines[0].length >= 2, id + ': линия');
+    assert.ok(!marks[1].lines && !marks[1].poly && !marks[1].approx, id + ': кружок у номера');
+  }
+  assert.ok(view.items('221')[0].marks.length === 1, 'у борозд без номера кружка нет');
   const smId = Object.keys(window.MedzoMyologyAtlas.skills).find((id) => window.MedzoMyologyAtlas.skills[id].includes('sm'));
   const smMarks = view.items(smId).find((item) => item.src.endsWith('/p3.webp')).marks;
   assert.deepEqual(smMarks.map((m) => Boolean(m.hidden)), [true, false], 'скрытая часть рисуется под видимой');
