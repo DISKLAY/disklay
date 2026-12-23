@@ -76,6 +76,11 @@ test('данные атласа: все снимки на месте, навык
   assert.equal(omtr[0], 'p3');
   assert.ok(omtr[6].length > 8 && omtr[6].every(([x, y]) => x > 0.55 && x < 0.75 && y > 0.25 && y < 0.65));
   assert.match(atlas.structures.omtr.t, /срединная линия/);
+  // Лопаточно-трапециевидный треугольник: обводка на p3, сзади от грудино-ключично-сосцевидной.
+  assert.deepEqual(atlas.skills['174'], ['omtz']);
+  const omtz = atlas.structures.omtz.pics[0];
+  assert.equal(omtz[0], 'p3');
+  assert.ok(omtz[6].length > 8 && omtz[6].every(([x, y]) => x > 0.15 && x < 0.5 && y > 0.2 && y < 0.65));
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });
