@@ -70,6 +70,12 @@ test('данные атласа: все снимки на месте, навык
   assert.deepEqual(sm[7][1], sm[6][0], 'части стыкуются по краю мышцы № 1');
   assert.deepEqual(sm[7][2], sm[6][3]);
   assert.match(atlas.structures.sm.t, /шилоподъязычной мышцей № 1.*пунктиром/);
+  // Лопаточно-трахеальный треугольник: своя обводка на снимке атласа p3.
+  assert.deepEqual(atlas.skills['173'], ['omtr']);
+  const omtr = atlas.structures.omtr.pics[0];
+  assert.equal(omtr[0], 'p3');
+  assert.ok(omtr[6].length > 8 && omtr[6].every(([x, y]) => x > 0.55 && x < 0.75 && y > 0.25 && y < 0.65));
+  assert.match(atlas.structures.omtr.t, /срединная линия/);
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });
