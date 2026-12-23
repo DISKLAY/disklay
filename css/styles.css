@@ -2587,6 +2587,16 @@ html.tg-fullscreen .topbar { padding-top: var(--focus-top); }
 .img-viewer__nav[hidden] { display: none; }
 .img-viewer__caption, .img-viewer__error { flex: none; margin: 0; padding: 8px 16px calc(12px + env(safe-area-inset-bottom, 0px)); color: rgba(255, 255, 255, .8); font-size: .8rem; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
 .img-viewer__caption[hidden], .img-viewer__error[hidden] { display: none; }
+.img-viewer__tools .img-viewer__mark-btn { width: auto; padding: 0 12px; font-size: .82rem; font-weight: 700; }
+.img-viewer__tools .img-viewer__mark-btn[hidden] { display: none; }
+.img-viewer.show-marks .img-viewer__mark-btn { background: #ff3b47; color: #fff; }
+/* Метки в долях картинки: слой растягивается вместе со сценой. */
+.img-viewer__marks { position: absolute; inset: 0; pointer-events: none; display: none; }
+.img-viewer.show-marks .img-viewer__marks { display: block; }
+.img-viewer__mark { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border: 3px solid #ff3b47; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(0, 0, 0, .35); animation: img-viewer-mark 1.4s ease-out 1; }
+.img-viewer__mark.is-approx { width: 54px; height: 54px; margin: -27px 0 0 -27px; border-style: dashed; border-color: #ffd23f; }
+@keyframes img-viewer-mark { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(.92); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .img-viewer__mark { animation: none; } }
 @media (max-width: 520px) {
   .img-viewer__tools [data-iv="fit"] { display: none; }
   .img-viewer__nav { min-height: 52px; min-width: 38px; }

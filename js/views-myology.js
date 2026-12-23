@@ -290,7 +290,6 @@
         else if (action === 'favorite' || action === 'hint' || action === 'mark') {
           if (action === 'favorite') game.favorite(Number(btn.dataset.id)); else if (action === 'hint') game.hint(); else game.mark(btn.dataset.value);
           patchCard(view, action); warn();
-          if (action === 'mark' && window.MedzoMyologyAtlasView) window.MedzoMyologyAtlasView.reveal(view);
           if (action === 'hint') view.querySelector('[data-ps-hint-result]')?.focus({ preventScroll: true });
           else if (action === 'favorite') announce(view, game.state.favorites[btn.dataset.id] ? 'Добавлено в избранное' : 'Убрано из избранного');
           else { announce(view, btn.dataset.value === 'known' ? 'Отмечено: знаю и покажу' : 'Отмечено: повторить'); view.querySelector('[data-ps="next"], [data-ps="finish"]')?.focus({ preventScroll: true }); }

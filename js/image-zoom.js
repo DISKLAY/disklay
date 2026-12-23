@@ -5,7 +5,11 @@
    • на телефоне — щипок двумя пальцами, перетаскивание, двойное касание;
    • кнопки −/+/«Вписать», счётчик и листание, если рисунков на странице
      несколько (стрелки на экране, клавиши ← →, свайп при 100 %);
-   • закрытие — крестик, Esc или клик по фону.
+   • закрытие — крестик, Esc или клик по фону;
+   • метки: у элемента open([{ src, marks: [{ x, y, approx }], markCaption }])
+     появляется кнопка «Показать метку» (клавиша M). Метка скрыта, пока её не
+     попросили; координаты — доли картинки, слой меток лежит внутри сцены и
+     масштабируется вместе с ней, без пересчёта при каждом движении.
 
    Гистология со своими метками и своим просмотрщиком не затрагивается,
    как и служебные картинки (шапка, аватары) и картинки внутри ссылок. */
@@ -68,6 +72,7 @@
       '<div class="img-viewer__bar">' +
         '<span class="img-viewer__count" data-iv-count></span>' +
         '<div class="img-viewer__tools">' +
+          '<button type="button" class="img-viewer__mark-btn" data-iv="marks" aria-pressed="false" hidden>Показать метку</button>' +
           '<button type="button" data-iv="out" aria-label="Уменьшить">−</button>' +
           '<span class="img-viewer__level" data-iv-level aria-live="polite">100%</span>' +
           '<button type="button" data-iv="in" aria-label="Увеличить">+</button>' +
@@ -76,7 +81,7 @@
         '</div>' +
       '</div>' +
       '<div class="img-viewer__viewport" tabindex="0" aria-label="Изображение: колесо или щипок — масштаб, перетаскивание — сдвиг">' +
-        '<div class="img-viewer__stage"><img alt="" draggable="false"></div>' +
+        '<div class="img-viewer__stage"><img alt="" draggable="false"><div class="img-viewer__marks" aria-hidden="true"></div></div>' +
       '</div>' +
       '<button type="button" class="img-viewer__nav img-viewer__nav--prev" data-iv="prev" aria-label="Предыдущее изображение">‹</button>' +
       '<button type="button" class="img-viewer__nav img-viewer__nav--next" data-iv="next" aria-label="Следующее изображение">›</button>' +
@@ -102,6 +107,8 @@
     const level = dialog.querySelector('[data-iv-level]');
     const zoomIn = dialog.querySelector('[data-iv="in"]'), zoomOut = dialog.querySelector('[data-iv="out"]');
     const prev = dialog.querySelector('[data-iv="prev"]'), next = dialog.querySelector('[data-iv="next"]');
+    const markButton = dialog.querySelector('[data-iv="marks"]'), markLayer = stage.querySelector('.img-viewer__marks');
+    let marksShown = false;
     let index = clamp(Number(initial) || 0, 0, items.length - 1);
     let scale = 1, fitWidth = 0, fitHeight = 0, loaded = false;
     const pointers = new Map();
@@ -148,12 +155,36 @@
       prev.hidden = next.hidden = items.length < 2;
       prev.disabled = index === 0;
       next.disabled = index === items.length - 1;
-      const caption = dialog.querySelector('[data-iv-caption]');
-      caption.textContent = item.caption || '';
-      caption.hidden = !item.caption;
+      // Метки каждой картинки снова скрыты: сначала найти самому.
+      const marks = Array.isArray(item.marks) ? item.marks.filter(m => m && isFinite(m.x) && isFinite(m.y)) : [];
+      markLayer.innerHTML = marks.map(m => '<i class="img-viewer__mark' + (m.approx ? ' is-approx' : '') + '" style="left:' + (clamp(m.x, 0, 1) * 100) + '%;top:' + (clamp(m.y, 0, 1) * 100) + '%"></i>').join('');
+      markButton.hidden = !marks.length;
+      setMarks(false);
       image.alt = item.alt || item.caption || 'Увеличенное изображение';
       image.src = item.src;
       if (image.complete && image.naturalWidth) onLoad();
+    }
+
+    function setMarks(on) {
+      const item = items[index];
+      marksShown = !!on && !markButton.hidden;
+      dialog.classList.toggle('show-marks', marksShown);
+      markButton.textContent = marksShown ? 'Скрыть метку' : 'Показать метку';
+      markButton.setAttribute('aria-pressed', String(marksShown));
+      const text = marksShown && item.markCaption ? item.markCaption : (item.caption || '');
+      const caption = dialog.querySelector('[data-iv-caption]');
+      caption.textContent = text;
+      caption.hidden = !text;
+    }
+
+    /* Открытая метка вне видимой части приближенной картинки — один раз
+       прокручиваем к ней. */
+    function revealMark() {
+      const mark = markLayer.querySelector('.img-viewer__mark');
+      if (!mark || scale <= 1) return;
+      const m = items[index].marks[0], width = fitWidth * scale, height = fitHeight * scale;
+      viewport.scrollLeft = clamp(m.x * width - viewport.clientWidth / 2, 0, Math.max(0, width - viewport.clientWidth));
+      viewport.scrollTop = clamp(m.y * height - viewport.clientHeight / 2, 0, Math.max(0, height - viewport.clientHeight));
     }
 
     function onLoad() {
@@ -169,6 +200,7 @@
       if (button) {
         const action = button.dataset.iv;
         if (action === 'close') close();
+        else if (action === 'marks') { setMarks(!marksShown); if (marksShown) revealMark(); }
         else if (action === 'in') setZoom(scale * STEP * STEP);
         else if (action === 'out') setZoom(scale / (STEP * STEP));
         else if (action === 'fit') setZoom(1);
@@ -185,6 +217,7 @@
       if (event.key === '+' || event.key === '=') { event.preventDefault(); setZoom(scale * STEP * STEP); }
       else if (event.key === '-') { event.preventDefault(); setZoom(scale / (STEP * STEP)); }
       else if (event.key === '0') { event.preventDefault(); setZoom(1); }
+      else if ((event.key === 'm' || event.key === 'M' || event.key === 'ь' || event.key === 'Ь') && !markButton.hidden) { event.preventDefault(); setMarks(!marksShown); if (marksShown) revealMark(); }
       else if (scale <= 1 && event.key === 'ArrowLeft') { event.preventDefault(); show(index - 1); }
       else if (scale <= 1 && event.key === 'ArrowRight') { event.preventDefault(); show(index + 1); }
     });

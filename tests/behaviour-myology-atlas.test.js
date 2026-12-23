@@ -1,6 +1,6 @@
-/* Фото с меткой в карточке навыка миологии: «Показать на
-   фото» сразу даёт ответ, «Найти самому» прячет метку до «Показать метку» или
-   до самооценки. Блок перерисовывает только себя. */
+/* Фото с меткой в карточке навыка миологии: одна кнопка «Показать на фото»
+   открывает общий просмотрщик сайта; метка скрыта до «Показать метку» и лежит
+   в долях картинки внутри сцены (не пересчитывается при движении). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -45,56 +45,55 @@ async function openCard() {
   return app;
 }
 
-test('«Найти самому»: метка скрыта до самооценки, страница не перерисовывается', async () => {
+test('«Показать на фото» открывает общий просмотрщик, метка скрыта до «Показать метку»', async () => {
   const app = await openCard();
   try {
     const { window } = app;
     let rerender = 0;
     const original = window.AT.rerender;
     window.AT.rerender = (...args) => { rerender++; return original(...args); };
-    const card = app.$('.ps-card');
-    assert.ok(app.$('[data-atlas="show"]') && app.$('[data-atlas="find"]'), 'две кнопки на выбор');
-    assert.equal(app.$('[data-atlas-scene]'), null, 'снимок не грузится, пока не попросили');
+    assert.equal(app.$$('.myo-atlas button').length, 1, 'в карточке одна кнопка');
+    assert.match(app.text('[data-atlas="open"]'), /Показать на фото/);
 
-    app.click('[data-atlas="find"]');
-    assert.ok(app.$('[data-atlas-scene] img').getAttribute('src').startsWith('assets/anatomy/myology/atlas/'));
-    assert.ok(app.$('[data-atlas="reveal"]'), 'есть «Показать метку»');
-    assert.equal(app.$('.myo-atlas__name'), null, 'ответ скрыт');
-    assert.match(app.$('[data-atlas-scene] img').getAttribute('alt'), /найдите/);
+    app.click('[data-atlas="open"]');
+    const dialog = app.$('dialog.img-viewer');
+    assert.ok(dialog, 'открыт общий просмотрщик');
+    assert.ok(app.$('.img-viewer__stage img').getAttribute('src').startsWith('assets/anatomy/myology/atlas/'));
+    const button = app.$('[data-iv="marks"]');
+    assert.equal(button.hidden, false, 'есть «Показать метку»');
+    assert.equal(button.textContent, 'Показать метку');
+    assert.ok(!dialog.classList.contains('show-marks'), 'метка скрыта');
+    assert.match(app.text('[data-iv-caption]'), /найдите структуру/);
+    const mark = app.$('.img-viewer__stage .img-viewer__marks .img-viewer__mark');
+    assert.ok(mark, 'метка лежит внутри сцены');
+    assert.match(mark.getAttribute('style'), /left:\s*[\d.]+%;\s*top:\s*[\d.]+%/, 'координаты в процентах');
 
-    app.click('[data-ps="mark"][data-value="known"]');
-    assert.ok(app.$('.myo-atlas__name'), 'после самооценки метка и название открыты');
-    assert.equal(app.$('[data-atlas="reveal"]'), null);
-    assert.equal(rerender, 0, 'без перерисовки страницы');
-    assert.equal(app.$('.ps-card'), card, 'карточка та же');
+    app.click('[data-iv="marks"]');
+    assert.ok(dialog.classList.contains('show-marks'), 'метка открыта');
+    assert.equal(button.getAttribute('aria-pressed'), 'true');
+    assert.equal(button.textContent, 'Скрыть метку');
+    assert.doesNotMatch(app.text('[data-iv-caption]'), /найдите структуру/, 'подпись с ответом');
+    assert.equal(rerender, 0, 'страница не перерисована');
 
-    // Режим сохраняется: на следующей карточке с фото снова «найти самому».
-    app.click('[data-ps="next"]');
-    await app.settle();
-    if (app.$('[data-myo-atlas]')) {
-      assert.ok(app.$('[data-atlas="reveal"]'), 'на новой карточке метка снова скрыта');
-      app.click('[data-atlas="reveal"]');
-      assert.ok(app.$('.myo-atlas__name'));
-    }
+    app.click('[data-iv="close"]');
+    assert.equal(app.$('dialog.img-viewer'), null);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
 
-test('«Показать на фото»: ответ сразу, переключение снимков и закрытие блока', async () => {
-  const app = await openCard();
-  try {
-    app.click('[data-atlas="show"]');
-    assert.ok(app.$('.myo-atlas__name'), 'название и подсказка видны сразу');
-    assert.equal(app.$('[data-atlas="reveal"]'), null);
-    const tabs = app.$$('[data-atlas="pic"]');
-    if (tabs.length > 1) {
-      app.click('[data-atlas="pic"][data-index="1"]');
-      assert.equal(app.$('[data-atlas="pic"][data-index="1"]').getAttribute('aria-pressed'), 'true');
-    }
-    app.click('[data-atlas-zoom="plus"]');
-    app.click('[data-atlas="close"]');
-    assert.equal(app.$('[data-atlas-scene]'), null);
-    assert.ok(app.$('[data-atlas="show"]'));
-    assert.deepEqual(app.errors, []);
-  } finally { app.close(); }
+test('снимки навыка: метки в долях картинки и подписи; каждая картинка открывается со скрытой меткой', () => {
+  const window = {};
+  new Function('window', fs.readFileSync(path.join(root, 'js/myology-atlas-data.js'), 'utf8'))(window);
+  window.MedzoImageZoom = {};
+  new Function('window', fs.readFileSync(path.join(root, 'js/myology-atlas-view.js'), 'utf8'))(window);
+  const view = window.MedzoMyologyAtlasView;
+  const multi = Object.keys(window.MedzoMyologyAtlas.skills).find((id) => view.picsFor(id).length > 1);
+  const items = view.items(multi);
+  assert.ok(items.length > 1);
+  for (const item of items) {
+    assert.ok(item.marks.length >= 1 && item.marks.every((m) => m.x >= 0 && m.x <= 1 && m.y >= 0 && m.y <= 1));
+    assert.ok(item.markCaption && item.caption);
+  }
+  const zoom = fs.readFileSync(path.join(root, 'js/image-zoom.js'), 'utf8');
+  assert.match(zoom, /markButton\.hidden = !marks\.length;\s*setMarks\(false\);/, 'каждая картинка открывается со скрытой меткой');
 });
