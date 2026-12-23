@@ -96,6 +96,13 @@ test('данные атласа: все снимки на месте, навык
   // Ключично-грудной треугольник: обводка на p16 вместо примерной точки.
   const clav = atlas.structures.clav.pics[0];
   assert.deepEqual([clav[0], clav[4], clav[6].length], ['p16', '-', 3]);
+  // Грудной треугольник — обводка на p16; подгрудной — новый рисунок d6 (III).
+  const pet = atlas.structures.pet.pics[0];
+  assert.deepEqual([pet[0], pet[4], pet[6].length], ['p16', '-', 3]);
+  assert.deepEqual(atlas.skills['182'], ['subp']);
+  const subp = atlas.structures.subp.pics[0];
+  assert.deepEqual([subp[0], subp[4], subp[6].length], ['d6', 'III', 3]);
+  assert.ok(fs.existsSync(path.join(root, atlas.base, 'd6.webp')));
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });
