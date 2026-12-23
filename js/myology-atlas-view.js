@@ -35,10 +35,10 @@
   function items(id) {
     return picsFor(id).map(({ structure, pic }) => {
       const [file, x, y, , tag, extra, poly] = pic, approx = tag === '~';
-      // pic[6] — обведённая область вместо кружка (x, y — её центр) или имя файла-наложения
-      // с нарисованными линиями (тот же размер, что у снимка).
-      const marks = typeof poly === 'string' && poly
-        ? [{ x, y, overlay: atlas.base + poly + '.webp' }]
+      // pic[6] — вместо кружка обведённая область [[x, y], …] (x, y — её центр)
+      // или набор линий [[[x, y], …], …] (края мышц вдоль борозды).
+      const marks = Array.isArray(poly) && Array.isArray(poly[0]) && Array.isArray(poly[0][0])
+        ? [{ x, y, lines: poly }]
         : Array.isArray(poly) && poly.length > 2
         ? [{ x, y, poly }]
         : [[x, y]].concat(extra || []).map(([mx, my]) => ({ x: mx, y: my, approx }));

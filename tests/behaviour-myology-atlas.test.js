@@ -49,11 +49,11 @@ test('данные атласа: все снимки на месте, навык
   const crl = atlas.skills['189'].flatMap((key) => atlas.structures[key].pics).find((pic) => pic[0] === 'd4');
   assert.ok(crl && Array.isArray(crl[6]) && crl[6].length > 10, 'у 189 область вместо кружка');
   assert.ok(crl[6].every(([x, y]) => x > 0.3 && x < 0.6 && y > 0.35 && y < 0.7), 'контур в районе пахового кольца');
-  // Подошвенные борозды — линии-наложения на d5, подсказки с границами.
-  for (const [id, overlay, edge] of [['221', 'd5-m1', /медиально — мышца, отводящая большой палец/], ['222', 'd5-m2', /латерально — мышца, отводящая мизинец/]]) {
+  // Подошвенные борозды — по две линии по краям мышц на d5, подсказки с границами.
+  for (const [id, edge] of [['221', /медиально — мышца, отводящая большой палец/], ['222', /латерально — мышца, отводящая мизинец/]]) {
     const pic = atlas.skills[id].flatMap((key) => atlas.structures[key].pics).find((p) => p[0] === 'd5');
-    assert.equal(pic && pic[6], overlay, 'навык ' + id + ': наложение ' + overlay);
-    assert.ok(fs.existsSync(path.join(root, atlas.base, overlay + '.webp')));
+    assert.ok(pic && Array.isArray(pic[6]) && pic[6].length === 2, 'навык ' + id + ': два края мышц');
+    assert.ok(pic[6].every((line) => line.length > 4 && line.every(([x, y]) => x > 0.2 && x < 0.7 && y > 0.25 && y < 0.55)));
     assert.match(myo.MedzoMyologyData.skills.find((s) => String(s.id) === id).hint, edge);
   }
   // Сонный треугольник: вместо примерной точки — обведённый треугольник на p3.
@@ -150,14 +150,17 @@ test('область-метка: SVG в долях картинки внутри
   } finally { app.close(); }
 });
 
-test('метка-наложение: прозрачная картинка поверх снимка, того же размера, скрыта до «Показать метку»', async () => {
+test('метка-линии: SVG-ломаные без заливки в долях картинки, скрыты до «Показать метку»', async () => {
   const app = await bootApp({ hash: '#/theory' });
   try {
-    app.window.MedzoImageZoom.open([{ src: 'assets/anatomy/myology/atlas/d5.webp', marks: [{ x: 0.34, y: 0.41, overlay: 'assets/anatomy/myology/atlas/d5-m1.webp' }], caption: 'найдите', markCaption: 'ответ' }], 0);
-    const overlay = app.$('.img-viewer__stage .img-viewer__marks img.img-viewer__overlay');
-    assert.ok(overlay, 'наложение внутри сцены');
-    assert.equal(overlay.getAttribute('src'), 'assets/anatomy/myology/atlas/d5-m1.webp');
-    assert.equal(app.$('.img-viewer__stage img').getAttribute('src'), 'assets/anatomy/myology/atlas/d5.webp', 'основной снимок — первый');
+    const lines = [[[0.3, 0.3], [0.35, 0.5]], [[0.3, 0.3], [0.25, 0.45], [0.2, 0.5]]];
+    app.window.MedzoImageZoom.open([{ src: 'assets/anatomy/myology/atlas/d5.webp', marks: [{ x: 0.3, y: 0.4, lines }], caption: 'найдите', markCaption: 'ответ' }], 0);
+    const svg = app.$('.img-viewer__stage .img-viewer__marks svg.img-viewer__area.is-lines');
+    assert.ok(svg, 'линии внутри сцены');
+    const drawn = [...svg.querySelectorAll('polyline.img-viewer__area-line')].map((l) => l.getAttribute('points'));
+    assert.deepEqual(drawn, ['0.3,0.3 0.35,0.5', '0.3,0.3 0.25,0.45 0.2,0.5']);
+    assert.equal(svg.querySelectorAll('polyline.img-viewer__area-halo').length, 2, 'тёмная подложка под каждой линией');
+    assert.equal(svg.querySelector('polygon'), null);
     assert.ok(!app.$('dialog.img-viewer').classList.contains('show-marks'));
     app.click('[data-iv="marks"]');
     assert.ok(app.$('dialog.img-viewer').classList.contains('show-marks'));

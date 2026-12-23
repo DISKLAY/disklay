@@ -7,8 +7,8 @@
      несколько (стрелки на экране, клавиши ← →, свайп при 100 %);
    • закрытие — крестик, Esc или клик по фону;
    • метки: у элемента open([{ src, marks: [{ x, y, approx } | { x, y, poly: [[x, y], …] }], markCaption }])
-     (poly — обведённая область, x/y — её центр для прокрутки; { x, y, overlay: src } —
-     прозрачная картинка того же размера с нарисованными линиями)
+     (poly — обведённая область, x/y — её центр для прокрутки; { x, y, lines: [[[x, y], …], …] } —
+     линии, например края мышц вдоль борозды)
      появляется кнопка «Показать метку» (клавиша M). Метка скрыта, пока её не
      попросили; координаты — доли картинки, слой меток лежит внутри сцены и
      масштабируется вместе с ней, без пересчёта при каждом движении.
@@ -167,8 +167,13 @@
             '<polygon class="img-viewer__area-halo" points="' + points + '" vector-effect="non-scaling-stroke"></polygon>' +
             '<polygon class="img-viewer__area-line" points="' + points + '" vector-effect="non-scaling-stroke"></polygon></svg>';
         }
-        if (typeof m.overlay === 'string' && m.overlay) {
-          return '<img class="img-viewer__overlay" src="' + m.overlay.replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';') + '" alt="" draggable="false">';
+        if (Array.isArray(m.lines) && m.lines.length) {
+          // Линии: тот же SVG в долях картинки, без заливки.
+          const lines = m.lines.filter(l => Array.isArray(l) && l.length > 1)
+            .map(l => l.map(([px, py]) => clamp(Number(px), 0, 1) + ',' + clamp(Number(py), 0, 1)).join(' '));
+          return '<svg class="img-viewer__area is-lines" viewBox="0 0 1 1" preserveAspectRatio="none" focusable="false">' +
+            lines.map(points => '<polyline class="img-viewer__area-halo" points="' + points + '" vector-effect="non-scaling-stroke"></polyline>').join('') +
+            lines.map(points => '<polyline class="img-viewer__area-line" points="' + points + '" vector-effect="non-scaling-stroke"></polyline>').join('') + '</svg>';
         }
         return '<i class="img-viewer__mark' + (m.approx ? ' is-approx' : '') + '" style="left:' + (clamp(m.x, 0, 1) * 100) + '%;top:' + (clamp(m.y, 0, 1) * 100) + '%"></i>';
       }).join('');
@@ -194,7 +199,7 @@
     /* Открытая метка вне видимой части приближенной картинки — один раз
        прокручиваем к ней. */
     function revealMark() {
-      const mark = markLayer.querySelector('.img-viewer__mark, .img-viewer__area, .img-viewer__overlay');
+      const mark = markLayer.querySelector('.img-viewer__mark, .img-viewer__area');
       if (!mark || scale <= 1) return;
       const m = items[index].marks[0], width = fitWidth * scale, height = fitHeight * scale;
       viewport.scrollLeft = clamp(m.x * width - viewport.clientWidth / 2, 0, Math.max(0, width - viewport.clientWidth));
