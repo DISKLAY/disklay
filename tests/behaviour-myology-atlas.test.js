@@ -81,6 +81,18 @@ test('данные атласа: все снимки на месте, навык
   const omtz = atlas.structures.omtz.pics[0];
   assert.equal(omtz[0], 'p3');
   assert.ok(omtz[6].length > 8 && omtz[6].every(([x, y]) => x > 0.15 && x < 0.5 && y > 0.2 && y < 0.65));
+  // Лопаточно-ключичный треугольник (новое фото) и межлестничный промежуток (обводка вместо точки).
+  assert.deepEqual(atlas.skills['175'], ['omcl']);
+  assert.equal(atlas.structures.omcl.pics[0][6].length, 3);
+  const isc = atlas.structures.isc.pics[0];
+  assert.equal(isc[0], 'p5');
+  assert.equal(isc[4], '-');
+  assert.ok(isc[6].length > 8);
+  // Ориентир у всех топографических образований — границы, а не название группы.
+  const topo = myo.MedzoMyologyData.skills.filter((s) => s.group === 'topography');
+  assert.equal(topo.length, 52);
+  assert.deepEqual(topo.filter((s) => /Топографические образования/.test(s.hint)).map((s) => s.id), []);
+  assert.match(topo.find((s) => s.id === 176).hint, /передней и средней лестничными/);
   assert.equal(Object.keys(atlas.tickets).length, 35);
   for (const ticket of Object.values(atlas.tickets)) for (const key of ticket) assert.ok(atlas.structures[key]);
 });
