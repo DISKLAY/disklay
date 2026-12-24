@@ -21,6 +21,8 @@
   let store;
   try { const local = window.localStorage; store = { getItem: key => local.getItem(key), setItem: (key, value) => { local.setItem(key, value); if (window.MedzoStudySync) window.MedzoStudySync.myologyChanged(); } }; } catch (e) { store = { getItem() { return null; }, setItem() { throw e; } }; }
   const game = skills.create(store);
+  // Тот же экземпляр — у билетов (js/views-myology-tickets.js): оценки пунктов билета и навыков общие.
+  AT.myologyGame = game;
 
   let screen = 'setup', search = '', groupMenuOpen = false;
   const openSections = new Set();

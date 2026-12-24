@@ -53,6 +53,11 @@
         badge: '1', title: 'Билеты', subtitle: '1 коллоквиум',
         text: '35 билетов: 10 навыков и 3 вопроса с фотографией оригинала.',
         href: '#/anatomy-oral?section=tickets&from=theory'
+      },
+      {
+        badge: '2', title: 'Билеты', subtitle: '2 коллоквиум',
+        text: '35 билетов: 10 структур с фото и меткой, 2 вопроса со ссылкой на ответ, проверка по одному пункту.',
+        href: '#/myology-tickets?from=theory'
       }
     ]
   };

@@ -19,8 +19,9 @@ test('выбор базы в «Базах» сохраняется, ведёт �
     app = await app.reloaded();
     await app.waitFor(() => app.$('[data-topic-picker]'), { message: 'экран тестов' });
     assert.equal(app.window.AT.colloquium.id, '2');
-    // У миологии есть экзамен (формат тестирующей системы), но нет билетов.
-    assert.deepEqual(strip(app), ['Базы', 'Тесты', 'Экзамен', 'Навыки']);
+    // У миологии есть экзамен (формат тестирующей системы) и свои билеты.
+    assert.deepEqual(strip(app), ['Базы', 'Тесты', 'Экзамен', 'Навыки', 'Билеты']);
+    assert.equal(app.$$('.anatomy-training-nav a').find((a) => a.textContent === 'Билеты').getAttribute('href'), '#/myology-tickets');
     assert.deepEqual(current(app, '.anatomy-training-nav a'), ['Тесты']);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
@@ -61,7 +62,7 @@ test('«Теория» показывает все материалы при л�
   }
   assert.equal(seen['1'].notes.length, 2);
   assert.equal(seen['1'].skills.length, 3);
-  assert.equal(seen['1'].cards.length, 2);
+  assert.equal(seen['1'].cards.length, 3);
   for (const base of ['2', 'credit-1', '7']) assert.deepEqual(seen[base], seen['1'], 'база ' + base);
 });
 

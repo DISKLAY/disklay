@@ -3,17 +3,17 @@
 (function () {
   'use strict';
   var BANK_FILES = {
-    '1': ['js/data/questions.js?v=20261223-20', 'js/data/answers.js?v=20261223-20', 'js/data/exam.js?v=20261223-20'],
-    '2': ['js/data/colloquium-2.js?v=20261223-20'],
-    '3': ['js/data/colloquium-3.js?v=20261223-20'],
-    '4': ['js/data/colloquium-4.js?v=20261223-20'],
-    '5': ['js/data/colloquium-5.js?v=20261223-20'],
-    '6': ['js/data/colloquium-6.js?v=20261223-20'],
-    '7': ['js/data/colloquium-7.js?v=20261223-20'],
-    'credit-1': ['js/data/credit-1.js?v=20261223-20'],
-    'credit-2': ['js/data/credit-2.js?v=20261223-20'],
-    'stom-2': ['js/data/dental-2.js?v=20261223-20'],
-    'stom-3': ['js/data/dental-3.js?v=20261223-20']
+    '1': ['js/data/questions.js?v=20261224-1', 'js/data/answers.js?v=20261224-1', 'js/data/exam.js?v=20261224-1'],
+    '2': ['js/data/colloquium-2.js?v=20261224-1'],
+    '3': ['js/data/colloquium-3.js?v=20261224-1'],
+    '4': ['js/data/colloquium-4.js?v=20261224-1'],
+    '5': ['js/data/colloquium-5.js?v=20261224-1'],
+    '6': ['js/data/colloquium-6.js?v=20261224-1'],
+    '7': ['js/data/colloquium-7.js?v=20261224-1'],
+    'credit-1': ['js/data/credit-1.js?v=20261224-1'],
+    'credit-2': ['js/data/credit-2.js?v=20261224-1'],
+    'stom-2': ['js/data/dental-2.js?v=20261224-1'],
+    'stom-3': ['js/data/dental-3.js?v=20261224-1']
   };
   window.MEDZO_BANK_FILES = BANK_FILES;
   var selected = '1';

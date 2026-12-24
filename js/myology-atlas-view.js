@@ -31,9 +31,16 @@
     return 'Кадр из видео';
   }
 
+  /** Снимки одной структуры атласа (пункт билета). */
+  function picsForKey(key) {
+    const structure = atlas.structures[key];
+    return structure ? structure.pics.map(pic => ({ structure, pic })) : [];
+  }
   /** Элементы для MedzoImageZoom.open: снимок, метки в долях, подпись до и после. */
-  function items(id) {
-    return picsFor(id).map(({ structure, pic }) => {
+  function items(id) { return toItems(picsFor(id)); }
+  function itemsForKey(key) { return toItems(picsForKey(key)); }
+  function toItems(list) {
+    return list.map(({ structure, pic }) => {
       const [file, x, y, , tag, extra, poly, hidden] = pic, approx = tag === '~';
       // pic[6] — вместо кружка обведённая область [[x, y], …] (x, y — её центр)
       // или набор линий [[[x, y], …], …] (края мышц вдоль борозды).
@@ -77,5 +84,5 @@
     return () => {};
   }
 
-  window.MedzoMyologyAtlasView = { html, mount, has, picsFor, items };
+  window.MedzoMyologyAtlasView = { html, mount, has, picsFor, items, picsForKey, itemsForKey, PHOTO_ICON };
 })();

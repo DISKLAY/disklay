@@ -40,7 +40,8 @@ test('база определяет материалы: 1 → остеологи
   const one = baseMaterialsFor({ id: '1', examAvailable: true });
   assert.deepEqual([one.notes, one.skills, one.cards, one.tickets, one.exam, one.theory], [['1'], ['1'], true, true, true, true]);
   const two = baseMaterialsFor({ id: '2', examAvailable: true });
-  assert.deepEqual([two.notes, two.skills, two.cards, two.tickets], [['2'], ['2'], false, false]);
+  assert.deepEqual([two.notes, two.skills, two.cards, two.tickets, two.ticketSets], [['2'], ['2'], false, true, ['2']]);
+  assert.deepEqual(baseMaterialsFor({ id: 'credit-1', kind: 'credit' }).ticketSets, ['1', '2']);
   const credit = baseMaterialsFor({ id: 'credit-1', kind: 'credit', examAvailable: false });
   assert.deepEqual([credit.notes, credit.skills, credit.cards, credit.tickets, credit.exam], [['1', '2'], ['1', '2'], true, true, false]);
   const three = baseMaterialsFor({ id: '3', examAvailable: false });
