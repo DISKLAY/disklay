@@ -24,13 +24,16 @@ test('данные билетов: 35 билетов, у каждого 10 пу�
   for (const [n, list] of Object.entries(tickets.theory)) {
     assert.ok(atlas.tickets[n], 'билет ' + n + ' есть');
     assert.equal(list.length, 2, 'два вопроса в билете ' + n);
-    list.forEach((q) => { assert.ok(q.t); q.q.forEach((id) => assert.ok(ids.has(id), 'вопрос ' + id)); });
+    list.forEach((q) => { assert.ok(q.t); assert.ok(q.q.length, 'вопрос билета ' + n + ' связан с конспектом'); q.q.forEach((id) => assert.ok(ids.has(id), 'вопрос ' + id)); });
   }
-  // Билет 12 — на фото только практика; 17, 22, 24 дописаны по фото.
+  // Формулировки — с фото настоящих билетов; билет 12 — на фото только практика.
   assert.equal(tickets.theory[12], undefined);
   assert.deepEqual(tickets.theory[17].map((q) => q.q), [[22], [13]]);
   assert.deepEqual(tickets.theory[24].map((q) => q.q), [[11], [48]]);
   assert.deepEqual(tickets.theory[7][1].q, [45, 48], 'слабые места + паховый канал');
+  assert.equal(tickets.theory[22][1].t, 'Борозды предплечья: стенки, содержимое');
+  assert.deepEqual(tickets.theory[22][1].q, [54]);
+  assert.deepEqual(tickets.theory[21].map((q) => q.q), [[18], [60]], 'порядок как в билете');
 });
 
 test('плитка билетов → билет → оценка пункта уходит в общие оценки навыков', async () => {
@@ -82,6 +85,15 @@ test('плитка билетов → билет → оценка пункта �
     // Повторное нажатие снимает оценку.
     first.querySelector('[data-mt-rate="known"]').click();
     assert.equal(JSON.parse(app.window.localStorage.getItem('medzo-myology-practice-v1')).skills[skill], undefined);
+    // Пояснение к теоретическому вопросу — тоже только по кнопке.
+    await app.go('#/myology-tickets?n=25&from=theory');
+    await app.waitFor(() => app.text('.mt-switch h1') === 'Билет № 25', { message: 'билет 25' });
+    const lacunae = app.$$('.mt-item')[11];
+    lacunae.querySelector('[data-mt="toggle"]').click();
+    const note = lacunae.querySelector('[data-mt-hint]');
+    assert.ok(note && note.hidden, 'пояснение скрыто');
+    lacunae.querySelector('[data-mt="hint"]').click();
+    assert.equal(note.hidden, false);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });

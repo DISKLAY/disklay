@@ -191,6 +191,8 @@ for (const file of [...used].sort()) {
   bytes += fs.statSync(from).size;
 }
 
+// Сверка с фото настоящих билетов: в билете № 16 пункт 7 — m. piriformis (в источнике ошибочно pectineus).
+T['16'][6] = 'pir';
 const data = {
   base: 'assets/anatomy/myology/atlas/',
   regions: ['Голова', 'Шея', 'Туловище', 'Верхняя конечность', 'Нижняя конечность'],
@@ -203,7 +205,7 @@ const data = {
   // Билеты 2 коллоквиума: 10 структур атласа на билет — для будущего раздела «Билеты».
   tickets: T,
   // Пункты билетов «номер.позиция», прочитанные с фото предположительно.
-  dubious: ['13.7', '15.7', '26.6', '26.8', '26.9', '28.6']
+  dubious: ['26.6', '26.8', '26.9']
 };
 const banner = '/* Сгенерировано scripts/import_atlas.cjs — не править вручную. */\n';
 fs.writeFileSync(path.join(root, 'js/myology-atlas-data.js'), banner + 'window.MedzoMyologyAtlas = ' + JSON.stringify(data) + ';\n');

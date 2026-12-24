@@ -95,7 +95,9 @@
     const count = AV.picsForKey(entry.key).length;
     return '<button type="button" class="btn btn--ghost btn--sm mt-photo ' + (cls || '') + '" data-mt="photo" data-key="' + esc(entry.key) + '">' + AV.PHOTO_ICON + '<span>Показать на фото' + (count > 1 ? ' · ' + count : '') + '</span></button>';
   }
-  const hintButton = entry => entry.kind === 'p' && entry.s.t ? '<button type="button" class="btn btn--ghost btn--sm" data-mt="hint" aria-expanded="false">Подсказка</button>' : '';
+  // Пояснение к теоретическому вопросу тоже подсказка: показываем по кнопке.
+  const theoryHint = entry => entry.note ? '<p class="mt-hint" data-mt-hint hidden><b>Подсказка.</b> ' + esc(entry.note) + '</p>' : '';
+  const hintButton = entry => (entry.kind === 'p' ? entry.s.t : entry.note) ? '<button type="button" class="btn btn--ghost btn--sm" data-mt="hint" aria-expanded="false">Подсказка</button>' : '';
   function answers(entry) {
     if (!entry.qs.length) return '';
     return '<ul class="mt-answers">' + entry.qs.map(id => { const q = questionById[id]; return q ? '<li><a href="#/myology?q=myology-q-' + id + '">Ответ в конспекте: № ' + id + ' · ' + esc(q.text) + '</a></li>' : ''; }).join('') + '</ul>';
@@ -165,7 +167,7 @@
     const body = entry.kind === 'p'
       // Подсказка «Как найти» — только по кнопке, как в проверке.
       ? ruOf(entry) + hintText(entry) + (entry.s.t ? '<p class="mt-hint" data-mt-hint hidden><b>Как найти.</b> ' + esc(entry.s.t) + '</p>' : '') + (entry.ids.length ? '' : '<p class="mt-muted">Этой структуры нет в списке навыков — оценка хранится только на этом устройстве.</p>')
-      : (entry.note ? '<p class="mt-warn">' + esc(entry.note) + '</p>' : '') + answers(entry) + (entry.qs.length ? '' : '<p class="mt-muted">Оценка хранится только на этом устройстве.</p>');
+      : theoryHint(entry) + answers(entry) + (entry.qs.length ? '' : '<p class="mt-muted">Оценка хранится только на этом устройстве.</p>');
     return '<li class="mt-item" data-entry="' + index + '"><button type="button" class="mt-item__head" data-mt="toggle" aria-expanded="false" aria-controls="mt-body-' + index + '">' +
       '<span class="mt-num">' + entry.i + '</span>' + head + '<span class="mt-state mt-state--' + (mark || 'none') + '" data-mt-state title="' + markLabel(mark) + '"><span class="visually-hidden">' + markLabel(mark) + '</span></span></button>' +
       '<div class="mt-item__body" id="mt-body-' + index + '" hidden>' + body + '<div class="mt-item__actions">' + photoButton(entry) + hintButton(entry) + rateButtons(index, mark) + '</div></div></li>';
@@ -207,7 +209,7 @@
         '<div class="mt-card__tools">' + photoButton(entry, 'mt-photo--big') + hintButton(entry) + '</div>' +
         (entry.s.t ? '<p class="mt-hint" data-mt-hint hidden><b>Как найти.</b> ' + esc(entry.s.t) + '</p>' : '')
       : '<span class="mt-card__kind">Теория · вопрос ' + entry.i + '</span><h2 class="mt-card__title mt-card__title--text">' + esc(entry.text) + '</h2>' +
-        '<p class="mt-card__task">Расскажите ответ вслух или набросайте план, затем сверьтесь с конспектом.</p>' + (entry.note ? '<p class="mt-warn">' + esc(entry.note) + '</p>' : '') + answers(entry);
+        '<p class="mt-card__task">Расскажите ответ вслух или набросайте план, затем сверьтесь с конспектом.</p>' + (entry.note ? '<div class="mt-card__tools">' + hintButton(entry) + '</div>' : '') + theoryHint(entry) + answers(entry);
     return '<div class="view myo-view mt-view mt-drill">' +
       '<header class="mt-drill__top"><strong>Билет № ' + n + '</strong><span>' + (drill.pos + 1) + ' / ' + drill.order.length + '</span></header>' +
       '<div class="mt-steps">' + dots(steps, drill.pos) + '</div>' +
