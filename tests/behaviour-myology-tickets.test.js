@@ -58,6 +58,12 @@ test('плитка билетов → билет → оценка пункта �
     first.querySelector('[data-mt="toggle"]').click();
     assert.equal(first.querySelector('.mt-item__body').hidden, false, 'пункт раскрыт');
     assert.ok(first.querySelector('[data-mt="photo"]'), 'есть фото с меткой');
+    // Подсказка «Как найти» не видна, пока её не попросили.
+    const hint = first.querySelector('[data-mt-hint]');
+    assert.ok(hint && hint.hidden, 'подсказка скрыта');
+    first.querySelector('[data-mt="hint"]').click();
+    assert.equal(hint.hidden, false, 'подсказка по кнопке');
+    assert.equal(first.querySelector('[data-mt="hint"]').getAttribute('aria-expanded'), 'true');
     first.querySelector('[data-mt-rate="known"]').click();
     assert.equal(first.querySelector('[data-mt-rate="known"]').getAttribute('aria-pressed'), 'true');
     assert.ok(first.querySelector('.mt-state--known'));

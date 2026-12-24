@@ -95,6 +95,7 @@
     const count = AV.picsForKey(entry.key).length;
     return '<button type="button" class="btn btn--ghost btn--sm mt-photo ' + (cls || '') + '" data-mt="photo" data-key="' + esc(entry.key) + '">' + AV.PHOTO_ICON + '<span>Показать на фото' + (count > 1 ? ' · ' + count : '') + '</span></button>';
   }
+  const hintButton = entry => entry.kind === 'p' && entry.s.t ? '<button type="button" class="btn btn--ghost btn--sm" data-mt="hint" aria-expanded="false">Подсказка</button>' : '';
   function answers(entry) {
     if (!entry.qs.length) return '';
     return '<ul class="mt-answers">' + entry.qs.map(id => { const q = questionById[id]; return q ? '<li><a href="#/myology?q=myology-q-' + id + '">Ответ в конспекте: № ' + id + ' · ' + esc(q.text) + '</a></li>' : ''; }).join('') + '</ul>';
@@ -162,11 +163,12 @@
       ? '<span class="mt-item__title" lang="la">' + esc(entry.s.l) + '</span>'
       : '<span class="mt-item__title">' + esc(entry.text) + '</span>';
     const body = entry.kind === 'p'
-      ? ruOf(entry) + hintText(entry) + (entry.s.t ? '<p class="mt-hint"><b>Как найти.</b> ' + esc(entry.s.t) + '</p>' : '') + (entry.ids.length ? '' : '<p class="mt-muted">Этой структуры нет в списке навыков — оценка хранится только на этом устройстве.</p>')
+      // Подсказка «Как найти» — только по кнопке, как в проверке.
+      ? ruOf(entry) + hintText(entry) + (entry.s.t ? '<p class="mt-hint" data-mt-hint hidden><b>Как найти.</b> ' + esc(entry.s.t) + '</p>' : '') + (entry.ids.length ? '' : '<p class="mt-muted">Этой структуры нет в списке навыков — оценка хранится только на этом устройстве.</p>')
       : (entry.note ? '<p class="mt-warn">' + esc(entry.note) + '</p>' : '') + answers(entry) + (entry.qs.length ? '' : '<p class="mt-muted">Оценка хранится только на этом устройстве.</p>');
     return '<li class="mt-item" data-entry="' + index + '"><button type="button" class="mt-item__head" data-mt="toggle" aria-expanded="false" aria-controls="mt-body-' + index + '">' +
       '<span class="mt-num">' + entry.i + '</span>' + head + '<span class="mt-state mt-state--' + (mark || 'none') + '" data-mt-state title="' + markLabel(mark) + '"><span class="visually-hidden">' + markLabel(mark) + '</span></span></button>' +
-      '<div class="mt-item__body" id="mt-body-' + index + '" hidden>' + body + '<div class="mt-item__actions">' + photoButton(entry) + rateButtons(index, mark) + '</div></div></li>';
+      '<div class="mt-item__body" id="mt-body-' + index + '" hidden>' + body + '<div class="mt-item__actions">' + photoButton(entry) + hintButton(entry) + rateButtons(index, mark) + '</div></div></li>';
   }
   function progressText(st) {
     return 'Оценено ' + (st.known + st.again) + ' из ' + st.total + (st.known ? ' · знаю ' + st.known : '') + (st.again ? ' · повторить ' + st.again : '');
@@ -181,7 +183,7 @@
         '<h1>Билет № ' + n + '</h1>' + (next ? '<a class="mt-arrow" href="' + href({ n: next }) + '" aria-label="Билет № ' + next + '">›</a>' : '<span class="mt-arrow" aria-hidden="true"></span>') + '</div></header>' +
       '<div class="mt-progress"><span data-mt-progress>' + progressText(st) + '</span><span data-mt-dots>' + dots(st.marks) + '</span></div>' +
       '<div class="mt-cta"><a class="btn btn--primary" href="' + href({ n, mode: 'drill' }) + '">Проверить себя</a><button type="button" class="btn btn--ghost" data-mt="original">Фото билета</button></div>' +
-      '<section class="mt-part"><h2>Практическая часть <span>' + p.length + '</span></h2><p class="mt-part__note">Нажмите на пункт: перевод, подсказка, фото с меткой и оценка.</p><ol class="mt-items">' + p.map(e => itemHtml(e, list.indexOf(e), st.marks[list.indexOf(e)])).join('') + '</ol></section>' +
+      '<section class="mt-part"><h2>Практическая часть <span>' + p.length + '</span></h2><p class="mt-part__note">Нажмите на пункт: фото с меткой, подсказка по желанию и оценка.</p><ol class="mt-items">' + p.map(e => itemHtml(e, list.indexOf(e), st.marks[list.indexOf(e)])).join('') + '</ol></section>' +
       '<section class="mt-part"><h2>Теоретическая часть <span>' + t.length + '</span></h2>' + (t.length ? '<ol class="mt-items">' + t.map(e => itemHtml(e, list.indexOf(e), st.marks[list.indexOf(e)])).join('') + '</ol>' : '<p class="mt-muted">На фото этого билета только практическая часть — вопросы неизвестны.</p>') + '</section>' +
       '<nav class="mt-pager" aria-label="Соседние билеты">' + (prev ? '<a class="btn btn--ghost" href="' + href({ n: prev }) + '">← № ' + prev + '</a>' : '<span></span>') + (next ? '<a class="btn btn--ghost" href="' + href({ n: next }) + '">№ ' + next + ' →</a>' : '<span></span>') + '</nav>' +
       '</div>';
@@ -202,7 +204,7 @@
     const card = entry.kind === 'p'
       ? '<span class="mt-card__kind">Практика · пункт ' + entry.i + ' из 10</span><h2 class="mt-card__title" lang="la">' + esc(entry.s.l) + '</h2>' + ruOf(entry) +
         '<p class="mt-card__task">Найдите и покажите на препарате. Затем проверьте себя по фото.</p>' + hintText(entry) +
-        '<div class="mt-card__tools">' + photoButton(entry, 'mt-photo--big') + (entry.s.t ? '<button type="button" class="btn btn--ghost btn--sm" data-mt="hint" aria-expanded="false">Подсказка</button>' : '') + '</div>' +
+        '<div class="mt-card__tools">' + photoButton(entry, 'mt-photo--big') + hintButton(entry) + '</div>' +
         (entry.s.t ? '<p class="mt-hint" data-mt-hint hidden><b>Как найти.</b> ' + esc(entry.s.t) + '</p>' : '')
       : '<span class="mt-card__kind">Теория · вопрос ' + entry.i + '</span><h2 class="mt-card__title mt-card__title--text">' + esc(entry.text) + '</h2>' +
         '<p class="mt-card__task">Расскажите ответ вслух или набросайте план, затем сверьтесь с конспектом.</p>' + (entry.note ? '<p class="mt-warn">' + esc(entry.note) + '</p>' : '') + answers(entry);
@@ -279,7 +281,7 @@
         const action = btn.dataset.mt;
         if (action === 'toggle') { const body = btn.nextElementSibling, open = btn.getAttribute('aria-expanded') === 'true'; btn.setAttribute('aria-expanded', String(!open)); body.hidden = open; }
         else if (action === 'photo') openPhoto(btn.dataset.key, btn);
-        else if (action === 'hint') { const box = view.querySelector('[data-mt-hint]'); if (box) { box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden)); } }
+        else if (action === 'hint') { const box = btn.closest('.mt-item, .mt-card').querySelector('[data-mt-hint]'); if (box) { box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden)); btn.textContent = box.hidden ? 'Подсказка' : 'Скрыть подсказку'; } }
         else if (action === 'original') { if (window.MedzoImageZoom) window.MedzoImageZoom.open([{ src: extra.photos + String(n).padStart(2, '0') + '.webp', alt: 'Фото билета № ' + n, caption: 'Билет № ' + n + ' — фото оригинала', opener: btn }], 0); }
         else if (action === 'random') {
           // Сначала — билеты, где ещё есть что учить.
