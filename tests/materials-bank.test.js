@@ -80,7 +80,7 @@ test('переключатель частей навыков есть тольк
   assert.match(empty, /href="#\/tests"/);
 });
 
-test('«Теория» не зависит от базы: всегда все конспекты, навыки обоих коллоквиумов, карточки и билеты', () => {
+test('«Теория» не зависит от базы: всегда все конспекты, навыки и карточки (билеты — в тренировке)', () => {
   const src = read('js/views-theory.js');
   assert.doesNotMatch(src, /baseMaterials|colloquiumSelect/, 'теория не читает базу');
   const AT = fakeAT({ notes: [], skills: [], cards: false, tickets: false, theory: false });
@@ -95,7 +95,7 @@ test('«Теория» не зависит от базы: всегда все к
   assert.match(skills, /#\/anatomy-skills\?colloquium=3&from=theory/);
   const cards = AT.views.theory({ section: 'cards' }).html;
   assert.match(cards, /#\/anatomy-oral\?section=cards/);
-  assert.match(cards, /#\/anatomy-oral\?section=tickets/);
+  assert.doesNotMatch(cards, /tickets/, 'билеты — только в тренировке');
 });
 
 test('навыки из теории открывают запрошенный коллоквиум при любой базе', () => {

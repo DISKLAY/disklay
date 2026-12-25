@@ -27,22 +27,33 @@ test('выбор базы в «Базах» сохраняется, ведёт �
   } finally { app.close(); }
 });
 
-test('билеты из ленты тренировки остаются тренировкой, а из «Теории» — теорией', async () => {
+test('билеты — только тренировка: лента «Билеты», в «Теории» их нет, старые ссылки ведут в тренировку', async () => {
   const app = await bootApp({ hash: '#/tests' });
   try {
     app.click(app.$$('.anatomy-training-nav a').find((a) => a.textContent === 'Билеты'));
-    await app.waitFor(() => app.$('#oral-ticket'), { message: 'экран билетов' });
-    assert.equal(app.window.location.hash, '#/anatomy-oral?section=tickets');
+    await app.waitFor(() => app.$('.mt-grid'), { message: 'экран билетов' });
+    assert.equal(app.window.location.hash, '#/anatomy-tickets');
     assert.deepEqual(current(app, '.anatomy-training-nav a'), ['Билеты'], 'лента на месте, «Билеты» отмечены');
     assert.deepEqual(current(app, '#anatomySidebar [data-sidebar-route]'), ['tests']);
 
     await app.go('#/theory?section=cards');
-    const link = app.$$('.theory-card').find((a) => /Билеты/.test(a.textContent));
-    assert.equal(link.getAttribute('href'), '#/anatomy-oral?section=tickets&from=theory');
-    await app.go(link.getAttribute('href'));
-    await app.waitFor(() => app.$('#oral-ticket'));
-    assert.equal(app.$$('.anatomy-training-nav').length, 0, 'в теории нет ленты тренировки');
-    assert.deepEqual(current(app, '#anatomySidebar [data-sidebar-route]'), ['theory']);
+    assert.ok(!app.$$('.theory-card').some((a) => /Билеты/.test(a.textContent)), 'в теории нет билетов');
+    assert.ok(!app.$$('.theory-tabs a').some((a) => /билеты/i.test(a.textContent)));
+    // Старые адреса билетов 1 коллоквиума — в новый раздел тренировки.
+    await app.go('#/anatomy-oral?section=tickets&from=theory');
+    await app.waitFor(() => app.window.location.hash === '#/anatomy-tickets' && app.$('.mt-grid'), { message: 'редирект' });
+    assert.deepEqual(current(app, '.anatomy-training-nav a'), ['Билеты']);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('билеты чужой базы не открываются, а объясняют, где они есть', async () => {
+  const app = await bootApp({ hash: '#/myology-tickets', storage: { 'anatomy-colloquium-selected': '1' } });
+  try {
+    assert.match(app.text('#app'), /Билетов 2 коллоквиума нет в базе/);
+    assert.ok(app.$('#app a[href="#/tests"]'));
+    await app.go('#/anatomy-tickets');
+    await app.waitFor(() => app.$('.mt-grid'), { message: 'свои билеты открываются' });
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
@@ -62,7 +73,7 @@ test('«Теория» показывает все материалы при л�
   }
   assert.equal(seen['1'].notes.length, 2);
   assert.equal(seen['1'].skills.length, 3);
-  assert.equal(seen['1'].cards.length, 3);
+  assert.equal(seen['1'].cards.length, 1, 'только карточки: билеты — в тренировке');
   for (const base of ['2', 'credit-1', '7']) assert.deepEqual(seen[base], seen['1'], 'база ' + base);
 });
 

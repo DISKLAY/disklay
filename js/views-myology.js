@@ -213,7 +213,10 @@
     // Экран настройки — обычная страница; сам прогон навыков — фокус-режим.
     const body = section === 'skills' ? (screen === 'run' ? runView() : screen === 'summary' ? summaryView() : setupView()) : questionsView();
     const embedded = section === 'skills';
+    // Конспект, открытый из билета (?ticket=N&tickets=2): плашка и «Назад» ведут к тому же билету.
+    const TV = window.MedzoTicketsView, ticketBack = section === 'questions' && TV ? TV.returnHref(params) : null;
     const html = '<div class="view myo-view' + (embedded ? ' myo-view--embedded' : '') + '">' +
+      (ticketBack ? TV.returnBar(params) : '') +
       (embedded ? '' : '<header class="myo-head"><span>2 коллоквиум</span><h1>Миология · конспект</h1></header>') +
       body + '</div>';
     return { title: 'Миология · 2 коллоквиум', html, mount(root) {
@@ -222,7 +225,7 @@
       // навыков (подборка сохраняется) или назад к разделу «Теория».
       if (window.MedzoFocusMode) {
         if (section === 'skills' && screen === 'run') window.MedzoFocusMode.enter({ label: 'К настройкам', exit: () => { screen = 'setup'; AT.rerender(); } });
-        else if (section === 'questions') window.MedzoFocusMode.enter({ label: 'К теории', exit: '#/theory?section=notes' });
+        else if (section === 'questions') window.MedzoFocusMode.enter(ticketBack ? { label: 'К билету', exit: ticketBack } : { label: 'К теории', exit: '#/theory?section=notes' });
       }
       const warn = () => { if (game.storageFailed()) AT.ui.toast('Не удалось сохранить миологию на устройстве', 'warn'); };
       // Синхронизация пришла из облака или из другой вкладки — обновляем экран.

@@ -3193,3 +3193,17 @@ body { container: viewport-shell / inline-size; }
 @keyframes settings-hint-in { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .settings-hint { animation: none; } }
 @media (max-width: 700px) { .settings-hint { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); } }
+
+/* Конспект, открытый из билета: плавающая кнопка «← К билету № N»
+   (js/tickets-view.js → returnBar). Видна при любой прокрутке длинного ответа. */
+.ticket-return {
+  position: fixed; z-index: 55; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); min-height: 44px; padding: 10px 18px;
+  border-radius: var(--r-full); background: var(--primary); color: #fff; font-weight: 750; font-size: .92rem; line-height: 1.1;
+  white-space: nowrap; text-decoration: none; box-shadow: 0 8px 24px rgba(0, 0, 0, .22);
+}
+.ticket-return:hover, .ticket-return:focus-visible { color: #fff; filter: brightness(1.08); text-decoration: none; }
+.ticket-return:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 3px; }
+@media (max-width: 700px) {
+  html:not(.focus-mode) .ticket-return { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}

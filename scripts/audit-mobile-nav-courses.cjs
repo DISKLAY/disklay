@@ -19,8 +19,8 @@ const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8001/';
    await p.locator('[data-mobile-nav="tests"]').click();await p.waitForSelector('.test-groups');
   }else{await p.goto(base+'#/tests');await p.waitForSelector('.test-groups');}
   // The only PDF left in the app: the original tickets, opened at the ticket's page.
-  await p.goto(base+'#/anatomy-oral?section=tickets');await p.waitForSelector('#oral-ticket');await p.locator('#oral-ticket').selectOption('3');
-  const pdf=p.locator('a.oral-source[href*="colloquium-1-tickets.pdf"]');assert.equal(await pdf.count(),1);assert.match(await pdf.getAttribute('href'),/#page=3$/);
+  await p.goto(base+'#/anatomy-tickets?n=3');await p.waitForSelector('.mt-ticket');
+  const pdf=p.locator('a.mt-source[href*="colloquium-1-tickets.pdf"]');assert.equal(await pdf.count(),1);assert.match(await pdf.getAttribute('href'),/#page=3$/);
   const response=await p.request.get(new URL((await pdf.getAttribute('href')).split('#')[0],base).href);assert.equal(response.status(),200);assert.match(response.headers()['content-type'],/pdf/);
   await p.goto(base+'#/tests');await p.waitForSelector('.test-groups');await p.locator('[data-test-base="2"]').click();await p.waitForFunction(()=>localStorage.getItem('anatomy-colloquium-selected')==='2');await p.waitForSelector('[data-topic-picker]');assert.equal(await p.evaluate(()=>AT.colloquium.id),'2');
   if(width<=700){await p.locator('#courseToggle').click();await p.locator('[data-subject-link="histology"]').click();await p.waitForSelector('.histo-setup');assert.equal(await p.locator('[data-mobile-nav="atlas"] span').innerText(),'Атлас');await p.locator('[data-mobile-nav="atlas"]').click();await p.waitForSelector('#atlasSearch');assert.deepEqual(await p.locator('[data-mobile-nav]:visible span').allInnerTexts(),['Препараты','Атлас','Структуры','Тесты']);await p.locator('[data-mobile-nav="structures"]').click();await p.waitForSelector('[data-histo="structure-start"]');await p.locator('[data-mobile-nav="theory"]').click();await p.waitForSelector('[data-histo="theory-start"]');assert.equal(await p.locator('#app nav[aria-label="Разделы гистологии"]').count(),0);}
