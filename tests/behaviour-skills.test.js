@@ -124,3 +124,72 @@ for (const bank of BANKS) {
     } finally { app.close(); }
   });
 }
+
+test('навыки 3 коллоквиума: латынь с русским названием, свой ключ, без облачной синхронизации', async () => {
+  const app = await bootApp({ hash: '#/anatomy-skills', storage: { 'anatomy-colloquium-selected': '3' } });
+  try {
+    await app.waitFor(() => app.$('[data-ps="start"]:not([disabled])'), { message: 'кнопка «Начать»' });
+    assert.match(app.text('.ps-stats'), /\/ 291/);
+    assert.match(app.text('.ps-catalog'), /Vestibulum oris\s*Преддверие рта/);
+    const original = app.window.MedzoStudySync.changed;
+    let sync = 0;
+    app.window.MedzoStudySync.changed = (...args) => { sync++; return original.apply(app.window.MedzoStudySync, args); };
+    app.click('[data-ps="start"]');
+    await app.waitFor(() => app.$('.ps-card [data-ps="mark"]'), { message: 'карточка навыка' });
+    assert.ok(app.text('.ps-term-ru').length > 2, 'русское название на карточке');
+    assert.equal(app.$('.ps-term-ru').getAttribute('aria-pressed'), 'false', 'сначала размыто');
+    app.click('[data-ps="mark"][data-value="known"]');
+    const id = app.$('[data-ps="favorite"]').dataset.id;
+    assert.equal(saved(app, 'anatomy-practical-skills-3-v1').session.answers[id], 'known');
+    assert.equal(app.window.localStorage.getItem('anatomy-practical-skills-1-v1'), null, 'остеология не тронута');
+    assert.equal(sync, 0, 'ключа нет на сервере — синхронизацию не дёргаем');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+for (const bank of BANKS) {
+  test('навыки, ' + bank.name + ': русское название размыто, нажатие и R открывают', async () => {
+    const { app, spy } = await openRun(bank);
+    try {
+      const ru = app.$('.ps-card [data-ps-ru].ps-term-ru');
+      assert.ok(ru, 'русское название на карточке');
+      assert.ok(app.text('.ps-card .ps-ru__text').length > 2);
+      assert.equal(ru.getAttribute('aria-pressed'), 'false');
+      assert.ok(!ru.classList.contains('is-shown'), 'сначала размыто');
+      assert.equal(ru.getAttribute('aria-label'), 'Показать русское название', 'диктор не читает перевод заранее');
+      app.click('.ps-card [data-ps-ru]');
+      assert.ok(ru.classList.contains('is-shown'), 'нажатие открывает');
+      assert.equal(ru.getAttribute('aria-pressed'), 'true');
+      assert.equal(ru.hasAttribute('aria-label'), false);
+      app.window.document.body.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true }));
+      assert.ok(!ru.classList.contains('is-shown'), 'R снова прячет');
+      assert.equal(spy.rerender, 0, 'без перерисовки страницы');
+      // Новая карточка — снова размыто.
+      app.window.document.body.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true }));
+      app.click('[data-ps="next"]');
+      await app.settle();
+      assert.equal(app.$('.ps-card [data-ps-ru]').getAttribute('aria-pressed'), 'false');
+      assert.deepEqual(app.errors, []);
+    } finally { app.close(); }
+  });
+}
+
+test('русские названия есть у каждого навыка 1, 2 и 3 коллоквиума', () => {
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  const window = {};
+  for (const file of ['anatomy-skills-data.js', 'myology-data.js', 'splanchnology-skills-data.js', 'skills-ru.js']) {
+    new Function('window', fs.readFileSync(path.join(root, 'js', file), 'utf8'))(window);
+  }
+  const R = window.MedzoSkillsRu;
+  const check = (bank, items) => {
+    for (const item of items) {
+      const ru = R.of(bank, item);
+      assert.ok(ru && /[а-яё]/i.test(ru) && !/[a-z]{3}/i.test(ru), bank + ' № ' + item.id + ' ' + item.latin + ': ' + ru);
+    }
+  };
+  check('1', window.AnatomySkillsData.items);
+  check('2', window.MedzoMyologyData.skills);
+  check('3', window.SplanchnologySkillsData.items);
+  assert.equal(Object.keys(R.names['1']).length, window.AnatomySkillsData.items.length);
+  assert.equal(Object.keys(R.names['2']).length, window.MedzoMyologyData.skills.length);
+});

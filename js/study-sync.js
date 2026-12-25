@@ -132,7 +132,7 @@
   }
   const inSection=prefix=>typeof location!=='undefined'&&String(location.hash||'').startsWith(prefix);
   // Миология открывается и сама, и внутри хаба «Практические навыки» (#/anatomy-skills).
-  const oralOpen=()=>inSection('#/anatomy-oral'), myoOpen=()=>inSection('#/myology')||inSection('#/anatomy-skills');
+  const oralOpen=()=>inSection('#/anatomy-oral')||inSection('#/anatomy-tickets'), myoOpen=()=>inSection('#/myology')||inSection('#/anatomy-skills');
   // Проверка облака, если с прошлой прошло не меньше gap; оценки — только в своём разделе.
   function refresh(gap){
     if(!auth)return;
@@ -445,7 +445,7 @@
   function oralEmpty(x){return !Object.keys(x.cards).length&&!Object.values(x.tickets).some(t=>Object.values(t).some(g=>Object.keys(g).length));}
   function oralOwner(){try{return localStorage.getItem(ORAL_OWNER)||oralPreviousOwner;}catch(_){return oralPreviousOwner;}}
   function setOralOwner(active){try{if(auth===active){localStorage.setItem(ORAL_OWNER,String(active.userId));oralPreviousOwner=String(active.userId);}}catch(_){/* unavailable: next contact requires confirmation */}}
-  function redrawOral(){if(location.hash.startsWith('#/anatomy-oral')&&window.AT&&typeof window.AT.rerender==='function')window.AT.rerender();}
+  function redrawOral(){if((location.hash.startsWith('#/anatomy-oral')||location.hash.startsWith('#/anatomy-tickets'))&&window.AT&&typeof window.AT.rerender==='function')window.AT.rerender();}
   async function inspectOral(){
     if(offlineScratch()){oralAlert=offlineText();notify();return;}
     if(!oralEngine||!auth)return;

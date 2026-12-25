@@ -1,9 +1,18 @@
+/* Экран практических навыков. build(H, opts) собирает независимый экран для
+   любого списка из MedzoSkillsEngine: 1 коллоквиум — AT.views.anatomySkills,
+   3 коллоквиум — AT.views.splanchnologySkills (собирается при загрузке). */
 (function () {
   'use strict';
-  const AT=window.AT, H=window.AnatomySkills, esc=AT.utils.esc;
+  const AT=window.AT, esc=AT.utils.esc;
+  function build(H,opts){
+  opts=opts||{};
+  // Русское название под латынью — сначала размыто, нажатие открывает (js/skills-ru.js).
+  const bank=opts.colloquium||'1';
+  const ruOf=item=>window.MedzoSkillsRu?window.MedzoSkillsRu.of(bank,item):(item.ru||'');
+  const ruLine=(item,cls)=>window.MedzoSkillsRu?window.MedzoSkillsRu.markup(ruOf(item),cls):'';
   // Подсказки клавиатуры не нужны на сенсорных экранах.
   const coarsePointer=window.matchMedia&&window.matchMedia('(pointer: coarse)').matches;
-  let store;try {const local=window.localStorage;store={getItem:key=>local.getItem(key),setItem:(key,value)=>{local.setItem(key,value);if(window.MedzoStudySync)window.MedzoStudySync.changed();}};} catch(e){store={getItem(){return null;},setItem(){throw e;}};}
+  let store;try {const local=window.localStorage;store={getItem:key=>local.getItem(key),setItem:(key,value)=>{local.setItem(key,value);if(!opts.local&&window.MedzoStudySync)window.MedzoStudySync.changed();}};} catch(e){store={getItem(){return null;},setItem(){throw e;}};}
   const game=H.create(store);
   let screen='setup',search='',groupMenuOpen=false;
   const openSections=new Set();
@@ -27,7 +36,7 @@
     const s=game.state;
     return '<section class="ps-catalog"><div class="ps-catalog__head"><div><span class="ps-eyebrow">СПРАВОЧНИК</span><h2>Список навыков</h2></div><span class="ps-count">'+H.data.items.length+'</span></div><div class="ps-catalog__controls"><label class="ps-search"><span class="ps-search__icon" aria-hidden="true">⌕</span><input type="search" aria-label="Поиск по названию, номеру или разделу" data-ps-search value="'+esc(search)+'" placeholder="Найти навык или раздел"></label>'+picker('sequence','Порядок раздела',s.sequence,'catalog')+'</div><div class="ps-sections">'+H.data.sections.map(section=>{
       const items=H.data.items.filter(item=>item.id>=section.from&&item.id<=section.to);
-      return '<section class="ps-section" data-section="'+esc(section.id)+'" data-section-name="'+esc(section.name.toLowerCase())+'" data-total="'+items.length+'"><div class="ps-section__head"><button type="button" class="ps-section__toggle" data-section-toggle aria-expanded="'+openSections.has(section.id)+'" aria-controls="ps-section-'+esc(section.id)+'"><span class="ps-section__arrow" aria-hidden="true"></span><span class="ps-section__title">'+esc(section.name)+'<small data-section-count>'+skillCount(items.length)+'</small></span></button><button type="button" class="ps-section__train" data-ps="section-start" data-id="'+esc(section.id)+'" aria-label="Тренировать весь раздел '+esc(section.name)+'" title="Все навыки раздела">Тренировать <span aria-hidden="true">↗</span></button></div><div class="ps-section__items" id="ps-section-'+esc(section.id)+'"'+(openSections.has(section.id)?'':' hidden')+'>'+items.map(item=>'<div class="ps-list-item" data-search="'+esc((item.id+' '+item.latin).toLowerCase())+'"><span class="ps-item-number">'+item.id+'</span><strong lang="la">'+esc(item.latin)+'</strong></div>').join('')+'</div></section>';
+      return '<section class="ps-section" data-section="'+esc(section.id)+'" data-section-name="'+esc(section.name.toLowerCase())+'" data-total="'+items.length+'"><div class="ps-section__head"><button type="button" class="ps-section__toggle" data-section-toggle aria-expanded="'+openSections.has(section.id)+'" aria-controls="ps-section-'+esc(section.id)+'"><span class="ps-section__arrow" aria-hidden="true"></span><span class="ps-section__title">'+esc(section.name)+'<small data-section-count>'+skillCount(items.length)+'</small></span></button><button type="button" class="ps-section__train" data-ps="section-start" data-id="'+esc(section.id)+'" aria-label="Тренировать весь раздел '+esc(section.name)+'" title="Все навыки раздела">Тренировать <span aria-hidden="true">↗</span></button></div><div class="ps-section__items" id="ps-section-'+esc(section.id)+'"'+(openSections.has(section.id)?'':' hidden')+'>'+items.map(item=>'<div class="ps-list-item" data-search="'+esc((item.id+' '+item.latin+' '+ruOf(item)).toLowerCase())+'"><span class="ps-item-number">'+item.id+'</span><span class="ps-list-item__text"><strong lang="la">'+esc(item.latin)+'</strong>'+ruLine(item,'ps-list-item__ru')+'</span></div>').join('')+'</div></section>';
     }).join('')+'</div><p class="ps-no-results" data-no-results hidden>Ничего не найдено.</p></section>';
   }
   function setupView(embedded){
@@ -74,8 +83,8 @@
     return '<div class="ps-run-top"><button type="button" class="ps-back" data-ps="setup">← К настройкам</button><span>НАВЫК '+(s.index+1)+' / '+s.order.length+'</span></div>'+
       '<div class="ps-progress" role="progressbar" aria-label="Позиция в подборке" aria-valuemin="1" aria-valuemax="'+s.order.length+'" aria-valuenow="'+(s.index+1)+'"><span style="width:'+((s.index+1)/s.order.length*100)+'%"></span></div>'+
       '<article class="ps-card"><p class="visually-hidden" role="status" aria-live="polite" data-ps-live></p><div class="ps-card-head"><span class="ps-eyebrow">НАВЫК № '+item.id+'</span><button class="ps-favorite'+(fav?' is-active':'')+'" data-ps="favorite" data-id="'+item.id+'" aria-label="'+(fav?'Убрать из избранного':'Добавить в избранное')+'" aria-pressed="'+fav+'" type="button">'+(fav?'★':'☆')+'</button></div>'+
-      '<h1 tabindex="-1" class="ps-term" lang="la">'+esc(item.latin)+'</h1>'+
-      (s.index===0&&!coarsePointer?'<p class="ps-prompt kbd-hint"><kbd>1</kbd> знаю · <kbd>2</kbd> повторить · <kbd>H</kbd> подсказка · <kbd>←</kbd> <kbd>→</kbd> листать</p>':'')+
+      '<h1 tabindex="-1" class="ps-term" lang="la">'+esc(item.latin)+'</h1>'+ruLine(item,'ps-term-ru')+
+      (s.index===0&&!coarsePointer?'<p class="ps-prompt kbd-hint"><kbd>1</kbd> знаю · <kbd>2</kbd> повторить · <kbd>H</kbd> подсказка'+(ruOf(item)?' · <kbd>R</kbd> перевод':'')+' · <kbd>←</kbd> <kbd>→</kbd> листать</p>':'')+
       '<div class="ps-hint">'+hintContent(item,showHint)+'</div>'+
       '<div class="ps-review">'+markButtons(status)+'</div>'+
       '<details class="ps-notes"><summary>Заметка</summary><label class="visually-hidden" for="ps-note">Заметка к навыку</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">'+esc(game.state.notes[item.id]||'')+'</textarea></details>'+
@@ -84,7 +93,7 @@
   function summaryView(){
     const s=game.state.session;if(!s){screen='setup';return setupView();}
     const known=s.order.filter(id=>s.answers[id]==='known').length,again=s.order.filter(id=>s.answers[id]==='again').length,unanswered=s.order.length-known-again;
-    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1></header><div class="ps-stats"><div><strong>'+known+'</strong><span>знаю и покажу</span></div><div><strong>'+again+'</strong><span>повторить</span></div><div><strong>'+unanswered+'</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">'+s.order.map((id,index)=>'<div class="ps-summary-item'+(s.answers[id]==='known'?' ps-summary-item--known':s.answers[id]==='again'?' ps-summary-item--again':'')+'"><span><small>№ '+id+' · '+statusLabel(s.answers[id])+'</small><strong lang="la">'+esc(H.byId[id].latin)+'</strong></span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="'+index+'">Открыть</button></div>').join('')+'</div><div class="ps-summary-actions"><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button></div></section>';
+    return '<header class="ps-head"><span class="ps-eyebrow">ТРЕНИРОВКА ЗАВЕРШЕНА</span><h1>Итоги подборки</h1></header><div class="ps-stats"><div><strong>'+known+'</strong><span>знаю и покажу</span></div><div><strong>'+again+'</strong><span>повторить</span></div><div><strong>'+unanswered+'</strong><span>без оценки</span></div></div><section class="ps-panel"><h2>Навыки в подборке</h2><div class="ps-summary-list">'+s.order.map((id,index)=>'<div class="ps-summary-item'+(s.answers[id]==='known'?' ps-summary-item--known':s.answers[id]==='again'?' ps-summary-item--again':'')+'"><span><small>№ '+id+' · '+statusLabel(s.answers[id])+'</small><strong lang="la">'+esc(H.byId[id].latin)+'</strong>'+ruLine(H.byId[id],'ps-summary-item__ru')+'</span><button type="button" class="btn btn--ghost btn--sm" data-ps="open-index" data-index="'+index+'">Открыть</button></div>').join('')+'</div><div class="ps-summary-actions"><button type="button" class="btn btn--ghost" data-ps="resume-run">Вернуться к подборке</button><button type="button" class="btn btn--primary" data-ps="setup">К настройкам</button></div></section>';
   }
   function jumpTop(){requestAnimationFrame(()=>{const term=document.querySelector('.ps-term');if(term){term.focus({preventScroll:true});window.scrollTo({top:0,behavior:'auto'});}});}
   function syncSearch(view){
@@ -100,10 +109,10 @@
     });
     const empty=view.querySelector('[data-no-results]');if(empty)empty.hidden=visible>0;
   }
-  AT.views.anatomySkills=function(params){
+  return function(params){
     // Экран настройки — обычная страница; сам прогон — фокус-режим.
     // Внутри объединённой страницы навыков шапку даёт общий каркас.
-    const embedded=params && params.colloquium==='1' && params.embedded==='1';
+    const embedded=params && params.colloquium===(opts.colloquium||'1') && params.embedded==='1';
     const html='<div class="view ps-view'+(embedded?' ps-view--embedded':'')+'">'+(screen==='run'?runView():screen==='summary'?summaryView():setupView(embedded))+'</div>';
     return {title:'Практические навыки',html,mount(root){
       const view=root.querySelector('.ps-view');
@@ -184,6 +193,7 @@
         if(e.code==='Digit1'||e.code==='Numpad1'||e.key==='1')button=view.querySelector('[data-ps="mark"][data-value="known"]');
         else if(e.code==='Digit2'||e.code==='Numpad2'||e.key==='2')button=view.querySelector('[data-ps="mark"][data-value="again"]');
         else if(e.code==='KeyH')button=view.querySelector('[data-ps="hint"]');
+        else if(e.code==='KeyR'){const ru=view.querySelector('.ps-card [data-ps-ru]');if(ru&&window.MedzoSkillsRu){e.preventDefault();window.MedzoSkillsRu.toggle(ru);}return;}
         else if(e.key==='ArrowLeft')button=view.querySelector('[data-ps="prev"]');
         else if(e.key==='ArrowRight'||e.key==='Enter'){
           if(e.key==='Enter'&&target instanceof Element&&target.closest('button,a,summary,[role="button"]'))return;
@@ -197,6 +207,10 @@
         if(e.target.matches('[data-ps-search]')){search=e.target.value;syncSearch(view);}
       });
       if(screen==='setup')syncSearch(view);
+      if(window.MedzoSkillsRu)window.MedzoSkillsRu.bind(view);
     }};
   };
+  }
+  AT.views.buildPracticalSkills=build;
+  if(window.AnatomySkills)AT.views.anatomySkills=build(window.AnatomySkills,{colloquium:'1'});
 })();

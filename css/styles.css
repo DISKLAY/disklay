@@ -2587,6 +2587,28 @@ html.tg-fullscreen .topbar { padding-top: var(--focus-top); }
 .img-viewer__nav[hidden] { display: none; }
 .img-viewer__caption, .img-viewer__error { flex: none; margin: 0; padding: 8px 16px calc(12px + env(safe-area-inset-bottom, 0px)); color: rgba(255, 255, 255, .8); font-size: .8rem; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
 .img-viewer__caption[hidden], .img-viewer__error[hidden] { display: none; }
+.img-viewer__tools .img-viewer__mark-btn { width: auto; padding: 0 12px; font-size: .82rem; font-weight: 700; }
+.img-viewer__tools .img-viewer__mark-btn[hidden] { display: none; }
+.img-viewer.show-marks .img-viewer__mark-btn { background: #ff3b47; color: #fff; }
+/* Метки в долях картинки: слой растягивается вместе со сценой. */
+.img-viewer__marks { position: absolute; inset: 0; pointer-events: none; display: none; }
+.img-viewer.show-marks .img-viewer__marks { display: block; }
+.img-viewer__mark { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border: 3px solid #ff3b47; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(0, 0, 0, .35); animation: img-viewer-mark 1.4s ease-out 1; }
+.img-viewer__area { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: img-viewer-area .5s ease-out 1; }
+.img-viewer__area-halo { fill: none; stroke: rgba(0, 0, 0, .5); stroke-width: 6px; stroke-linejoin: round; }
+.img-viewer__area-line { fill: rgba(255, 59, 71, .2); stroke: #ff3b47; stroke-width: 3px; stroke-linejoin: round; }
+.img-viewer__area-halo, .img-viewer__area-line { stroke-linecap: round; }
+.img-viewer__area.is-lines .img-viewer__area-line { fill: none; stroke-width: 2.5px; }
+.img-viewer__area.is-lines .img-viewer__area-halo { stroke-width: 5px; }
+/* Скрытая часть области (за другой мышцей): жёлтый пунктир и штриховка. */
+.img-viewer__area.is-hidden .img-viewer__area-line { fill: url(#img-viewer-hatch); stroke: #ffd23f; stroke-width: 2.5px; stroke-dasharray: 7px 5px; }
+.img-viewer__area.is-approx .img-viewer__area-line { fill: rgba(255, 210, 63, .12); stroke: #ffd23f; stroke-width: 3px; stroke-dasharray: 9px 6px; }
+.img-viewer__area.is-approx .img-viewer__area-halo { stroke-dasharray: 9px 6px; }
+.img-viewer__area.is-hidden .img-viewer__area-halo { stroke-width: 5px; stroke-dasharray: 7px 5px; }
+@keyframes img-viewer-area { from { opacity: 0; } to { opacity: 1; } }
+.img-viewer__mark.is-approx { width: 54px; height: 54px; margin: -27px 0 0 -27px; border-style: dashed; border-color: #ffd23f; }
+@keyframes img-viewer-mark { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(.92); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .img-viewer__mark, .img-viewer__area { animation: none; } }
 @media (max-width: 520px) {
   .img-viewer__tools [data-iv="fit"] { display: none; }
   .img-viewer__nav { min-height: 52px; min-width: 38px; }
@@ -3171,3 +3193,17 @@ body { container: viewport-shell / inline-size; }
 @keyframes settings-hint-in { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .settings-hint { animation: none; } }
 @media (max-width: 700px) { .settings-hint { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); } }
+
+/* Конспект, открытый из билета: плавающая кнопка «← К билету № N»
+   (js/tickets-view.js → returnBar). Видна при любой прокрутке длинного ответа. */
+.ticket-return {
+  position: fixed; z-index: 55; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); min-height: 44px; padding: 10px 18px;
+  border-radius: var(--r-full); background: var(--primary); color: #fff; font-weight: 750; font-size: .92rem; line-height: 1.1;
+  white-space: nowrap; text-decoration: none; box-shadow: 0 8px 24px rgba(0, 0, 0, .22);
+}
+.ticket-return:hover, .ticket-return:focus-visible { color: #fff; filter: brightness(1.08); text-decoration: none; }
+.ticket-return:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 3px; }
+@media (max-width: 700px) {
+  html:not(.focus-mode) .ticket-return { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}

@@ -76,6 +76,18 @@
 .ps-favorite.is-active { color:#b77905; background:var(--warn-soft); }
 .ps-term { font-size:clamp(1.55rem,3vw,2.35rem); margin:14px 0; overflow-wrap:anywhere; }
 .ps-term:focus { outline:none; }
+/* Русское название под латынью (js/skills-ru.js): сначала размыто, нажатие открывает. */
+.ps-ru { display:inline-block; justify-self:start; max-width:100%; margin:0 -6px; padding:2px 6px; border:0; border-radius:8px; background:transparent; color:var(--text-2, var(--muted)); font:inherit; font-weight:400; line-height:1.35; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
+.ps-ru__text { display:inline; transition:filter .18s ease; }
+.ps-ru:not(.is-shown) .ps-ru__text { filter:blur(6px); user-select:none; -webkit-user-select:none; }
+.ps-ru:not(.is-shown):hover { background:color-mix(in srgb, var(--text) 6%, transparent); }
+.ps-ru:focus-visible { outline:2px solid var(--primary); outline-offset:1px; }
+.ps-ru.is-shown { cursor:default; }
+@media (prefers-reduced-motion: reduce) { .ps-ru__text { transition:none; } }
+.ps-term-ru { display:block; width:fit-content; margin:-6px -6px 14px; font-size:clamp(1rem,1.6vw,1.18rem); font-weight:500; }
+.ps-list-item__text { display:grid; gap:1px; min-width:0; }
+.ps-list-item__ru, .ps-summary-item__ru { font-size:.8rem; }
+.ps-list-item__ru:not(.is-shown) .ps-ru__text, .ps-summary-item__ru:not(.is-shown) .ps-ru__text { filter:blur(4px); }
 .ps-hint { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin:22px 0; color:var(--text-2); }
 .ps-hint__button { display:inline-flex; gap:8px; align-items:center; padding:9px 13px; border:1px solid var(--primary-border); border-radius:10px; background:var(--primary-soft); color:var(--primary); font-weight:700; font-size:.84rem; cursor:pointer; }
 .ps-review { border-top:1px solid var(--border); padding-top:20px; }

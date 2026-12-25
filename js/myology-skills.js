@@ -182,8 +182,31 @@
     function hint() { const s = state.session, item = current(); if (!s || !item) return; s.hints[item.id] = true; trySave(); }
     function favorite(id) { if (!byId[id]) return; if (state.favorites[id]) delete state.favorites[id]; else state.favorites[id] = true; trySave(); }
     function note(id, text) { if (!byId[id]) return; state.notes[id] = String(text).slice(0, 2000); if (!state.notes[id]) delete state.notes[id]; trySave(); }
+    // Оценка вне подборки — из билетов. Пункт билета может соответствовать нескольким
+    // навыкам (ids); пустой status снимает оценку. Попадает в ту же синхронизацию.
+    function markOf(id) { const stat = state.stats[id]; return stat && isMark(stat.last) ? stat.last : ''; }
+    function rate(ids, status) {
+      if (status !== '' && !isMark(status)) return false;
+      const valid = ids.map(Number).filter(id => byId[id]);
+      if (!valid.length) return false;
+      valid.forEach(id => {
+        if (!status) { delete state.stats[id]; return; }
+        const old = state.stats[id] || { attempts: 0, known: 0, last: status };
+        if (old.last !== status || !state.stats[id]) { old.attempts++; if (status === 'known') old.known++; }
+        old.last = status; state.stats[id] = old;
+      });
+      trySave(); return true;
+    }
+    function questionMark(id) { return isMark(state.questions[id]) ? state.questions[id] : ''; }
+    function rateQuestions(ids, status) {
+      if (status !== '' && !isMark(status)) return false;
+      const valid = ids.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= data.questions.length);
+      if (!valid.length) return false;
+      valid.forEach(n => { if (status) state.questions[n] = status; else delete state.questions[n]; });
+      trySave(); return true;
+    }
     function reset() { state.stats = {}; state.session = null; trySave(); }
-    return { state, pool, setOptions, start, startSection, current, mark, navigate, finish, resume, hint, favorite, note, reset, adopt, storageFailed: () => failed };
+    return { state, pool, setOptions, start, startSection, current, mark, navigate, finish, resume, hint, favorite, note, reset, adopt, markOf, rate, questionMark, rateQuestions, storageFailed: () => failed };
   }
   window.MedzoMyologySkills = { data, byId, KEY, SYNC_KEY, create };
 })();

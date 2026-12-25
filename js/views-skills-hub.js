@@ -1,9 +1,10 @@
 /* Общая страница практических навыков. Два входа:
    • Тренировка (#/anatomy-skills) — навыки выбранной базы (AT.baseMaterials):
-     1 коллоквиум → остеология, 2 → миология, зачёт «Остеология и миология» →
+     1 коллоквиум → остеология, 2 → миология, 3 и зачёт «Спланхнология и ЦНС» →
+     спланхнология, зачёт «Остеология и миология» →
      обе части с переключателем. ?colloquium= учитывается, только если эта
      часть входит в базу, — навыки чужой базы в тренировке не открываются.
-   • Теория (#/anatomy-skills?colloquium=1|2&from=theory) — справочник, от базы
+   • Теория (#/anatomy-skills?colloquium=1|2|3&from=theory) — справочник, от базы
      не зависит: открывается именно запрошенный коллоквиум.
    Движок, разметка и горячие клавиши общие, состояния раздельные. */
 (function () {
@@ -21,6 +22,11 @@
       label: 'Миология',
       ready: () => !!(window.MedzoMyologySkills && window.MedzoMyologyData && window.AT.views.myology),
       load: () => (window.AT.loadMyology ? window.AT.loadMyology() : Promise.reject(new Error('нет загрузчика миологии')))
+    },
+    '3': {
+      label: 'Спланхнология',
+      ready: () => !!(window.SplanchnologySkills && window.AT.views.splanchnologySkills),
+      load: () => (window.AT.loadSplanchnologySkills ? window.AT.loadSplanchnologySkills() : Promise.reject(new Error('нет загрузчика навыков')))
     }
   };
 
@@ -50,7 +56,7 @@
     const id = theory ? params.colloquium : pickBank(available, params);
     if (!id) {
       const html = '<div class="view skills-hub-view">' + AT.ui.emptyState('skills', 'Навыков в этой базе нет',
-        'Практические навыки есть у баз 1 и 2 коллоквиума и у зачёта «Остеология и миология». Сменить базу можно в разделе «Базы».',
+        'Практические навыки есть у баз 1, 2 и 3 коллоквиума и у зачётов «Остеология и миология» и «Спланхнология и ЦНС». Сменить базу можно в разделе «Базы».',
         '<a class="btn btn--primary" href="#/tests">Открыть «Базы»</a>') + '</div>';
       return { title: 'Практические навыки', html };
     }
@@ -80,7 +86,9 @@
         const draw = () => {
           if (!host.isConnected) return;
           const options = { colloquium: id, embedded: '1' };
-          const view = id === '1' ? AT.views.anatomySkills(options) : AT.views.myology(Object.assign({ section: 'skills' }, options));
+          const view = id === '1' ? AT.views.anatomySkills(options)
+            : id === '3' ? AT.views.splanchnologySkills(options)
+            : AT.views.myology(Object.assign({ section: 'skills' }, options));
           host.innerHTML = view.html;
           // Вложенная страница ищет свой корень от контейнера, поэтому передаём хост.
           if (view.mount) view.mount(host);
