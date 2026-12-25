@@ -147,3 +147,9 @@
     .ps-section__train { margin:0 0 3px 27px; min-width:0; max-width:calc(100% - 27px); white-space:normal; }
   }
 }
+
+/* Фото «тыков» (js/anatomy-skills-photos-view.js): кнопка в карточке навыка и на экране настройки. */
+.ps-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 4px; }
+.ps-photo--gallery { margin: 0 0 16px; }
+.ps-photo__open { display: inline-flex; align-items: center; gap: 8px; }
+.ps-photo__count { color: var(--muted); font-size: .84rem; }
