@@ -11,6 +11,8 @@
   const ruOf=item=>window.MedzoSkillsRu?window.MedzoSkillsRu.of(bank,item):(item.ru||'');
   const ruLine=(item,cls)=>window.MedzoSkillsRu?window.MedzoSkillsRu.markup(ruOf(item),cls):'';
   // Подсказки клавиатуры не нужны на сенсорных экранах.
+  // Фото «тыков» есть только у списка 1 коллоквиума (номера навыков у других списков свои).
+  const photoView=()=>bank==='1'&&!opts.local&&window.MedzoSkillsPhotoView||null;
   const coarsePointer=window.matchMedia&&window.matchMedia('(pointer: coarse)').matches;
   let store;try {const local=window.localStorage;store={getItem:key=>local.getItem(key),setItem:(key,value)=>{local.setItem(key,value);if(!opts.local&&window.MedzoStudySync)window.MedzoStudySync.changed();}};} catch(e){store={getItem(){return null;},setItem(){throw e;}};}
   const game=H.create(store);
@@ -44,6 +46,7 @@
     const learned=stats.filter(x=>x.last==='known').length,again=stats.filter(x=>x.last==='again').length;
     let html=(embedded?'':'<header class="ps-head"><h1>Практические навыки</h1></header>')+
       '<div class="ps-stats" aria-label="Ваш прогресс"><div><strong>'+learned+'</strong><span>знаю</span></div><div><strong>'+again+'</strong><span>повторить</span></div><div><strong>'+stats.length+'<em> / '+H.data.items.length+'</em></strong><span>оценено</span></div></div>';
+    if(photoView())html+=photoView().galleryHtml();
     if(session)html+='<div class="ps-resume"><div><strong>'+(session.finished?'Последняя подборка':'Незаконченная подборка')+'</strong><p>Оценено '+Object.keys(session.answers).length+' из '+session.order.length+'</p></div><button class="btn btn--primary" type="button" data-ps="resume">'+(session.finished?'Посмотреть итог':'Продолжить')+'</button></div>';
     html+='<section class="ps-panel ps-builder"><div class="ps-builder__head"><div><span class="ps-eyebrow">НАСТРОЙКА</span><h2>Новая тренировка</h2></div><span class="ps-builder__icon" aria-hidden="true">✦</span></div><div class="ps-filters">'+picker('group','Темы',s.group)+picker('scope','Подборка',s.scope)+picker('limit','Количество',s.limit)+picker('sequence','Порядок',s.sequence)+'</div>'+
       '<div class="ps-start"><p data-ps-available>Доступно: <strong>'+game.pool().length+'</strong>'+(s.sequence==='ordered'&&s.limit&&game.pool().length>s.limit?' · первые '+s.limit:'')+'</p><button type="button" class="btn btn--primary" data-ps="start"'+(!game.pool().length?' disabled':'')+'>'+(session&&!session.finished?'Начать новую подборку':'Начать')+'</button></div></section>'+catalog()+
@@ -86,6 +89,8 @@
       '<h1 tabindex="-1" class="ps-term" lang="la">'+esc(item.latin)+'</h1>'+ruLine(item,'ps-term-ru')+
       (s.index===0&&!coarsePointer?'<p class="ps-prompt kbd-hint"><kbd>1</kbd> знаю · <kbd>2</kbd> повторить · <kbd>H</kbd> подсказка'+(ruOf(item)?' · <kbd>R</kbd> перевод':'')+' · <kbd>←</kbd> <kbd>→</kbd> листать</p>':'')+
       '<div class="ps-hint">'+hintContent(item,showHint)+'</div>'+
+      // Фото «тыков» (js/anatomy-skills-photos-view.js) — только для 1 коллоквиума.
+      (photoView()?photoView().html(item.id):'')+
       '<div class="ps-review">'+markButtons(status)+'</div>'+
       '<details class="ps-notes"><summary>Заметка</summary><label class="visually-hidden" for="ps-note">Заметка к навыку</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">'+esc(game.state.notes[item.id]||'')+'</textarea></details>'+
       '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev" aria-label="Назад"'+(s.index===0?' disabled':'')+'><span class="ps-pagination__arrow" aria-hidden="true">←</span><span class="btn-text"> Назад</span></button><button type="button" class="btn btn--primary" data-ps="'+(s.index===s.order.length-1?'finish"':'next" aria-label="Далее"')+'>'+(s.index===s.order.length-1?'К итогам':'<span class="btn-text">Далее </span><span class="ps-pagination__arrow" aria-hidden="true">→</span>')+'</button></div></article>';
@@ -208,6 +213,7 @@
       });
       if(screen==='setup')syncSearch(view);
       if(window.MedzoSkillsRu)window.MedzoSkillsRu.bind(view);
+      if(photoView()){const unmountPhotos=photoView().mount(view);if(AT.onCleanup)AT.onCleanup(unmountPhotos);}
     }};
   };
   }

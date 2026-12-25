@@ -193,7 +193,7 @@ test('снимки навыка: метки в долях картинки и п
     assert.ok(item.markCaption && item.caption);
   }
   const zoom = fs.readFileSync(path.join(root, 'js/image-zoom.js'), 'utf8');
-  assert.match(zoom, /markButton\.hidden = !marks\.length;\s*setMarks\(false\);/, 'каждая картинка открывается со скрытой меткой');
+  assert.match(zoom, /markButton\.hidden = !marks\.length && !item\.markSrc;[\s\S]{0,200}?setMarks\(false\);/, 'каждая картинка открывается со скрытой меткой');
 });
 
 test('область-метка: SVG в долях картинки внутри сцены, скрыта до «Показать метку»', async () => {
