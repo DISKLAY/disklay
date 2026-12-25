@@ -34,19 +34,21 @@ test('данные фото: оба файла снимка на месте, п�
   assert.ok(Object.keys(data.skills).length >= 80);
 });
 
-test('снимки навыка: сначала без подписей, затем с подписями, метка — рамка вокруг плашки', () => {
+test('снимки навыка: подписи закрыты, по метке — оригинал с подписями и рамка вокруг нужной', () => {
   const { MedzoSkillsPhotoView: view } = load();
   const list = view.items(168); // Foramen ovale — на обоих основаниях черепа
-  assert.equal(list.length, 4);
+  assert.equal(list.length, 2, 'по одному элементу на снимок, без дубля с подписями');
   assert.match(list[0].src, /sk-base-ext\.webp$/);
-  assert.match(list[1].src, /sk-base-ext-l\.webp$/);
+  assert.match(list[0].markSrc, /sk-base-ext-l\.webp$/);
+  assert.match(list[1].src, /sk-base-int\.webp$/);
   assert.match(list[0].caption, /подписи закрыты/);
   assert.match(list[0].markCaption, /Foramen ovale/);
   assert.doesNotMatch(list[0].caption, /Foramen ovale/, 'ответ не в подписи до метки');
   assert.equal(list[0].marks[0].poly.length, 4);
   assert.equal(view.items(123).length, 0, 'Patella — без фото');
   assert.equal(view.html(123), '');
-  assert.equal(view.galleryItems().length, 24);
+  assert.equal(view.galleryItems().length, 12);
+  assert.ok(view.galleryItems().every(item => /-l\.webp$/.test(item.markSrc)));
 });
 
 test('карточка 1 коллоквиума: «Показать на фото» открывает снимок без подписей', async () => {
@@ -57,7 +59,15 @@ test('карточка 1 коллоквиума: «Показать на фот�
     assert.ok(app.$('[data-skills-photo-gallery]'), 'галерея на экране настройки');
     app.click('[data-skills-photo-gallery]');
     assert.ok(app.$('dialog.img-viewer'), 'галерея открыта');
-    assert.match(app.$('.img-viewer__stage img').getAttribute('src'), /^assets\/anatomy\/skills\//);
+    const img = () => app.$('.img-viewer__stage img').getAttribute('src');
+    assert.match(img(), /^assets\/anatomy\/skills\/sk-base-ext\.webp$/);
+    assert.equal(app.$('[data-iv="marks"]').hidden, false, 'кнопка подписей есть и без рамок');
+    assert.equal(app.text('[data-iv="marks"]'), 'Показать подписи');
+    app.click('[data-iv="marks"]');
+    assert.match(img(), /sk-base-ext-l\.webp$/, 'открыты подписи');
+    assert.equal(app.text('[data-iv="marks"]'), 'Скрыть подписи');
+    app.click('[data-iv="marks"]');
+    assert.match(img(), /sk-base-ext\.webp$/);
     app.click('[data-iv="close"]');
 
     const { window } = app;
@@ -74,7 +84,12 @@ test('карточка 1 коллоквиума: «Показать на фот�
     assert.ok(!dialog.classList.contains('show-marks'));
     app.click('[data-iv="marks"]');
     assert.ok(dialog.classList.contains('show-marks'));
+    assert.match(app.$('.img-viewer__stage img').getAttribute('src'), /sk-base-ext-l\.webp$/, 'вместе с меткой открыты все подписи');
+    assert.ok(app.$('.img-viewer__stage .img-viewer__area'), 'рамка вокруг нужной подписи');
     assert.match(app.text('[data-iv-caption]'), /Foramen ovale/);
+    app.click('[data-iv="next"]');
+    assert.match(app.$('.img-viewer__stage img').getAttribute('src'), /sk-base-int\.webp$/, 'следующий снимок — снова без подписей');
+    assert.ok(!dialog.classList.contains('show-marks'));
     app.click('[data-iv="close"]');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }

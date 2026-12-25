@@ -2,9 +2,9 @@
    Данные — js/anatomy-skills-photos-data.js. У каждого снимка две версии:
    с закрытыми подписями (плашки) и оригинал с подписями.
    В карточке кнопка «Показать на фото» открывает общий просмотрщик
-   (js/image-zoom.js): сначала снимок без подписей — найти структуру самому,
-   «Показать метку» обводит плашку нужной подписи (линия от неё ведёт к
-   структуре); следующий снимок — тот же препарат с подписями.
+   (js/image-zoom.js): сначала снимок без подписей — найти структуру самому;
+   «Показать метку» открывает на том же снимке все подписи и обводит нужную
+   (линия от неё ведёт к структуре). Отдельного снимка с подписями нет.
    На экране настройки — кнопка «Фото тыков» со всеми снимками подряд. */
 (function () {
   'use strict';
@@ -29,36 +29,31 @@
   const box = ([, x1, y1, x2, y2]) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, poly: [[x1, y1], [x2, y1], [x2, y2], [x1, y2]] });
   const names = labels => Array.from(new Set(labels.map(l => l[0]))).join(', ');
 
-  /** Элементы для MedzoImageZoom.open: снимок без подписей, затем с подписями. */
+  /** Элементы для MedzoImageZoom.open: снимок без подписей; «Показать метку»
+      подменяет его оригиналом со всеми подписями (markSrc) и обводит нужную. */
   function items(id) {
-    const out = [];
-    photosFor(id).forEach(({ photo, labels }) => {
-      const marks = labels.map(box), where = 'Тыки · ' + photo.t;
-      out.push({
+    return photosFor(id).map(({ photo, labels }) => {
+      const where = 'Тыки · ' + photo.t;
+      return {
         src: data.base + photo.f + '.webp',
+        markSrc: data.base + photo.f + '-l.webp',
         alt: 'Найдите структуру на снимке: ' + photo.t,
         caption: where + ' — подписи закрыты. Найдите структуру, затем «Показать метку»',
-        marks,
-        markCaption: where + ' — рамка: подпись «' + names(labels) + '», линия от неё ведёт к структуре. Дальше — снимок с подписями.'
-      });
-      out.push({
-        src: data.base + photo.f + '-l.webp',
-        alt: photo.t + ', с подписями',
-        caption: where + ' — с подписями',
-        marks,
-        markCaption: where + ' — ' + names(labels)
-      });
+        marks: labels.map(box),
+        markCaption: where + ' — ' + names(labels) + ' (в рамке); открыты все подписи снимка.'
+      };
     });
-    return out;
   }
-  /** Все снимки подряд: каждый без подписей и сразу с подписями. */
+  /** Все снимки подряд: подписи закрыты, «Показать подписи» открывает их. */
   function galleryItems() {
-    const out = [];
-    data.photos.forEach(photo => {
-      out.push({ src: data.base + photo.f + '.webp', alt: photo.t + ', подписи закрыты', caption: 'Тыки · ' + photo.t + ' — подписи закрыты (' + photo.labels.length + ')' });
-      out.push({ src: data.base + photo.f + '-l.webp', alt: photo.t + ', с подписями', caption: 'Тыки · ' + photo.t + ' — с подписями' });
-    });
-    return out;
+    return data.photos.map(photo => ({
+      src: data.base + photo.f + '.webp',
+      markSrc: data.base + photo.f + '-l.webp',
+      markText: ['Показать подписи', 'Скрыть подписи'],
+      alt: photo.t + ', подписи закрыты',
+      caption: 'Тыки · ' + photo.t + ' — подписи закрыты (' + photo.labels.length + ')',
+      markCaption: 'Тыки · ' + photo.t + ' — с подписями'
+    }));
   }
 
   function html(id) {
@@ -73,7 +68,7 @@
     const n = data.photos.length;
     return '<div class="ps-photo ps-photo--gallery">' +
       '<button type="button" class="btn btn--ghost btn--sm ps-photo__open" data-skills-photo-gallery>' + ICON + '<span>Фото тыков</span></button>' +
-      '<span class="ps-photo__count">' + n + ' ' + plural(n) + ' с подписями и без</span></div>';
+      '<span class="ps-photo__count">' + n + ' ' + plural(n) + ', подписи открываются по кнопке</span></div>';
   }
 
   /** Подключает кнопки «Показать на фото» и «Фото тыков» внутри view. */

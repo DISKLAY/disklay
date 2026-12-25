@@ -13,6 +13,9 @@
      появляется кнопка «Показать метку» (клавиша M). Метка скрыта, пока её не
      попросили; координаты — доли картинки, слой меток лежит внутри сцены и
      масштабируется вместе с ней, без пересчёта при каждом движении.
+     markSrc — та же картинка с открытыми подписями: по «Показать метку» она
+     подменяет src без сброса масштаба (размеры обеих версий одинаковы);
+     с markSrc кнопка есть и без marks. markText: ['Показать …', 'Скрыть …'].
 
    Гистология со своими метками и своим просмотрщиком не затрагивается,
    как и служебные картинки (шапка, аватары) и картинки внутри ссылок. */
@@ -111,7 +114,7 @@
     const zoomIn = dialog.querySelector('[data-iv="in"]'), zoomOut = dialog.querySelector('[data-iv="out"]');
     const prev = dialog.querySelector('[data-iv="prev"]'), next = dialog.querySelector('[data-iv="next"]');
     const markButton = dialog.querySelector('[data-iv="marks"]'), markLayer = stage.querySelector('.img-viewer__marks');
-    let marksShown = false;
+    let marksShown = false, keepView = false;
     let index = clamp(Number(initial) || 0, 0, items.length - 1);
     let scale = 1, fitWidth = 0, fitHeight = 0, loaded = false;
     const pointers = new Map();
@@ -150,7 +153,7 @@
       if (i < 0 || i >= items.length) return;
       index = i;
       const item = items[index];
-      scale = 1; loaded = false; drag = null; pinch = null; pointers.clear();
+      scale = 1; loaded = false; keepView = false; drag = null; pinch = null; pointers.clear();
       stage.style.width = '0px'; stage.style.height = '0px';
       dialog.querySelector('[data-iv-error]').hidden = true;
       const count = dialog.querySelector('[data-iv-count]');
@@ -180,7 +183,9 @@
         }
         return '<i class="img-viewer__mark' + (m.approx ? ' is-approx' : '') + '" style="left:' + (clamp(m.x, 0, 1) * 100) + '%;top:' + (clamp(m.y, 0, 1) * 100) + '%"></i>';
       }).join('');
-      markButton.hidden = !marks.length;
+      markButton.hidden = !marks.length && !item.markSrc;
+      // Версию с подписями грузим заранее, чтобы «Показать метку» сработала сразу.
+      if (item.markSrc) new Image().src = item.markSrc;
       setMarks(false);
       image.alt = item.alt || item.caption || 'Увеличенное изображение';
       image.src = item.src;
@@ -191,7 +196,14 @@
       const item = items[index];
       marksShown = !!on && !markButton.hidden;
       dialog.classList.toggle('show-marks', marksShown);
-      markButton.textContent = marksShown ? 'Скрыть метку' : 'Показать метку';
+      const texts = Array.isArray(item.markText) && item.markText.length === 2 ? item.markText : ['Показать метку', 'Скрыть метку'];
+      markButton.textContent = marksShown ? texts[1] : texts[0];
+      // Подмена на версию с подписями: масштаб и прокрутка сохраняются.
+      const want = marksShown && item.markSrc ? item.markSrc : item.src;
+      if (item.markSrc && image.getAttribute('src') && image.getAttribute('src') !== want) {
+        keepView = loaded;
+        image.src = want;
+      }
       markButton.setAttribute('aria-pressed', String(marksShown));
       const text = marksShown && item.markCaption ? item.markCaption : (item.caption || '');
       const caption = dialog.querySelector('[data-iv-caption]');
@@ -210,12 +222,13 @@
     }
 
     function onLoad() {
+      if (keepView) { keepView = false; loaded = true; return; }
       loaded = true; scale = 1; geometry();
       viewport.scrollLeft = 0; viewport.scrollTop = 0;
     }
 
     image.addEventListener('load', onLoad);
-    image.addEventListener('error', () => { loaded = false; dialog.querySelector('[data-iv-error]').hidden = false; });
+    image.addEventListener('error', () => { loaded = false; keepView = false; dialog.querySelector('[data-iv-error]').hidden = false; });
 
     dialog.addEventListener('click', event => {
       const button = event.target.closest('[data-iv]');
