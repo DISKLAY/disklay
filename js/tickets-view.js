@@ -80,7 +80,7 @@
     function photoButton(entry, cls) {
       if (!cfg.hasPhoto(entry)) return '';
       const count = cfg.photoCount ? cfg.photoCount(entry) : 1;
-      const icon = window.MedzoMyologyAtlasView ? window.MedzoMyologyAtlasView.PHOTO_ICON : '';
+      const icon = (window.MedzoMyologyAtlasView || window.MedzoSkillsPhotoView || {}).PHOTO_ICON || '';
       return '<button type="button" class="btn btn--ghost btn--sm mt-photo ' + (cls || '') + '" data-mt="photo" data-entry-photo="' + esc(entry.photoKey) + '">' + icon + '<span>Показать на фото' + (count > 1 ? ' · ' + count : '') + '</span></button>';
     }
     function answers(entry, index, drillMode) {
