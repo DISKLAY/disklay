@@ -97,6 +97,23 @@ Node.js по `package.json`: >=22. Установка зависимостей: 
 | [code-review](.agents/skills/code-review/SKILL.md) | Ревью diff, поиск дефектов и регрессий |
 | [pull-request](.agents/skills/pull-request/SKILL.md) | Подготовка PR и передача результата без merge |
 
+### Skills по самому Medzo
+
+Предметные Skills описывают устройство репозитория и уроки прошлых задач. Открывай те, что относятся к затронутой области, вместе с процессными Skills выше.
+
+| Skill | Когда применять |
+|---|---|
+| [medzo-frontend-release](.agents/skills/medzo-frontend-release/SKILL.md) | Любая правка файлов, которые грузит браузер: версия кэша, `.cache-fingerprint`, `PRECACHE`, что не коммитить, слитый PR |
+| [medzo-tests](.agents/skills/medzo-tests/SKILL.md) | Тесты Medzo: jsdom-помощник `bootApp`, тесты-регулярки по исходникам, настоящие ключи `localStorage`, аудиты без Chromium |
+| [medzo-views-and-routes](.agents/skills/medzo-views-and-routes/SKILL.md) | Экраны, маршруты, ленивые разделы, меню, фокус-режим, горячие клавиши, CSP |
+| [medzo-study-sync](.agents/skills/medzo-study-sync/SKILL.md) | Прогресс в `localStorage`, каналы синхронизации, белые списки ключей, совместимость форматов |
+| [medzo-skills-and-tickets](.agents/skills/medzo-skills-and-tickets/SKILL.md) | Практические навыки 1–3 коллоквиумов и билеты 1–2 коллоквиумов |
+| [medzo-image-marks](.agents/skills/medzo-image-marks/SKILL.md) | Фото и метки, просмотрщик `MedzoImageZoom`, версии снимков «подписи закрыты / открыты» |
+| [medzo-content-import](.agents/skills/medzo-content-import/SKILL.md) | Перенос присланных учебных материалов: генераторы данных, дословность, права, сверка |
+| [medzo-supabase](.agents/skills/medzo-supabase/SKILL.md) | Миграции, Edge Functions, общий серверный код, выкладка и действия в проде |
+
+Если в ходе задачи выяснилось что-то неочевидное о проекте (ловушка, порядок действий, скрытая зависимость), предложи пользователю дописать это в подходящий `medzo-*` Skill.
+
 Правила этого файла имеют приоритет над внешними Skills. Если внешний Skill предлагает несовместимые с Medzo действия, не выполняй их автоматически: адаптируй процесс или уточни решение.
 
 ## 10. Источники внешних Skills
