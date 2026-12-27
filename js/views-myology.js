@@ -50,6 +50,7 @@
     const s = game.state, session = s.session, stats = Object.values(s.stats);
     const learned = stats.filter(x => x.last === 'known').length, again = stats.filter(x => x.last === 'again').length;
     let html = '<div class="ps-stats" aria-label="Ваш прогресс"><div><strong>' + learned + '</strong><span>знаю</span></div><div><strong>' + again + '</strong><span>повторить</span></div><div><strong>' + stats.length + '<em> / ' + data.skills.length + '</em></strong><span>оценено</span></div></div>';
+    if (window.MedzoSkillsPhotoView) html += window.MedzoSkillsPhotoView.galleryHtml('2');
     if (session) html += '<div class="ps-resume"><div><strong>' + (session.finished ? 'Последняя подборка' : 'Незаконченная подборка') + '</strong><p>Оценено ' + Object.keys(session.answers).length + ' из ' + session.order.length + '</p></div><button class="btn btn--primary" type="button" data-ps="resume">' + (session.finished ? 'Посмотреть итог' : 'Продолжить') + '</button></div>';
     html += '<section class="ps-panel ps-builder"><div class="ps-builder__head"><div><span class="ps-eyebrow">НАСТРОЙКА</span><h2>Новая тренировка</h2></div><span class="ps-builder__icon" aria-hidden="true">✦</span></div><div class="ps-filters">' + picker('group', 'Темы', s.group) + picker('scope', 'Подборка', s.scope) + picker('limit', 'Количество', s.limit) + picker('sequence', 'Порядок', s.sequence) + '</div>' +
       '<div class="ps-start"><p data-ps-available>Доступно: <strong>' + game.pool().length + '</strong>' + (s.sequence === 'ordered' && s.limit && game.pool().length > s.limit ? ' · первые ' + s.limit : '') + '</p><button type="button" class="btn btn--primary" data-ps="start"' + (!game.pool().length ? ' disabled' : '') + '>' + (session && !session.finished ? 'Начать новую подборку' : 'Начать') + '</button></div></section>' + catalog() +
@@ -104,6 +105,8 @@
       '<div class="ps-hint">' + hintContent(item, showHint) + '</div>' +
       // Фото с меткой (js/myology-atlas-view.js), если снимок есть.
       (window.MedzoMyologyAtlasView ? window.MedzoMyologyAtlasView.html(item.id) : '') +
+      // Фото «тыков» базы 2 (js/anatomy-skills-photos-view.js), если есть.
+      (window.MedzoSkillsPhotoView ? window.MedzoSkillsPhotoView.html(item.id, '2') : '') +
       '<div class="ps-review">' + markButtons(status) + '</div>' +
       '<details class="ps-notes"><summary>Заметка</summary><label class="visually-hidden" for="ps-note">Заметка к навыку</label><textarea id="ps-note" data-ps-note maxlength="2000" placeholder="Личная заметка…">' + esc(game.state.notes[item.id] || '') + '</textarea></details>' +
       '<div class="ps-pagination"><button type="button" class="btn btn--ghost" data-ps="prev" aria-label="Назад"' + (s.index === 0 ? ' disabled' : '') + '><span class="ps-pagination__arrow" aria-hidden="true">←</span><span class="btn-text"> Назад</span></button><button type="button" class="btn btn--primary" data-ps="' + (s.index === s.order.length - 1 ? 'finish"' : 'next" aria-label="Далее"') + '>' + (s.index === s.order.length - 1 ? 'К итогам' : '<span class="btn-text">Далее </span><span class="ps-pagination__arrow" aria-hidden="true">→</span>') + '</button></div></article>';
@@ -267,6 +270,10 @@
       if (section === 'skills' && screen === 'run' && window.MedzoMyologyAtlasView) {
         const unmountAtlas = window.MedzoMyologyAtlasView.mount(view);
         if (AT.onCleanup) AT.onCleanup(unmountAtlas);
+      }
+      if (section === 'skills' && window.MedzoSkillsPhotoView) {
+        const unmountPhotos = window.MedzoSkillsPhotoView.mount(view);
+        if (AT.onCleanup) AT.onCleanup(unmountPhotos);
       }
       async function start(sectionId) {
         const s = game.state.session;

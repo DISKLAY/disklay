@@ -43,6 +43,8 @@
         kind: 'p', n, i: i + 1, title: entry.term,
         ru: (skill && window.MedzoSkillsRu && window.MedzoSkillsRu.of('1', skill)) || RU_EXTRA[entry.term] || '',
         warn, hint: skill ? skill.hint || '' : '', hintLabel: 'Подсказка',
+        // Фото «тыков» базы 1 — только у точного навыка: у связанного (related) подпись о другой структуре.
+        photoKey: 'p' + (i + 1), photoIds: skill && !entry.related ? [skill.id] : [],
         search: entry.term + ' ' + (skill ? skill.latin + ' ' + ((window.MedzoSkillsRu && window.MedzoSkillsRu.of('1', skill)) || '') : '')
       };
     });
@@ -53,6 +55,8 @@
     return practical.concat(theory);
   }
   const group = entry => entry.kind === 'p' ? 'practical' : 'theory';
+  const PV = () => window.MedzoSkillsPhotoView;
+  const photoCount = entry => entry.kind === 'p' && PV() ? PV().photosForMany(entry.photoIds, '1').length : 0;
   function markOf(entry) {
     const v = ((game.read().tickets[entry.n] || {})[group(entry)] || {})[entry.i];
     return v === 'known' || v === 'again' ? v : '';
@@ -71,8 +75,12 @@
     practicalTask: 'Найдите и покажите на кости или препарате.',
     emptyTheory: 'Вопросы этого билета неизвестны — смотрите фото билета.',
     entries, markOf, setMark,
-    hasPhoto: () => false,
-    openPhoto: () => {},
+    hasPhoto: entry => photoCount(entry) > 0,
+    photoCount,
+    openPhoto: (entry, opener) => {
+      const list = PV() ? PV().itemsForMany(entry.photoIds, '1') : [];
+      if (window.MedzoImageZoom && list.length) window.MedzoImageZoom.open(list.map(item => Object.assign(item, { opener })), 0);
+    },
     // Оценки из другой вкладки; из облака экран перерисовывает study-sync.
     updatedEvent: 'storage',
     adopt: event => !event || !event.key || event.key === window.AnatomyOral.KEY

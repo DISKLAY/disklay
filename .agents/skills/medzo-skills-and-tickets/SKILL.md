@@ -17,8 +17,8 @@ description: Use when working on practical skills lists (colloquium 1, 2, 3), th
 - Русские названия 1 и 2 коллоквиума — `js/skills-ru.js` (`MedzoSkillsRu.of(bank, item)`). Они вынесены отдельно, потому что файлы данных генерируются скриптами и ручные правки в них потеряются. Название сначала размыто, открывается кликом или клавишей R.
 - Фото к навыкам:
   - миология — `js/myology-atlas-view.js` + `js/myology-atlas-data.js`;
-  - 1 коллоквиум — `js/anatomy-skills-photos-view.js` + `js/anatomy-skills-photos-data.js` (только `bank === '1'`).
-  Подробности — скилл `medzo-image-marks`.
+  - фото «тыков» любой базы — `js/anatomy-skills-photos-view.js` + `js/anatomy-skills-photos-data.js` (`banks: { "1": […], "2": […], "3": […] }`). Они показываются в карточке навыка, в галерее на экране настройки и в пунктах билетов своей базы. Добавлять снимки — только скриптом, см. скилл `medzo-skill-photos`.
+  Подробности просмотрщика — скилл `medzo-image-marks`.
 
 ### Правила
 

@@ -38,7 +38,7 @@ description: Use when adding photos, drawings or label marks for skills and tick
 | Что | Данные | Картинки | Вид |
 |---|---|---|---|
 | Атлас миологии (2 колл.) | `js/myology-atlas-data.js` — генерирует `scripts/import_atlas.cjs` из папки атласа (её нет в репозитории) | `assets/anatomy/myology/atlas/*.webp`; свои рисунки `d1…` | `js/myology-atlas-view.js` |
-| Фото «тыков» (1 колл.) | `js/anatomy-skills-photos-data.js` | `assets/anatomy/skills/<имя>.webp` (подписи закрыты) и `<имя>-l.webp` (оригинал) | `js/anatomy-skills-photos-view.js` |
+| Фото «тыков» (по базам) | `js/anatomy-skills-photos-data.js` — генерирует `scripts/skill_photos.py` | `assets/anatomy/skills/<имя>.webp` (подписи закрыты) и `<имя>-l.webp` (оригинал) | `js/anatomy-skills-photos-view.js` |
 | Гистология | `js/histology*.js` | `assets/histology/**`, закрытые подписи — `assets/histology/masked/` (`scripts/mask_histology_labels.py`) | свой просмотрщик в `js/views-histology.js` |
 
 **Атлас миологии.**
@@ -49,9 +49,8 @@ description: Use when adding photos, drawings or label marks for skills and tick
 - Один рисунок может обслуживать несколько навыков. Не добавляй его к навыку, если пользователь этого не просил.
 
 **Фото тыков.**
-- `photos: [{ f, t, labels: [[латынь, x1, y1, x2, y2], …] }]` — плашки в долях снимка.
-- `skills: { id: [[индекс снимка, индекс подписи], …] }`.
-- Показываются только у навыков 1 коллоквиума.
+- `banks: { "1": [{ f, t, labels: [[латынь, x1, y1, x2, y2, [id навыков]?], …] }], "2": …, "3": … }` — плашки в долях снимка, номера навыков своей базы.
+- Показываются в навыках и билетах своей базы. Добавлять, менять и удалять снимки — через `scripts/skill_photos.py` (скилл `medzo-skill-photos`): он закрывает подписи, пишет обе версии и данные.
 
 ## Подготовка «подписи закрыты» из размеченного фото
 

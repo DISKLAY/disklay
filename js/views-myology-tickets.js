@@ -73,6 +73,8 @@
     return ok && !(game && game.storageFailed());
   }
   const pics = entry => entry.kind === 'p' && AV ? AV.picsForKey(entry.key).length : 0;
+  const PV = () => window.MedzoSkillsPhotoView;
+  const tyki = entry => entry.kind === 'p' && PV() && entry.ids ? PV().photosForMany(entry.ids, '2').length : 0;
 
   const tickets = window.MedzoTicketsView.create({
     id: '2', route: '#/myology-tickets', label: '2 коллоквиум', storageKey: KEY,
@@ -85,9 +87,13 @@
     practicalTask: 'Найдите и покажите на препарате. Затем проверьте себя по фото.',
     emptyTheory: 'На фото этого билета только практическая часть — вопросы неизвестны.',
     entries, markOf, setMark,
-    hasPhoto: entry => pics(entry) > 0,
-    photoCount: pics,
-    openPhoto: (entry, opener) => { if (window.MedzoImageZoom && AV) window.MedzoImageZoom.open(AV.itemsForKey(entry.key).map(item => Object.assign(item, { opener })), 0); },
+    // Снимки атласа структуры, затем фото «тыков» базы 2 для её навыков.
+    hasPhoto: entry => pics(entry) + tyki(entry) > 0,
+    photoCount: entry => pics(entry) + tyki(entry),
+    openPhoto: (entry, opener) => {
+      const list = (AV ? AV.itemsForKey(entry.key) : []).concat(PV() && entry.ids ? PV().itemsForMany(entry.ids, '2') : []);
+      if (window.MedzoImageZoom && list.length) window.MedzoImageZoom.open(list.map(item => Object.assign(item, { opener })), 0);
+    },
     updatedEvent: 'medzo-myology-updated',
     adopt: () => !!(AT.myologyGame && AT.myologyGame.adopt())
   });
