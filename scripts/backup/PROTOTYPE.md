@@ -49,7 +49,7 @@ Drive is the intended independent destination, but OAuth and upload are not impl
 
 The generator stages plaintext files only in a temporary directory outside the repository, encrypts the packed snapshot, and removes staging files on completion. It refuses to overwrite an existing encrypted archive or checksum sidecar. It also fails closed on Git submodules, Git LFS attributes, or `export-ignore` rules rather than silently producing an incomplete snapshot. The external sidecar hashes the encrypted archive; the internal checksums hash branch tar files and the manifest.
 
-The dedicated test workflow installs age, generates an ephemeral test keypair, and verifies encryption/decryption against a disposable Git repository. It uses no production keys or secrets.
+The dedicated fixture workflow installs age, generates an ephemeral test keypair, and verifies encryption/decryption against a disposable Git repository. A second workflow performs an end-to-end restore drill against the actual repository: it fetches all branches, captures open-PR metadata, creates and decrypts a snapshot with an ephemeral key, verifies all checksums and branch tar archives, extracts `main` and open PR source trees, initializes a fresh empty Git repository for checks that use `git ls-files`, and runs the project's validation commands from the restored `main`. Neither workflow uses production keys or secrets.
 
 ## Supabase and user data
 
@@ -66,7 +66,7 @@ Secret values are not retrievable through the normal GitHub/Supabase configurati
 3. Validate the manifest and select the intended branch snapshot.
 4. Extract into a new directory/repository; never overwrite production automatically.
 5. Recreate the branch from the snapshot contents and record the original commit SHA in recovery notes. Since history is intentionally omitted, the restored branch starts a new Git history unless the owner later reconnects it to the original repository.
-6. Install from the committed lockfile, run tests, and run the production build.
+6. Install from the committed lockfile and run the project's validation commands. This repository currently has no `npm run build` script; the drill runs function consistency, version consistency, syntax checks, unit tests, and SQL migration checks.
 7. Reconfigure external services from the separately stored recovery note. Treat Supabase data/Auth restoration as a separate, not-yet-proven operation.
 
 ## Prototype acceptance checks
@@ -79,7 +79,7 @@ Secret values are not retrievable through the normal GitHub/Supabase configurati
 - [x] SHA-256 verification detects corruption.
 - [x] Test workflow performs real age encryption and decryption with an ephemeral key.
 - [x] A failed run cannot overwrite the last known-good snapshot.
-- [ ] A disposable full repository restore passes install, tests, and build.
+- [x] A full repository restore passes dependency installation, all unit tests, and SQL migration checks (there is no build script in this repository).
 - [x] Supabase is never contacted by the snapshot generator or its test workflow.
 - [ ] Drive upload and retention cleanup are implemented and tested.
 
@@ -88,10 +88,11 @@ Secret values are not retrievable through the normal GitHub/Supabase configurati
 Implemented in this PR:
 - branch snapshot generator with manifest, internal checksums, age encryption, and external checksum sidecar;
 - checksum verifier that validates the requested archive/sidecar pair;
-- automated fixture tests and a dedicated CI workflow using ephemeral age keys.
+- automated fixture tests and a dedicated CI workflow using ephemeral age keys;
+- an end-to-end restore-drill workflow covering all fetched branches and open PR source trees, with full validation from the restored default branch.
 
 Not implemented:
-- GitHub PR API collection (the generator accepts validated PR metadata as an optional input);
+- GitHub PR API collection in the snapshot generator itself (the restore-drill workflow collects and validates PR metadata externally);
 - Google Drive OAuth/upload/retention;
 - push-triggered or scheduled production backup jobs;
 - Supabase database/Auth export and restore.
