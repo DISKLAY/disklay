@@ -17,7 +17,7 @@ function command(name, args, options = {}) {
 }
 
 function hasCommand(name) {
-  return spawnSync(name, ['-h'], { stdio: 'ignore' }).status === 0;
+  return spawnSync('sh', ['-c', 'command -v "$1" >/dev/null 2>&1', 'sh', name], { stdio: 'ignore' }).status === 0;
 }
 
 const ageAvailable = hasCommand('age') && hasCommand('age-keygen');
