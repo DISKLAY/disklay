@@ -1,0 +1,29 @@
+name: Backup prototype tests
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/backup/**'
+      - 'tests/backup-snapshot.test.js'
+      - '.github/workflows/backup-prototype.yml'
+      - 'package.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install age for an ephemeral test key only
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test real age encryption/decryption and branch restore
+        run: node --test tests/backup-snapshot.test.js
