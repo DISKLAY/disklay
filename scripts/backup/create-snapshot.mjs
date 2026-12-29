@@ -70,6 +70,17 @@ function getBranches() {
   return [...branches.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
 
+function assertSupportedTree(sha) {
+  const tree = run('git', ['ls-tree', '-r', '--full-tree', sha]);
+  if (tree.split('\n').some((line) => line.startsWith('160000 commit '))) {
+    fail(`Commit ${sha} contains a Git submodule; refusing an incomplete source snapshot`);
+  }
+  const attributes = spawnSync('git', ['show', `${sha}:.gitattributes`], { encoding: 'utf8' });
+  if (attributes.status === 0 && /(?:filter\s*=\s*lfs|export-ignore)/i.test(attributes.stdout)) {
+    fail(`Commit ${sha} uses Git LFS or export-ignore attributes; refusing an incomplete source snapshot`);
+  }
+}
+
 function getDefaultBranch(branchNames, requested) {
   if (requested) {
     if (!branchNames.includes(requested)) fail('The requested default branch is absent from the fetched refs');
@@ -142,6 +153,7 @@ async function main() {
     const branchRecords = [];
     for (let index = 0; index < branches.length; index += 1) {
       const [name, sha] = branches[index];
+      assertSupportedTree(sha);
       const archive = `branch-${String(index + 1).padStart(3, '0')}.tar`;
       const archivePath = join(stageDir, 'branches', archive);
       run('git', ['archive', '--format=tar', `--output=${archivePath}`, sha]);
