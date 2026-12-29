@@ -126,6 +126,68 @@ export async function verifyPair(archivePath, checksumPath) {
   return actual;
 }
 
+async function startResumableSession(token, metadata, mimeType, size) {
+  const response = await fetch(`${DRIVE_UPLOAD}/files?uploadType=resumable&fields=id,name,size,md5Checksum,mimeType`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json; charset=UTF-8',
+      'x-upload-content-type': mimeType,
+      'x-upload-content-length': String(size),
+    },
+    body: JSON.stringify(metadata),
+  });
+  if (!response.ok) await responseJson(response, `Start upload for ${metadata.name}`);
+  const sessionUrl = response.headers.get('location');
+  if (!sessionUrl) fail(`Google Drive did not return an upload session for ${metadata.name}`);
+  return sessionUrl;
+}
+
+async function queryResumableSession(token, sessionUrl, size) {
+  const response = await fetch(sessionUrl, {
+    method: 'PUT',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-length': '0',
+      'content-range': `bytes */${size}`,
+    },
+    redirect: 'manual',
+  });
+  if (response.status === 200 || response.status === 201) {
+    return { uploaded: await responseJson(response, 'Check Drive upload status') };
+  }
+  if (response.status === 404 || response.status === 410) return { expired: true };
+  if (response.status !== 308) {
+    await responseJson(response, 'Check Drive upload status');
+    fail('Google Drive returned an unexpected upload status');
+  }
+  const range = response.headers.get('range');
+  if (!range) return { offset: 0 };
+  const match = /^bytes=0-(\\d+)$/.exec(range);
+  if (!match) fail('Google Drive returned an invalid resumable-upload range');
+  const offset = Number(match[1]) + 1;
+  if (!Number.isSafeInteger(offset) || offset > size) {
+    fail('Google Drive returned an out-of-range resumable-upload position');
+  }
+  return { offset };
+}
+
+async function sendRemainingContent(token, sessionUrl, path, mimeType, size, offset) {
+  const headers = {
+    authorization: `Bearer ${token}`,
+    'content-type': mimeType,
+    'content-length': String(size - offset),
+  };
+  if (offset > 0) headers['content-range'] = `bytes ${offset}-${size - 1}/${size}`;
+  return fetch(sessionUrl, {
+    method: 'PUT',
+    headers,
+    body: createReadStream(path, { start: offset }),
+    duplex: 'half',
+    redirect: 'manual',
+  });
+}
+
 async function uploadResumable(token, folderId, path, name, mimeType, kind, digest) {
   const size = (await stat(path)).size;
   if (!Number.isSafeInteger(size) || size <= 0) fail(`Refusing to upload an empty or invalid file: ${name}`);
@@ -141,33 +203,52 @@ async function uploadResumable(token, folderId, path, name, mimeType, kind, dige
     },
     description: 'Encrypted Medzo backup artifact; plaintext is never uploaded.',
   };
-  const start = await fetch(`${DRIVE_UPLOAD}/files?uploadType=resumable&fields=id,name,size,md5Checksum,mimeType`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${token}`,
-      'content-type': 'application/json; charset=UTF-8',
-      'x-upload-content-type': mimeType,
-      'x-upload-content-length': String(size),
-    },
-    body: JSON.stringify(metadata),
-  });
-  if (!start.ok) {
-    await responseJson(start, `Start upload for ${name}`);
-  }
-  const sessionUrl = start.headers.get('location');
-  if (!sessionUrl) fail(`Google Drive did not return an upload session for ${name}`);
 
-  const response = await fetch(sessionUrl, {
-    method: 'PUT',
-    headers: {
-      authorization: `Bearer ${token}`,
-      'content-type': mimeType,
-      'content-length': String(size),
-    },
-    body: createReadStream(path),
-    duplex: 'half',
-  });
-  const uploaded = await responseJson(response, `Upload ${name}`);
+  let sessionUrl = await startResumableSession(token, metadata, mimeType, size);
+  let offset = 0;
+  let uploaded;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    let response;
+    try {
+      response = await sendRemainingContent(token, sessionUrl, path, mimeType, size, offset);
+    } catch {
+      const state = await queryResumableSession(token, sessionUrl, size);
+      if (state.uploaded) {
+        uploaded = state.uploaded;
+        break;
+      }
+      if (state.expired) {
+        sessionUrl = await startResumableSession(token, metadata, mimeType, size);
+        offset = 0;
+      } else {
+        offset = state.offset;
+      }
+      continue;
+    }
+
+    if (response.status === 200 || response.status === 201) {
+      uploaded = await responseJson(response, `Upload ${name}`);
+      break;
+    }
+    if (response.status === 308 || response.status >= 500) {
+      const state = await queryResumableSession(token, sessionUrl, size);
+      if (state.uploaded) {
+        uploaded = state.uploaded;
+        break;
+      }
+      if (state.expired) {
+        sessionUrl = await startResumableSession(token, metadata, mimeType, size);
+        offset = 0;
+      } else {
+        offset = state.offset;
+      }
+      continue;
+    }
+    await responseJson(response, `Upload ${name}`);
+    fail(`Google Drive returned an unexpected upload response for ${name}`);
+  }
+
+  if (!uploaded) fail(`Google Drive upload did not complete after resumable retries: ${name}`);
   if (typeof uploaded.id !== 'string' || !uploaded.id) fail(`Google Drive did not confirm the uploaded file: ${name}`);
   if (Number(uploaded.size) !== size) fail(`Google Drive reported an unexpected file size for ${name}`);
   const expectedMd5 = await md5File(path);
@@ -177,7 +258,6 @@ async function uploadResumable(token, folderId, path, name, mimeType, kind, dige
   }
   return uploaded;
 }
-
 async function deleteNewFile(token, id) {
   try {
     await driveJson(token, `${DRIVE_API}/files/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'Clean up incomplete backup pair');
