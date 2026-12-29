@@ -9,6 +9,7 @@ on:
       - 'scripts/backup/verify-archive.sh'
       - 'scripts/backup/restore-drill.sh'
       - 'tests/backup-snapshot.test.js'
+      - 'tests/google-drive-backup.test.js'
       - '.github/workflows/backup-prototype.yml'
       - '.github/workflows/backup-to-drive.yml'
       - 'package.json'
@@ -59,4 +60,4 @@ jobs:
       - name: Check Google Drive uploader syntax
         run: node --check scripts/backup/google-drive.mjs
       - name: Test real age encryption/decryption and branch restore
-        run: node --test tests/backup-snapshot.test.js
+        run: node --test tests/backup-snapshot.test.js tests/google-drive-backup.test.js
