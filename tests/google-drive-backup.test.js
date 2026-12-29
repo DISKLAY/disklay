@@ -5,7 +5,7 @@ const { mkdtemp, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { basename, join } = require('node:path');
 
-const verifyPairPromise = import('../scripts/backup/google-drive.mjs').then((module) => module.verifyPair);
+const uploaderPromise = import('../scripts/backup/google-drive.mjs');
 
 async function withTempDir(run) {
   const directory = await mkdtemp(join(tmpdir(), 'medzo-drive-backup-test-'));
@@ -17,7 +17,7 @@ async function withTempDir(run) {
 }
 
 test('Drive uploader accepts an encrypted archive with its exact SHA-256 sidecar', async () => {
-  const verifyPair = await verifyPairPromise;
+  const { verifyPair } = await uploaderPromise;
   await withTempDir(async (directory) => {
     const archive = join(directory, 'medzo-source-test.tar.gz.age');
     const sidecar = `${archive}.sha256`;
@@ -68,4 +68,35 @@ test('Drive uploader rejects unsafe archive filenames', async () => {
 
     await assert.rejects(verifyPair(archive, sidecar), /safe encrypted snapshot filename/);
   });
+});
+
+test('Drive uploader reads the acknowledged byte range when resuming an interrupted upload', async () => {
+  const { queryResumableSession } = await uploaderPromise;
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response(null, {
+    status: 308,
+    headers: { range: 'bytes=0-499' },
+  });
+  try {
+    assert.deepEqual(
+      await queryResumableSession('test-token', 'https://upload.example/session', 1000),
+      { offset: 500 },
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('Drive uploader restarts an expired resumable session', async () => {
+  const { queryResumableSession } = await uploaderPromise;
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response(null, { status: 404 });
+  try {
+    assert.deepEqual(
+      await queryResumableSession('test-token', 'https://upload.example/session', 1000),
+      { expired: true },
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
