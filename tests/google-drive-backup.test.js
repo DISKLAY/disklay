@@ -5,6 +5,8 @@ const { mkdtemp, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { basename, join } = require('node:path');
 
+const verifyPairPromise = import('../scripts/backup/google-drive.mjs').then((module) => module.verifyPair);
+
 async function withTempDir(run) {
   const directory = await mkdtemp(join(tmpdir(), 'medzo-drive-backup-test-'));
   try {
@@ -15,7 +17,7 @@ async function withTempDir(run) {
 }
 
 test('Drive uploader accepts an encrypted archive with its exact SHA-256 sidecar', async () => {
-  const { verifyPair } = await import('../scripts/backup/google-drive.mjs');
+  const verifyPair = await verifyPairPromise;
   await withTempDir(async (directory) => {
     const archive = join(directory, 'medzo-source-test.tar.gz.age');
     const sidecar = `${archive}.sha256`;
@@ -29,6 +31,7 @@ test('Drive uploader accepts an encrypted archive with its exact SHA-256 sidecar
 });
 
 test('Drive uploader rejects an archive whose bytes changed after checksum creation', async () => {
+  const verifyPair = await verifyPairPromise;
   await withTempDir(async (directory) => {
     const archive = join(directory, 'medzo-source-corrupt.tar.gz.age');
     const sidecar = `${archive}.sha256`;
@@ -42,6 +45,7 @@ test('Drive uploader rejects an archive whose bytes changed after checksum creat
 });
 
 test('Drive uploader rejects a sidecar naming a different archive', async () => {
+  const verifyPair = await verifyPairPromise;
   await withTempDir(async (directory) => {
     const archive = join(directory, 'medzo-source-name.tar.gz.age');
     const sidecar = `${archive}.sha256`;
@@ -55,6 +59,7 @@ test('Drive uploader rejects a sidecar naming a different archive', async () => 
 });
 
 test('Drive uploader rejects unsafe archive filenames', async () => {
+  const verifyPair = await verifyPairPromise;
   await withTempDir(async (directory) => {
     const archive = join(directory, 'unsafe name.tar.gz.age');
     const sidecar = `${archive}.sha256`;
