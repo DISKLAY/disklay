@@ -4,7 +4,9 @@ on:
   push:
     branches: ['**']
     paths:
-      - 'scripts/backup/**'
+      - 'scripts/backup/create-snapshot.mjs'
+      - 'scripts/backup/verify-archive.sh'
+      - 'scripts/backup/restore-drill.sh'
       - '.github/workflows/backup-restore-drill.yml'
       - 'package.json'
       - 'package-lock.json'
