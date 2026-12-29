@@ -200,8 +200,11 @@ async function main() {
 
   if (args.length !== 2) fail('Upload requires an encrypted archive and its SHA-256 sidecar');
   const [archivePath, checksumPath] = args;
-  const folderId = requiredEnv('BACKUP_DRIVE_FOLDER_ID');
-  if (!/^[A-Za-z0-9_-]+$/.test(folderId)) fail('BACKUP_DRIVE_FOLDER_ID has an invalid format');
+  const configuredFolderId = process.env.BACKUP_DRIVE_FOLDER_ID;
+  if (configuredFolderId && !/^[A-Za-z0-9_-]+$/.test(configuredFolderId)) {
+    fail('BACKUP_DRIVE_FOLDER_ID has an invalid format');
+  }
+  const folderId = configuredFolderId || await ensureBackupFolder(token);
 
   const digest = await verifyPair(archivePath, checksumPath);
   const archiveName = basename(archivePath);
