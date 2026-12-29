@@ -7,7 +7,7 @@
   "homepage": "https://disklay.github.io/disklay/",
   "scripts": {
     "test": "node --test",
-    "test:backup": "node --test tests/backup-snapshot.test.js",
+    "test:backup": "node --test tests/backup-snapshot.test.js tests/google-drive-backup.test.js",
     "test:sql": "node scripts/check-migrations.mjs",
     "build:functions": "node scripts/build-functions.cjs",
     "check:functions": "node scripts/build-functions.cjs --check",
