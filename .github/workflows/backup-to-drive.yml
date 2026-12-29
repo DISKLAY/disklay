@@ -58,7 +58,7 @@ jobs:
           curl --fail --silent --show-error --location \
             "https://github.com/FiloSottile/age/releases/download/v${version}/${archive}" \
             --output "${temp_dir}/${archive}"
-          printf '%s  %s\\n' "${expected_sha256}" "${temp_dir}/${archive}" | sha256sum --check --status
+          printf '%s  %s\n' "${expected_sha256}" "${temp_dir}/${archive}" | sha256sum --check --status
 
           mkdir "${temp_dir}/extract"
           tar -xzf "${temp_dir}/${archive}" -C "${temp_dir}/extract"
@@ -79,6 +79,7 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.operation == 'backup'
         env:
           GH_TOKEN: ${{ github.token }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         shell: bash
         run: |
