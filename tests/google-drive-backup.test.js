@@ -1,10 +1,9 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
-import { verifyPair } from '../scripts/backup/google-drive.mjs';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+const { mkdtemp, rm, writeFile } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { basename, join } = require('node:path');
 
 async function withTempDir(run) {
   const directory = await mkdtemp(join(tmpdir(), 'medzo-drive-backup-test-'));
@@ -16,6 +15,7 @@ async function withTempDir(run) {
 }
 
 test('Drive uploader accepts an encrypted archive with its exact SHA-256 sidecar', async () => {
+  const { verifyPair } = await import('../scripts/backup/google-drive.mjs');
   await withTempDir(async (directory) => {
     const archive = join(directory, 'medzo-source-test.tar.gz.age');
     const sidecar = `${archive}.sha256`;
