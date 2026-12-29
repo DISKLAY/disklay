@@ -1,0 +1,87 @@
+/* Конспект 4 коллоквиума (ЦНС): js/cns-theory-data.js (scripts/extract_cns_theory.py)
+   и экран #/cns-theory (js/views-cns-theory.js). 92 вопроса официального списка,
+   ответы из «Расписанной теории»; пометки об ошибках исходника и примечания
+   автора — над ответом; вопросы без ответа ведут на вопросы с этим материалом. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { bootApp } = require('./helpers/app-dom.cjs');
+
+const root = path.join(__dirname, '..');
+function data() {
+  const window = {};
+  new Function('window', fs.readFileSync(path.join(root, 'js/cns-theory-data.js'), 'utf8'))(window);
+  return window.CnsTheoryData;
+}
+
+test('данные конспекта ЦНС: 92 вопроса по порядку, у каждого ответ или ссылка, рисунки на месте', () => {
+  const rows = data();
+  assert.deepEqual(rows.map(q => q.id), Array.from({ length: 92 }, (_, i) => i + 1));
+  const ids = new Set(rows.map(q => q.id));
+  for (const q of rows) {
+    assert.ok(q.title && q.title.length > 10, 'заголовок ' + q.id);
+    assert.ok(q.pages.length && q.pages.every(p => p >= 6 && p <= 69), 'страницы исходника ' + q.id + ' (без рекламной 70-й)');
+    assert.ok(q.blocks.length > 0 || (q.refs && q.refs.length), 'вопрос ' + q.id + ' без ответа и без ссылки');
+    for (const id of q.refs || []) assert.ok(ids.has(id) && id !== q.id, 'ссылка ' + q.id + ' → ' + id);
+    for (const b of q.blocks) {
+      assert.ok(['text', 'list', 'heading', 'table', 'figure'].includes(b.type), b.type);
+      if (b.type === 'figure') {
+        assert.match(b.src, /^assets\/anatomy\/cns-theory\/p\d\d-\d\.webp$/);
+        assert.ok(fs.existsSync(path.join(root, b.src)), b.src);
+        assert.ok(b.w > 0 && b.h > 0);
+      } else if (b.type === 'table') {
+        assert.ok(b.rows.length > 0, 'таблица в вопросе ' + q.id);
+        const width = b.headers.length || b.rows[0].length;
+        for (const row of b.rows) assert.equal(row.length, width, 'ширина строк таблицы в вопросе ' + q.id);
+      } else {
+        assert.ok(b.runs.length && b.runs.every(r => typeof r.text === 'string' && typeof r.bold === 'boolean'));
+      }
+    }
+  }
+  const files = fs.readdirSync(path.join(root, 'assets/anatomy/cns-theory'));
+  const used = new Set(rows.flatMap(q => q.blocks.filter(b => b.type === 'figure').map(b => path.basename(b.src))));
+  assert.deepEqual(files.sort(), [...used].sort(), 'лишних рисунков нет');
+  const text = JSON.stringify(rows);
+  assert.doesNotMatch(text, /lechfidor|t\.me\//i, 'реклама канала не перенесена');
+});
+
+test('пометки: DeepSeek (19), ошибка исходника (33), Гайворонский (84); 51 и 76 — ссылки', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  assert.match(byId[19].notices[0].text, /DeepSeek/);
+  assert.equal(byId[33].notices[0].type, 'warning');
+  assert.match(byId[33].notices[0].text, /промежуточным мозгом/);
+  assert.match(JSON.stringify(byId[33].blocks), /Сверху: Продолговатый мозг/, 'текст исходника не исправлен молча');
+  assert.match(byId[84].notices[0].text, /Гайворонского/);
+  assert.deepEqual(byId[51].refs, [34]);
+  assert.deepEqual(byId[76].refs, [77, 78]);
+});
+
+test('экран конспекта ЦНС: вопрос по ссылке, пометка, поиск, переход по ссылке на другой вопрос', async () => {
+  const app = await bootApp({ hash: '#/theory?section=notes' });
+  try {
+    assert.ok(app.$('.theory-card[href="#/cns-theory"]'), 'карточка в «Теории · Конспекты»');
+    await app.go('#/cns-theory?topic=33');
+    await app.waitFor(() => app.$('.cns-view'), { message: 'конспект ЦНС' });
+    assert.equal(app.$$('[data-oral-note]').length, 92);
+    const q33 = app.$('[data-topic="33"]');
+    assert.equal(q33.open, true, 'вопрос из адреса раскрыт');
+    assert.match(q33.querySelector('.cns-notice--warning').textContent, /Ошибка в исходнике/);
+    assert.match(app.text('#contextPage'), /Теория · 4 коллоквиум/);
+
+    const search = app.$('[data-oral-search]');
+    search.value = 'пластинки рекседа';
+    search.dispatchEvent(new app.window.Event('input', { bubbles: true }));
+    const visible = app.$$('[data-oral-note]').filter(d => !d.hidden).map(d => d.dataset.topic);
+    assert.ok(visible.includes('24'), 'поиск находит вопрос 24');
+    assert.ok(visible.length < 92);
+
+    app.$('[data-topic="51"]').open = true;
+    app.$('[data-topic="51"] [data-cns-topic="34"]').click();
+    await app.settle(100);
+    assert.equal(app.$('[data-topic="34"]').open, true, 'ссылка раскрывает вопрос 34');
+    assert.equal(app.$('[data-topic="34"]').hidden, false, 'поиск сброшен');
+    assert.ok(app.$('.cns-figure img[loading="lazy"]'), 'схемы грузятся лениво');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});

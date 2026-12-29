@@ -181,7 +181,7 @@ test('роутер собирает фокус за одну отрисовку 
   assert.match(app, /if \(shown && !focus\.isRequested\(\)\) lastPlainHash = location\.hash \|\| '#\/';/);
   // Заглушки ленивой загрузки и редиректы — не «обычная страница» для «Назад».
   const body = app.slice(app.indexOf('function renderRoute()'), app.indexOf('function updateNav('));
-  assert.equal((body.match(/return false;/g) || []).length, 12);
+  assert.equal((body.match(/return false;/g) || []).length, 13);
   assert.match(app, /AT\.lastPlainHash = \(\) => lastPlainHash;/);
 });
 
@@ -197,6 +197,9 @@ test('фокус просят все экраны упражнений и чте
   assert.match(oral, /window\.MedzoFocusMode\.enter\(ticketBack\?\{label:'К билету',exit:ticketBack\}:\{label:'Назад'/, 'из билета — назад к билету');
   assert.match(myo, /ticketBack \? \{ label: 'К билету', exit: ticketBack \}/);
   assert.match(oral, /last\.indexOf\('#\/anatomy-oral'\)!==0/, 'выход не ведёт обратно в тот же раздел');
+  const cns = read('js/views-cns-theory.js');
+  assert.match(cns, /window\.MedzoFocusMode\.enter\(\{ label: 'Назад'/, 'конспект ЦНС — тоже фокус');
+  assert.match(cns, /last\.indexOf\('#\/cns-theory'\) !== 0/, 'выход из конспекта ЦНС не ведёт в него же');
   const histo = read('js/views-histology.js');
   assert.match(histo, /\['run','structure-run','theory-run'\]\.includes\(screen\)&&window\.MedzoFocusMode\)window\.MedzoFocusMode\.enter/);
 });

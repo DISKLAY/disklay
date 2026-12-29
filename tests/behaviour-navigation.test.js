@@ -71,8 +71,9 @@ test('«Теория» показывает все материалы при л�
       assert.deepEqual(app.errors, []);
     } finally { app.close(); }
   }
-  assert.equal(seen['1'].notes.length, 2);
-  assert.equal(seen['1'].skills.length, 3);
+  assert.equal(seen['1'].notes.length, 3);
+  assert.ok(seen['1'].notes.includes('#/cns-theory'), 'конспект ЦНС (4 коллоквиум)');
+  assert.equal(seen['1'].skills.length, 4);
   assert.equal(seen['1'].cards.length, 1, 'только карточки: билеты — в тренировке');
   for (const base of ['2', 'credit-1', '7']) assert.deepEqual(seen[base], seen['1'], 'база ' + base);
 });

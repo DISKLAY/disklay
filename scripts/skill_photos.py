@@ -24,6 +24,14 @@ js/anatomy-skills-photos-data.js под нужной базой (коллокв�
       подписи задаёт их явно, "skills": [] — без привязки.
       Превью закрытой версии — /tmp/skill-photos/<name>.png.
 
+  pdf PDF PAGE OUT.png OUT.json [--width 1400]
+      Страница PDF, где подписи — текстовый слой поверх фото (например,
+      «Расписанные практические навыки»): OUT.png — страница с подписями,
+      OUT.json — рамки подписей прямо из PDF, без ручной сетки. Многострочные
+      подписи склеиваются, если продолжение начинается со строчной буквы или «(».
+      Подписи, впечатанные в саму картинку, текстом не видны — допиши их рамки
+      вручную (по grid) с "skills": [] или номерами.
+
   check
       Проверка данных: файлы на месте, размеры версий совпадают, доли в [0, 1],
       номера навыков есть в списке своей базы. Печатает сводку по базам.
@@ -34,10 +42,15 @@ js/anatomy-skills-photos-data.js под нужной базой (коллокв�
 Формат L.json:
   {"space": [W, H],                      # в каких пикселях даны рамки
    "labels": [{"l": "Foramen ovale", "box": [x1, y1, x2, y2]},
-              {"l": "Alveoli dentales", "box": [...], "skills": []}, …]}
+              {"l": "Alveoli dentales", "box": [...], "skills": []}, …],
+   "erase": [[[x, y], [x, y], [x, y], …], …]}   # необязательно
+  "erase" — многоугольники (в тех же пикселях) для повёрнутого текста,
+  впечатанного прямо в препарат или рисунок атласа: замазываются цветом
+  окружения только в закрытой версии и не становятся подписями.
 
 Базы: 1 — остеология (js/anatomy-skills-data.js), 2 — миология
-(js/myology-data.js), 3 — спланхнология (js/splanchnology-skills-data.js).
+(js/myology-data.js), 3 — спланхнология (js/splanchnology-skills-data.js),
+4 — ЦНС (js/cns-skills-data.js).
 """
 import argparse
 import json
@@ -55,6 +68,7 @@ BANKS = {
     '1': ('js/anatomy-skills-data.js', 'AnatomySkillsData', 'items', 'Остеология (1 коллоквиум)'),
     '2': ('js/myology-data.js', 'MedzoMyologyData', 'skills', 'Миология (2 коллоквиум)'),
     '3': ('js/splanchnology-skills-data.js', 'SplanchnologySkillsData', 'items', 'Спланхнология (3 коллоквиум)'),
+    '4': ('js/cns-skills-data.js', 'CnsSkillsData', 'items', 'ЦНС (4 коллоквиум)'),
 }
 FILL, EDGE = (244, 240, 231), (150, 142, 128)
 HEADER = """/* Фото «тыков» для практических навыков — генерирует scripts/skill_photos.py,
@@ -195,6 +209,51 @@ def cmd_detect(a):
     print('%d рамок → %s (оверлей %s.png). Впиши латынь в "l", удали ложные.' % (len(boxes), a.out, a.out))
 
 
+def cmd_pdf(a):
+    need_pil()
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        sys.exit('Нужен PyMuPDF: .venv/bin/pip install -r requirements.txt')
+    doc = fitz.open(a.pdf)
+    if not 1 <= a.page <= len(doc):
+        sys.exit('В PDF %d страниц' % len(doc))
+    page = doc[a.page - 1]
+    zoom = a.width / page.rect.width
+    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+    pix.save(a.out_png)
+    lines = []
+    for block in page.get_text('dict')['blocks']:
+        if block['type']:
+            continue
+        for line in block['lines']:
+            text = re.sub(r'\s+', ' ', ''.join(s['text'] for s in line['spans'])).strip()
+            if line['dir'] != (1.0, 0.0) or len(re.findall(r'[A-Za-z]', text)) < 3:
+                continue
+            lines.append({'text': text, 'box': list(line['bbox'])})
+    lines.sort(key=lambda l: (l['box'][1], l['box'][0]))
+    labels = []
+    for line in lines:
+        x1, y1, x2, y2 = line['box']
+        h = y2 - y1
+        for lab in reversed(labels):
+            lx1, ly1, lx2, ly2 = lab['box']
+            near_y = 0 <= y1 - lab['last'] < 0.8 * h
+            same_col = abs(x1 - lx1) < 25 or abs(x2 - lx2) < 25 or (x1 < lx2 and x2 > lx1)
+            if near_y and same_col and (line['text'][0].islower() or line['text'][0] == '('):
+                lab['l'] += ' ' + line['text']
+                lab['box'] = [min(lx1, x1), ly1, max(lx2, x2), y2]
+                lab['last'] = y2
+                break
+        else:
+            labels.append({'l': line['text'], 'box': [x1, y1, x2, y2], 'last': y2})
+    out = [{'l': lab['l'], 'box': [round(v * zoom) for v in lab['box']]} for lab in labels]
+    Path(a.out_json).write_text(json.dumps({'space': [pix.width, pix.height], 'labels': out}, ensure_ascii=False, indent=1), encoding='utf8')
+    print('Страница %d: %dx%d, подписей %d → %s, %s' % (a.page, pix.width, pix.height, len(out), a.out_png, a.out_json))
+    for lab in out:
+        print('   ', lab['l'])
+
+
 def refine(gray, W, H, box, wx=9, wy=4, thr=80):
     """Подогнать рамку к тёмным пикселям текста в небольшом окне."""
     x1, y1, x2, y2 = box
@@ -211,6 +270,41 @@ def refine(gray, W, H, box, wx=9, wy=4, thr=80):
     if sum(rows) < 20 or not r or not c:
         return box
     return [X1 + c[0], Y1 + r[0], X1 + c[-1] + 1, Y1 + r[-1] + 1]
+
+
+def overlay_px(c):
+    """Пиксель линий и обводок разметки (красный, зелёный, синий, оранжевый) — их не замазывать."""
+    r, g, b = c[:3]
+    return (r > 170 and g < 110 and b < 90) or (g > 130 and r < 110 and b < 140) or (b > 170 and r < 120) or (r > 200 and 90 < g < 170 and b < 60)
+
+
+def erase(im, poly, grow=4):
+    """Замазать многоугольник (+grow px) цветом окружения — медианой кольца вокруг;
+    линии и обводки разметки внутри остаются."""
+    from PIL import Image, ImageDraw, ImageFilter
+    W, H = im.size
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    m = grow + 10
+    box = (max(0, int(min(xs)) - m), max(0, int(min(ys)) - m), min(W, int(max(xs)) + m + 1), min(H, int(max(ys)) + m + 1))
+    inner = Image.new('L', (box[2] - box[0], box[3] - box[1]), 0)
+    ImageDraw.Draw(inner).polygon([(x - box[0], y - box[1]) for x, y in poly], fill=255)
+    inner = inner.filter(ImageFilter.MaxFilter(2 * grow + 1))
+    ring = inner.filter(ImageFilter.MaxFilter(13)).load()
+    rgb = im.convert('RGB').crop(box)
+    src, ins = rgb.load(), inner.load()
+    w, h = rgb.size
+    px = [src[x, y] for y in range(h) for x in range(w) if ring[x, y] and not ins[x, y] and not overlay_px(src[x, y])]
+    if not px:
+        return
+    color = tuple(sorted(c[i] for c in px)[len(px) // 2] for i in range(3))
+    out = rgb.copy()
+    dst = out.load()
+    for y in range(h):
+        for x in range(w):
+            if ins[x, y] and not overlay_px(src[x, y]):
+                dst[x, y] = color
+    soft = inner.filter(ImageFilter.GaussianBlur(1))
+    im.paste(Image.composite(out, rgb, soft).convert(im.mode), box[:2])
 
 
 def cmd_build(a):
@@ -247,6 +341,8 @@ def cmd_build(a):
     ASSETS.mkdir(parents=True, exist_ok=True)
     im.save(ASSETS / (a.name + '-l.webp'), quality=82, method=6)
     masked = im.copy()
+    for poly in spec.get('erase', []):
+        erase(masked, [(x * kx, y * ky) for x, y in poly])
     d = ImageDraw.Draw(masked)
     labels, auto, manual, none = [], [], [], []
     for name, m in merged.items():
@@ -352,10 +448,12 @@ def main():
     b = sub.add_parser('build'); b.add_argument('--bank', required=True); b.add_argument('--name', required=True); b.add_argument('--title', required=True)
     b.add_argument('--src', required=True); b.add_argument('--labels', required=True); b.add_argument('--width', type=int)
     b.add_argument('--refine', action='store_true'); b.add_argument('--pad', type=int, default=5)
+    f = sub.add_parser('pdf'); f.add_argument('pdf'); f.add_argument('page', type=int); f.add_argument('out_png'); f.add_argument('out_json')
+    f.add_argument('--width', type=int, default=1400)
     sub.add_parser('check')
     r = sub.add_parser('remove'); r.add_argument('--bank', required=True); r.add_argument('--name', required=True)
     a = ap.parse_args()
-    {'grid': cmd_grid, 'detect': cmd_detect, 'build': cmd_build, 'check': cmd_check, 'remove': cmd_remove}[a.cmd](a)
+    {'grid': cmd_grid, 'detect': cmd_detect, 'pdf': cmd_pdf, 'build': cmd_build, 'check': cmd_check, 'remove': cmd_remove}[a.cmd](a)
 
 
 if __name__ == '__main__':

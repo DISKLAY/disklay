@@ -47,7 +47,9 @@ test('база определяет материалы: 1 → остеологи
   const three = baseMaterialsFor({ id: '3', examAvailable: false });
   assert.deepEqual([three.notes, three.skills, three.cards, three.tickets, three.theory], [[], ['3'], false, false, true]);
   const credit2 = baseMaterialsFor({ id: 'credit-2', kind: 'credit', examAvailable: false });
-  assert.deepEqual(credit2.skills, ['3']);
+  assert.deepEqual([credit2.notes, credit2.skills], [['4'], ['3', '4']]);
+  const four = baseMaterialsFor({ id: '4', examAvailable: false });
+  assert.deepEqual([four.notes, four.skills, four.cards, four.tickets, four.theory], [['4'], ['4'], false, false, true]);
   const other = baseMaterialsFor({ id: '7', examAvailable: false });
   assert.deepEqual([other.notes, other.skills, other.cards, other.tickets, other.theory], [[], [], false, false, false]);
 });
@@ -88,11 +90,13 @@ test('«Теория» не зависит от базы: всегда все к
   const notes = AT.views.theory({}).html;
   assert.match(notes, /#\/anatomy-oral\?section=notes/);
   assert.match(notes, /#\/myology\?section=questions/);
+  assert.match(notes, /#\/cns-theory/, 'конспект ЦНС');
   assert.match(notes, /section=skills[\s\S]*section=cards/, 'все три вкладки на месте');
   const skills = AT.views.theory({ section: 'skills' }).html;
   assert.match(skills, /#\/anatomy-skills\?colloquium=1&from=theory/);
   assert.match(skills, /#\/anatomy-skills\?colloquium=2&from=theory/);
   assert.match(skills, /#\/anatomy-skills\?colloquium=3&from=theory/);
+  assert.match(skills, /#\/anatomy-skills\?colloquium=4&from=theory/);
   const cards = AT.views.theory({ section: 'cards' }).html;
   assert.match(cards, /#\/anatomy-oral\?section=cards/);
   assert.doesNotMatch(cards, /tickets/, 'билеты — только в тренировке');
@@ -106,7 +110,8 @@ test('навыки из теории открывают запрошенный �
   assert.match(one, /data-skills-host/);
   assert.match(one, /href="#\/theory\?section=skills"/);
   assert.doesNotMatch(one, /skills-parts/);
-  assert.equal(AT.views.anatomySkillsAll.fromTheory({ colloquium: '4', from: 'theory' }), false);
+  assert.equal(AT.views.anatomySkillsAll.fromTheory({ colloquium: '4', from: 'theory' }), true, 'навыки ЦНС (4 коллоквиум)');
+  assert.equal(AT.views.anatomySkillsAll.fromTheory({ colloquium: '5', from: 'theory' }), false);
   // Без from=theory база по-прежнему решает.
   assert.match(AT.views.anatomySkillsAll({ colloquium: '1' }).html, /Навыков в этой базе нет/);
 });

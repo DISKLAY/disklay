@@ -9,7 +9,7 @@ const path = require('path');
 const { bootApp } = require('./helpers/app-dom.cjs');
 
 const root = path.join(__dirname, '..');
-const BANK_FILES = { 1: ['js/anatomy-skills-data.js', 'AnatomySkillsData', 'items'], 2: ['js/myology-data.js', 'MedzoMyologyData', 'skills'], 3: ['js/splanchnology-skills-data.js', 'SplanchnologySkillsData', 'items'] };
+const BANK_FILES = { 1: ['js/anatomy-skills-data.js', 'AnatomySkillsData', 'items'], 2: ['js/myology-data.js', 'MedzoMyologyData', 'skills'], 3: ['js/splanchnology-skills-data.js', 'SplanchnologySkillsData', 'items'], 4: ['js/cns-skills-data.js', 'CnsSkillsData', 'items'] };
 function load(data) {
   const window = {};
   for (const file of ['js/anatomy-skills-data.js', 'js/anatomy-skills-photos-data.js'])
