@@ -30,7 +30,7 @@ node scripts/backup/create-snapshot.mjs \
 
 The pull-request file is optional. It must be a JSON array with entries containing `number`, `title`, `headBranch`, `baseBranch`, and `headSha`. The generator checks that each PR head branch and SHA match the snapshot; stale metadata makes the run fail rather than recording a misleading mapping.
 
-The generator resolves refs to commit SHAs before archiving, creates one tar per branch, writes the manifest and inner checksums, packs the snapshot, encrypts it with `age`, and creates an external SHA-256 sidecar. Temporary plaintext staging files are kept outside the repository and removed after the run. Publishing uses non-overwriting file creation: an existing archive or sidecar is never replaced.
+The generator resolves refs to commit SHAs before archiving, creates one tar per branch, writes the manifest and inner checksums, packs the snapshot, encrypts it with `age`, and creates an external SHA-256 sidecar. It refuses to proceed if a branch contains Git submodules, Git LFS attributes, or `export-ignore` rules, because those could make a source archive incomplete. Temporary plaintext staging files are kept outside the repository and removed after the run. Publishing uses non-overwriting file creation: an existing archive or sidecar is never replaced.
 
 Verify an archive and sidecar without decrypting:
 
