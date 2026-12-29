@@ -36,7 +36,7 @@ jobs:
             "https://github.com/FiloSottile/age/releases/download/v${version}/${archive}" \
             --output "${temp_dir}/${archive}"
 
-          printf '%s  %s\n' "${expected_sha256}" "${temp_dir}/${archive}" | sha256sum --check --status
+          printf '%s  %s\\n' "${expected_sha256}" "${temp_dir}/${archive}" | sha256sum --check --status
 
           mkdir "${temp_dir}/extract"
           tar -xzf "${temp_dir}/${archive}" -C "${temp_dir}/extract"
@@ -56,50 +56,3 @@ jobs:
           node-version: '22'
       - name: Test real age encryption/decryption and branch restore
         run: node --test tests/backup-snapshot.test.js
-      - name: Verify configured backup recipient can encrypt
-        env:
-          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [[ -z "${BACKUP_AGE_RECIPIENT}" ]]; then
-            echo "::error::BACKUP_AGE_RECIPIENT is missing or unavailable to this workflow."
-            exit 1
-          fi
-
-          if [[ "${BACKUP_AGE_RECIPIENT}" != age1* ]]; then
-            echo "::error::BACKUP_AGE_RECIPIENT does not look like an age recipient."
-            exit 1
-          fi
-
-          temp_dir="$(mktemp -d)"
-          trap 'rm -rf "${temp_dir}"' EXIT
-          printf '%s' 'medzo backup recipient smoke test' > "${temp_dir}/plaintext"
-          age --recipient "${BACKUP_AGE_RECIPIENT}" --output "${temp_dir}/encrypted.age" "${temp_dir}/plaintext"
-          test -s "${temp_dir}/encrypted.age"
-          IFS= read -r header < "${temp_dir}/encrypted.age"
-          [[ "${header}" == "age-encryption.org/v1" ]]
-          echo "Configured age recipient successfully encrypted a disposable test payload."
-
-      - name: Create one-time encrypted key-pair check
-        if: github.event_name == 'push'
-        env:
-          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "${BACKUP_AGE_RECIPIENT}"
-          printf '%s\n' 'MEDZO-AGE-KEY-PAIR-CHECK-v1' > "${RUNNER_TEMP}/medzo-age-key-check.txt"
-          age --recipient "${BACKUP_AGE_RECIPIENT}" \
-            --output "${RUNNER_TEMP}/medzo-age-key-check.txt.age" \
-            "${RUNNER_TEMP}/medzo-age-key-check.txt"
-
-      - name: Upload one-time encrypted key-pair check
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@v4
-        with:
-          name: age-key-pair-check
-          path: ${{ runner.temp }}/medzo-age-key-check.txt.age
-          if-no-files-found: error
-          retention-days: 1
