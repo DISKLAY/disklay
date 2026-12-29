@@ -47,7 +47,7 @@ Before enabling cleanup, measure archive sizes, branch count, Drive quota use, a
 
 Drive is the intended independent destination, but OAuth and upload are not implemented. The snapshot generator accepts only an age public recipient key. The private identity must be delivered to and retained by the owner outside GitHub and outside the backup Drive folder, with an offline copy.
 
-The generator stages plaintext files only in a temporary directory outside the repository, encrypts the packed snapshot, and removes staging files on completion. It refuses to overwrite an existing encrypted archive or checksum sidecar. The external sidecar hashes the encrypted archive; the internal checksums hash branch tar files and the manifest.
+The generator stages plaintext files only in a temporary directory outside the repository, encrypts the packed snapshot, and removes staging files on completion. It refuses to overwrite an existing encrypted archive or checksum sidecar. It also fails closed on Git submodules, Git LFS attributes, or `export-ignore` rules rather than silently producing an incomplete snapshot. The external sidecar hashes the encrypted archive; the internal checksums hash branch tar files and the manifest.
 
 The dedicated test workflow installs age, generates an ephemeral test keypair, and verifies encryption/decryption against a disposable Git repository. It uses no production keys or secrets.
 
