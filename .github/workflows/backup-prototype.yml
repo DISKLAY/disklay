@@ -1,6 +1,13 @@
 name: Backup prototype tests
 
 on:
+  push:
+    branches: ['**']
+    paths:
+      - 'scripts/backup/**'
+      - 'tests/backup-snapshot.test.js'
+      - '.github/workflows/backup-prototype.yml'
+      - 'package.json'
   pull_request:
     paths:
       - 'scripts/backup/**'
