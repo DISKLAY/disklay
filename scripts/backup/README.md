@@ -1,96 +1,89 @@
-# Backup plan (GitHub-first, non-production prototype)
+# Encrypted source backup
 
-This directory contains the source snapshot generator, checksum verifier, end-to-end restore rehearsal, and recovery plan. The current PR does **not** connect to Supabase or Google Drive, read production data, use production credentials, or schedule backups.
+This PR prepares an independent encrypted source-backup pipeline for Google Drive. It does not connect to Supabase, read production data, or change application runtime behavior. The production workflow becomes active only after this PR is merged and the three Google OAuth secrets are configured in GitHub.
 
-## Recovery objective
+## Recovery objective and contents
 
 Recover the latest working source with minimal loss and without depending on Supabase availability. Long Git history, releases, issues, and PR discussions are not recovery priorities.
 
-## What the snapshot contains
-
-- A source archive for every fetched branch head, including `main`, open PR branches, and branches not attached to a PR.
-- An immutable commit SHA for each branch in `manifest.json`.
-- Minimal open-PR mapping (number, title, source branch, base branch, head SHA), when supplied by the caller.
+Each snapshot contains:
+- A source archive for every fetched repository branch head, including `main`, open PR branches, and branches not attached to a PR.
+- The immutable commit SHA for each branch in `manifest.json`.
+- Minimal metadata for open PRs whose source branch belongs to this repository (number, title, source branch, base branch, head SHA).
 - SHA-256 checksums for every branch archive and the manifest, plus a separate checksum sidecar for the encrypted outer archive.
 
-Snapshots contain the committed repository tree, not the `.git` directory or commit history. Branch names are metadata only; generated archive filenames are numeric and cannot become filesystem paths. PR comments, reviews, discussions, Issues, Releases, tags, and old commit history are out of scope.
+Snapshots contain committed repository trees, not `.git` or commit history. Branch names are metadata only; generated archive filenames are numeric and cannot become filesystem paths. PR comments, reviews, discussions, Issues, Releases, tags, and old commit history are out of scope.
 
-## Current snapshot generator
+The snapshot generator fails closed on Git submodules, Git LFS attributes, or `export-ignore` rules rather than silently creating incomplete archives. Plaintext staging is kept outside the repository and removed after encryption.
 
-Run from a Git working copy after fetching all branches (for example, in CI with `actions/checkout` and `fetch-depth: 0`):
+## Automatic capture schedule
 
-```bash
-node scripts/backup/create-snapshot.mjs \
-  --output /tmp/medzo-source.tar.gz.age \
-  --recipient "$AGE_RECIPIENT" \
-  --repository "DISKLAY/disklay" \
-  --default-branch "main" \
-  --pull-requests-file /tmp/open-pull-requests.json
-```
+The production workflow is configured to:
+- Create a full snapshot after every push to `main` (including merges).
+- Create a full snapshot when a same-repository PR targeting `main` is opened, reopened, or updated.
+- Create a weekly checkpoint every Sunday at 03:17 UTC.
+- Support a manual run from GitHub Actions.
 
-The pull-request file is optional. It must be a JSON array with entries containing `number`, `title`, `headBranch`, `baseBranch`, and `headSha`. The generator checks that each PR head branch and SHA match the snapshot; stale metadata makes the run fail rather than recording a misleading mapping.
+Every run snapshots all fetched branch heads, not only the branch that triggered it. PR-triggered runs execute the workflow from trusted `main` code and only archive PR branch contents as data; they never check out or execute PR code. PRs from forks are intentionally excluded.
 
-The generator resolves refs to commit SHAs before archiving, creates one tar per branch, writes the manifest and inner checksums, packs the snapshot, encrypts it with `age`, and creates an external SHA-256 sidecar. It refuses to proceed if a branch contains Git submodules, Git LFS attributes, or `export-ignore` rules, because those could make a source archive incomplete. Temporary plaintext staging files are kept outside the repository and removed after the run. Publishing uses non-overwriting file creation: an existing archive or sidecar is never replaced.
+A branch that is not associated with an open PR is captured by the weekly full snapshot; it does not currently trigger an immediate backup on every push. This avoids exposing Drive credentials to arbitrary branch workflow changes.
 
-Verify an archive and sidecar without decrypting:
+## Google Drive upload and encryption
 
-```bash
-bash scripts/backup/verify-archive.sh \
-  /path/to/medzo-source.tar.gz.age \
-  /path/to/medzo-source.tar.gz.age.sha256
-```
+The runner:
+1. Installs the pinned age v1.4.0 binary and verifies its release archive checksum.
+2. Captures all branch refs and minimal same-repository open-PR metadata.
+3. Encrypts the snapshot using only the public recipient in `BACKUP_AGE_RECIPIENT`.
+4. Verifies the encrypted archive against its SHA-256 sidecar.
+5. Refreshes a Google OAuth access token and uploads the encrypted archive plus sidecar using Drive resumable uploads.
+6. Verifies the uploaded file sizes and Drive MD5 checksums.
 
-The verifier checks that the sidecar names exactly the requested archive and that its SHA-256 matches. Decryption still requires the owner's separately held age identity.
+The Drive folder is created automatically on first upload and reused by an app-specific marker. The OAuth scope is `https://www.googleapis.com/auth/drive.file`; the app can work with files it creates, rather than receiving broad access to the user's entire Drive. No service account is used.
 
-## Capture and retention policy (proposed, not automated)
+Required GitHub Actions secrets:
+- `BACKUP_AGE_RECIPIENT` — already configured; public age recipient only.
+- `GOOGLE_DRIVE_CLIENT_ID`
+- `GOOGLE_DRIVE_CLIENT_SECRET`
+- `GOOGLE_DRIVE_REFRESH_TOKEN`
 
-- On every push to a repository branch, capture the new head of that branch.
-- Run a weekly checkpoint as a fallback and retain a small number of dated `main` snapshots.
-- Keep the latest snapshot for each existing branch, plus four weekly `main` checkpoints.
-- Measure real compressed/encrypted sizes before enabling retention cleanup. Do not infer the final size from GitHub's repository-size field.
-- A deleted branch should not be removed from backup storage immediately; expire its last snapshot only under the documented retention policy.
+The Google OAuth consent app must not remain in External / Testing mode: Google documents that refresh tokens issued to external apps in Testing expire after 7 days. Publish the single-user app to Production before issuing the long-lived refresh token. The app requests only the Drive `drive.file` scope.
 
-The PR contains two test-only workflows: a fixture-level encryption test and a full repository restore drill. They run on relevant pushes to executable backup code and can be started manually once the workflow files are present on the default branch; neither uploads archives, creates scheduled production backups, nor performs retention cleanup. Exact operational triggers and retention remain proposals until tested with a disposable Drive folder.
+The private age identity must remain outside GitHub and outside the Drive backup folder, with a separate offline copy. Never print OAuth credentials, private keys, plaintext archives, or user data in workflow logs.
 
-## Storage and encryption
+## Retention
 
-Google Drive is the intended independent destination, but no Drive integration is implemented yet. Supabase must not be used by the GitHub source-backup pipeline.
+Automatic deletion is intentionally **not enabled yet**. First measure the real encrypted archive size and actual upload frequency in the Drive folder. Only then choose a bounded retention policy and test cleanup against files marked as Medzo backups. Until that is agreed and implemented, uploads accumulate; monitor the available Drive quota.
 
-The GitHub Actions runner receives only the age public recipient key. The matching private identity stays outside GitHub and outside Drive, with a separate offline recovery copy. Never print secrets, private keys, plaintext exports, or user data in workflow logs.
+## Test workflows and security boundary
 
-The fixture test and full restore drill create temporary age keypairs. The restore drill snapshots every fetched branch, captures open-PR metadata, verifies the encrypted archive and all inner checksums, checks every branch tar, restores `main` and open PR source trees, then runs the repository's validation commands from the restored `main`. Neither workflow uses the owner's production identity.
+- `backup-prototype.yml` runs fixture tests only. It has no production secrets.
+- `backup-restore-drill.yml` performs a full restore rehearsal with an ephemeral age key and read-only GitHub permissions. It never uses the production age key or Google credentials.
+- `backup-to-drive.yml` is the only workflow that reads the production age recipient and Google OAuth secrets. It checks out trusted default-branch code, uses read-only repository permissions, and does not execute PR code.
 
-## Secrets and service configuration
+The restore drill verifies the encrypted archive and all internal checksums, checks every branch tar, restores `main` and open PR source trees, initializes a fresh empty Git repository for checks that use `git ls-files`, then runs the repository's validation commands. This repository currently has no `npm run build` script; the drill runs the actual install, consistency, syntax, unit, and SQL checks available.
 
-Automation must never try to read secret values from GitHub or Supabase. Maintain a separate encrypted recovery note/inventory containing values the owner explicitly saves, plus the names of required settings. This includes the admin allowlist and credentials needed to redeploy Edge Functions and reconnect integrations.
+## Restore procedure
 
-Do not put the private age identity in that same Drive backup. It must remain independently recoverable.
+1. Download the encrypted archive and matching `.sha256` sidecar from the Medzo Backups folder in Drive.
+2. Verify the pair with `verify-archive.sh`.
+3. Decrypt locally with the separately held age identity.
+4. Validate the manifest and select the intended branch snapshot.
+5. Extract into a new directory/repository; never overwrite production automatically.
+6. Recreate the branch from the snapshot contents and record its original commit SHA. Since history is intentionally omitted, the restored branch starts a new Git history.
+7. Install from the committed lockfile and run the project's validation commands.
+8. Reconfigure external services from the separately stored recovery note. Supabase data/Auth restoration remains a separate, unproven operation.
 
 ## Supabase boundary
 
-Supabase is not part of the routine source-backup job. No database polling, keep-alive calls, log exports, table scans, or backup writes should be added to production. This avoids spending the project's constrained Supabase quotas, especially Logs.
+The source-backup workflow must not connect to Supabase. It does not read database tables, Auth, logs, Storage, Edge Function secrets, or production settings. It adds no polling, keep-alive traffic, log exports, table scans, or backup writes. This protects the constrained Supabase Free resources, especially Logs.
 
-A separate database/Auth backup is deferred until a tested, supported recovery route into a new managed Supabase project exists. A generic `pg_dump` is not sufficient proof of managed-project disaster recovery. The application should remain usable offline if Supabase is unavailable; sync and admin-only functions may be temporarily unavailable.
+A separate database/Auth backup is deferred until a tested recovery route into a new managed Supabase project exists. A generic `pg_dump` is not sufficient proof of managed-project disaster recovery.
 
-## Restore target and validation
+## Current limitations
 
-Restore into a new GitHub repository or disposable branch first; do not overwrite the production repository automatically. Reconstruct `main` and selected work branches from matching snapshots and the manifest, then run the documented install and validation commands. This repository currently has no `npm run build` script, so the drill runs the checks that actually exist: function consistency, version consistency, JavaScript syntax, unit tests, and SQL migration checks.
-
-Before calling this a working backup system, verify:
-- [ ] Snapshot creation works for `main` and a non-default branch.
-- [ ] The manifest maps every archived branch to the exact source SHA.
-- [ ] Archives contain all tracked source/assets/configuration needed to build, including lockfiles and GitHub workflow files.
-- [ ] No plaintext archive or private key reaches Drive or logs.
-- [ ] SHA-256 detects a deliberately corrupted archive.
-- [ ] An owner-held age identity successfully decrypts a test archive.
-- [x] A full repository restore can install dependencies, pass all unit tests, and pass SQL migration checks (build script is not defined in this repository).
-- [ ] A deleted or renamed branch does not cause the wrong snapshot to be restored.
-- [ ] The eventual upload workflow does not access Supabase or increase its usage/Logs.
-
-## Explicitly out of scope
-
-- Full Git history, tags, Releases, Issues, PR comments/reviews/discussions.
-- Supabase database/Auth export and restore.
-- Production build artifact backup for the first iteration; source plus lockfile and build workflow should be sufficient unless a restore drill shows otherwise.
-- Automatic production deployment or automatic restore.
-- Any changes to production Supabase settings, secrets, migrations, or data.
+- Drive upload is implemented but cannot be tested end-to-end until the owner creates and configures the Google OAuth credentials in GitHub Actions secrets.
+- Retention cleanup is not implemented; no Drive files are automatically deleted.
+- Branches without an open PR are captured weekly, not on every individual push.
+- Supabase database/Auth export and restore are out of scope.
+- Full Git history, tags, Releases, Issues, and PR discussions are out of scope.
+- Production deployment and automatic restore are out of scope.
