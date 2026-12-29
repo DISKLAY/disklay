@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { verifyPair } from '../scripts/backup/google-drive.mjs';
@@ -22,7 +22,7 @@ test('Drive uploader accepts an encrypted archive with its exact SHA-256 sidecar
     const bytes = Buffer.from('opaque encrypted archive fixture');
     const digest = createHash('sha256').update(bytes).digest('hex');
     await writeFile(archive, bytes);
-    await writeFile(sidecar, `${digest}  ${basename(archive)}\\n`);
+    await writeFile(sidecar, `${digest}  ${basename(archive)}\n`);
 
     assert.equal(await verifyPair(archive, sidecar), digest);
   });
@@ -35,7 +35,7 @@ test('Drive uploader rejects an archive whose bytes changed after checksum creat
     const original = Buffer.from('original encrypted bytes');
     const digest = createHash('sha256').update(original).digest('hex');
     await writeFile(archive, Buffer.from('modified encrypted bytes'));
-    await writeFile(sidecar, `${digest}  ${basename(archive)}\\n`);
+    await writeFile(sidecar, `${digest}  ${basename(archive)}\n`);
 
     await assert.rejects(verifyPair(archive, sidecar), /SHA-256 does not match/);
   });
@@ -48,7 +48,7 @@ test('Drive uploader rejects a sidecar naming a different archive', async () => 
     const bytes = Buffer.from('encrypted archive');
     const digest = createHash('sha256').update(bytes).digest('hex');
     await writeFile(archive, bytes);
-    await writeFile(sidecar, `${digest}  another-file.tar.gz.age\\n`);
+    await writeFile(sidecar, `${digest}  another-file.tar.gz.age\n`);
 
     await assert.rejects(verifyPair(archive, sidecar), /does not describe/);
   });
