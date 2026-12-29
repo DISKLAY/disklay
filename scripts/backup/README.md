@@ -1,6 +1,6 @@
 # Backup plan (GitHub-first, non-production prototype)
 
-This directory contains the source snapshot generator, checksum verifier, and recovery plan. The current PR does **not** connect to Supabase or Google Drive, read production data, use production credentials, or schedule backups.
+This directory contains the source snapshot generator, checksum verifier, end-to-end restore rehearsal, and recovery plan. The current PR does **not** connect to Supabase or Google Drive, read production data, use production credentials, or schedule backups.
 
 ## Recovery objective
 
@@ -50,7 +50,7 @@ The verifier checks that the sidecar names exactly the requested archive and tha
 - Measure real compressed/encrypted sizes before enabling retention cleanup. Do not infer the final size from GitHub's repository-size field.
 - A deleted branch should not be removed from backup storage immediately; expire its last snapshot only under the documented retention policy.
 
-The current PR contains a test-only workflow, not an operational backup schedule or upload workflow. Exact triggers, retention, and cleanup remain proposals until tested with a disposable Drive folder.
+The PR contains two test-only workflows: a fixture-level encryption test and a full repository restore drill. They run on relevant branch pushes and can be started manually; neither uploads archives, creates scheduled production backups, nor performs retention cleanup. Exact operational triggers and retention remain proposals until tested with a disposable Drive folder.
 
 ## Storage and encryption
 
@@ -58,7 +58,7 @@ Google Drive is the intended independent destination, but no Drive integration i
 
 The GitHub Actions runner receives only the age public recipient key. The matching private identity stays outside GitHub and outside Drive, with a separate offline recovery copy. Never print secrets, private keys, plaintext exports, or user data in workflow logs.
 
-The backup test workflow creates a temporary age keypair and verifies real encryption/decryption using test data only. It does not use or need the owner's production identity.
+The fixture test and full restore drill create temporary age keypairs. The restore drill snapshots every fetched branch, captures open-PR metadata, verifies the encrypted archive and all inner checksums, checks every branch tar, restores `main` and open PR source trees, then runs the repository's validation commands from the restored `main`. Neither workflow uses the owner's production identity.
 
 ## Secrets and service configuration
 
@@ -74,7 +74,7 @@ A separate database/Auth backup is deferred until a tested, supported recovery r
 
 ## Restore target and validation
 
-Restore into a new GitHub repository or disposable branch first; do not overwrite the production repository automatically. Reconstruct `main` and selected work branches from matching snapshots and the manifest, then run the documented install, test, and build commands.
+Restore into a new GitHub repository or disposable branch first; do not overwrite the production repository automatically. Reconstruct `main` and selected work branches from matching snapshots and the manifest, then run the documented install and validation commands. This repository currently has no `npm run build` script, so the drill runs the checks that actually exist: function consistency, version consistency, JavaScript syntax, unit tests, and SQL migration checks.
 
 Before calling this a working backup system, verify:
 - [ ] Snapshot creation works for `main` and a non-default branch.
@@ -83,7 +83,7 @@ Before calling this a working backup system, verify:
 - [ ] No plaintext archive or private key reaches Drive or logs.
 - [ ] SHA-256 detects a deliberately corrupted archive.
 - [ ] An owner-held age identity successfully decrypts a test archive.
-- [ ] A disposable restore can install dependencies, pass tests, and build.
+- [x] A full repository restore can install dependencies, pass all unit tests, and pass SQL migration checks (build script is not defined in this repository).
 - [ ] A deleted or renamed branch does not cause the wrong snapshot to be restored.
 - [ ] The eventual upload workflow does not access Supabase or increase its usage/Logs.
 
