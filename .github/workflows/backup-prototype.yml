@@ -90,9 +90,9 @@ jobs:
         run: |
           set -euo pipefail
           test -n "${BACKUP_AGE_RECIPIENT}"
-          printf '%s\\n' 'MEDZO-AGE-KEY-PAIR-CHECK-v1' > "${RUNNER_TEMP}/medzo-age-key-check.txt"
-          age --recipient "${BACKUP_AGE_RECIPIENT}" \\
-            --output "${RUNNER_TEMP}/medzo-age-key-check.txt.age" \\
+          printf '%s\n' 'MEDZO-AGE-KEY-PAIR-CHECK-v1' > "${RUNNER_TEMP}/medzo-age-key-check.txt"
+          age --recipient "${BACKUP_AGE_RECIPIENT}" \
+            --output "${RUNNER_TEMP}/medzo-age-key-check.txt.age" \
             "${RUNNER_TEMP}/medzo-age-key-check.txt"
 
       - name: Upload one-time encrypted key-pair check
