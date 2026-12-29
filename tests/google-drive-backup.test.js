@@ -31,7 +31,7 @@ test('Drive uploader accepts an encrypted archive with its exact SHA-256 sidecar
 });
 
 test('Drive uploader rejects an archive whose bytes changed after checksum creation', async () => {
-  const verifyPair = await verifyPairPromise;
+  const { verifyPair } = await uploaderPromise;
   await withTempDir(async (directory) => {
     const archive = join(directory, 'medzo-source-corrupt.tar.gz.age');
     const sidecar = `${archive}.sha256`;
@@ -45,7 +45,7 @@ test('Drive uploader rejects an archive whose bytes changed after checksum creat
 });
 
 test('Drive uploader rejects a sidecar naming a different archive', async () => {
-  const verifyPair = await verifyPairPromise;
+  const { verifyPair } = await uploaderPromise;
   await withTempDir(async (directory) => {
     const archive = join(directory, 'medzo-source-name.tar.gz.age');
     const sidecar = `${archive}.sha256`;
@@ -59,7 +59,7 @@ test('Drive uploader rejects a sidecar naming a different archive', async () => 
 });
 
 test('Drive uploader rejects unsafe archive filenames', async () => {
-  const verifyPair = await verifyPairPromise;
+  const { verifyPair } = await uploaderPromise;
   await withTempDir(async (directory) => {
     const archive = join(directory, 'unsafe name.tar.gz.age');
     const sidecar = `${archive}.sha256`;
