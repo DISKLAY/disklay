@@ -14,6 +14,7 @@ function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 32 * 1024 * 1024,
     ...options,
   });
   if (result.error || result.status !== 0) {
@@ -75,9 +76,14 @@ function assertSupportedTree(sha) {
   if (modes.split('\n').some((mode) => mode === '160000')) {
     fail(`Commit ${sha} contains a Git submodule; refusing an incomplete source snapshot`);
   }
-  const attributes = spawnSync('git', ['show', `${sha}:.gitattributes`], { encoding: 'utf8' });
-  if (attributes.status === 0 && /(?:filter\s*=\s*lfs|export-ignore)/i.test(attributes.stdout)) {
-    fail(`Commit ${sha} uses Git LFS or export-ignore attributes; refusing an incomplete source snapshot`);
+  const attributePaths = run('git', ['ls-tree', '-r', '--name-only', sha])
+    .split('\n')
+    .filter((path) => path === '.gitattributes' || path.endsWith('/.gitattributes'));
+  for (const path of attributePaths) {
+    const attributes = run('git', ['show', `${sha}:${path}`]);
+    if (/(?:filter\s*=\s*lfs|export-ignore)/i.test(attributes)) {
+      fail(`Commit ${sha} uses unsupported Git LFS or export-ignore rules in ${path}`);
+    }
   }
 }
 
