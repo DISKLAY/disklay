@@ -50,7 +50,7 @@ The verifier checks that the sidecar names exactly the requested archive and tha
 - Measure real compressed/encrypted sizes before enabling retention cleanup. Do not infer the final size from GitHub's repository-size field.
 - A deleted branch should not be removed from backup storage immediately; expire its last snapshot only under the documented retention policy.
 
-The PR contains two test-only workflows: a fixture-level encryption test and a full repository restore drill. They run on relevant branch pushes and can be started manually; neither uploads archives, creates scheduled production backups, nor performs retention cleanup. Exact operational triggers and retention remain proposals until tested with a disposable Drive folder.
+The PR contains two test-only workflows: a fixture-level encryption test and a full repository restore drill. They run on relevant pushes to executable backup code and can be started manually once the workflow files are present on the default branch; neither uploads archives, creates scheduled production backups, nor performs retention cleanup. Exact operational triggers and retention remain proposals until tested with a disposable Drive folder.
 
 ## Storage and encryption
 
