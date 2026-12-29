@@ -21,10 +21,36 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Install age for an ephemeral test key only
+      - name: Install pinned age v1.4.0
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes age
+          set -euo pipefail
+
+          version="1.4.0"
+          archive="age-v${version}-linux-amd64.tar.gz"
+          expected_sha256="63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
+          temp_dir="$(mktemp -d)"
+          trap 'rm -rf "${temp_dir}"' EXIT
+
+          curl --fail --silent --show-error --location \
+            "https://github.com/FiloSottile/age/releases/download/v${version}/${archive}" \
+            --output "${temp_dir}/${archive}"
+
+          printf '%s  %s\n' "${expected_sha256}" "${temp_dir}/${archive}" | sha256sum --check --status
+
+          mkdir "${temp_dir}/extract"
+          tar -xzf "${temp_dir}/${archive}" -C "${temp_dir}/extract"
+
+          mapfile -t age_bins < <(find "${temp_dir}/extract" -type f -name age)
+          mapfile -t keygen_bins < <(find "${temp_dir}/extract" -type f -name age-keygen)
+          test "${#age_bins[@]}" -eq 1
+          test "${#keygen_bins[@]}" -eq 1
+
+          sudo install -m 0755 "${age_bins[0]}" /usr/local/bin/age
+          sudo install -m 0755 "${keygen_bins[0]}" /usr/local/bin/age-keygen
+
+          age --version
+          age-keygen --version
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -64,9 +90,9 @@ jobs:
         run: |
           set -euo pipefail
           test -n "${BACKUP_AGE_RECIPIENT}"
-          printf '%s\n' 'MEDZO-AGE-KEY-PAIR-CHECK-v1' > "${RUNNER_TEMP}/medzo-age-key-check.txt"
-          age --recipient "${BACKUP_AGE_RECIPIENT}" \
-            --output "${RUNNER_TEMP}/medzo-age-key-check.txt.age" \
+          printf '%s\\n' 'MEDZO-AGE-KEY-PAIR-CHECK-v1' > "${RUNNER_TEMP}/medzo-age-key-check.txt"
+          age --recipient "${BACKUP_AGE_RECIPIENT}" \\
+            --output "${RUNNER_TEMP}/medzo-age-key-check.txt.age" \\
             "${RUNNER_TEMP}/medzo-age-key-check.txt"
 
       - name: Upload one-time encrypted key-pair check
