@@ -5,6 +5,7 @@ on:
     branches: ['**']
     paths:
       - 'scripts/backup/create-snapshot.mjs'
+      - 'scripts/backup/google-drive.mjs'
       - 'scripts/backup/verify-archive.sh'
       - 'scripts/backup/restore-drill.sh'
       - '.github/workflows/backup-restore-drill.yml'
