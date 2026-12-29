@@ -32,18 +32,45 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes age
-      - name: Capture current open PR metadata
+      - name: Create, decrypt, restore, and validate a real repository snapshot
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh pr list --repo "$GITHUB_REPOSITORY" --state open \
-            --json number,title,headRefName,baseRefName,headRefOid --limit 100 \
-            | jq '[.[] | {
-                number,
-                title,
-                headBranch: .headRefName,
-                baseBranch: .baseRefName,
-                headSha: .headRefOid
-              }]' > "$RUNNER_TEMP/open-pull-requests.json"
-      - name: Create, decrypt, restore, and validate a real repository snapshot
-        run: bash scripts/backup/restore-drill.sh "$RUNNER_TEMP/open-pull-requests.json"
+          set -euo pipefail
+          pr_file="$RUNNER_TEMP/open-pull-requests.json"
+          for attempt in 1 2 3; do
+            gh pr list --repo "$GITHUB_REPOSITORY" --state open \
+              --json number,title,headRefName,baseRefName,headRefOid --limit 100 \
+              | jq '[.[] | {
+                  number,
+                  title,
+                  headBranch: .headRefName,
+                  baseBranch: .baseRefName,
+                  headSha: .headRefOid
+                }]' > "$pr_file"
+
+            # Refresh remote refs after querying PR metadata. If a branch moved
+            # during the query/fetch window, the snapshot script rejects the
+            # mismatched SHA and this loop retries with a fresh pair.
+            git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
+
+            log_file="$RUNNER_TEMP/restore-drill-attempt-$attempt.log"
+            set +e
+            bash scripts/backup/restore-drill.sh "$pr_file" > "$log_file" 2>&1
+            status=$?
+            set -e
+            cat "$log_file"
+
+            if [[ $status -eq 0 ]]; then
+              exit 0
+            fi
+            if ! grep -q 'head SHA does not match the captured branch' "$log_file"; then
+              exit "$status"
+            fi
+            if (( attempt < 3 )); then
+              echo "PR head changed during snapshot capture; retrying ($attempt/3)."
+              sleep 2
+            fi
+          done
+          echo "Could not capture a consistent branch/PR snapshot after 3 attempts." >&2
+          exit 1
