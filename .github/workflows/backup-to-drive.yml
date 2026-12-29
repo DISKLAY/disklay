@@ -88,8 +88,8 @@ jobs:
 
           for attempt in 1 2 3; do
             gh pr list --repo "$GITHUB_REPOSITORY" --state open \
-              --json number,title,headRefName,baseRefName,headRefOid --limit 100 \
-              | jq '[.[] | {
+              --json number,title,headRefName,baseRefName,headRefOid,headRepository --limit 100 \
+              | jq --arg repository "$GITHUB_REPOSITORY" '[.[] | select(.headRepository.nameWithOwner == $repository) | {
                   number,
                   title,
                   headBranch: .headRefName,
