@@ -36,7 +36,7 @@ jobs:
             "https://github.com/FiloSottile/age/releases/download/v${version}/${archive}" \
             --output "${temp_dir}/${archive}"
 
-          printf '%s  %s\\n' "${expected_sha256}" "${temp_dir}/${archive}" | sha256sum --check --status
+          printf '%s  %s\n' "${expected_sha256}" "${temp_dir}/${archive}" | sha256sum --check --status
 
           mkdir "${temp_dir}/extract"
           tar -xzf "${temp_dir}/${archive}" -C "${temp_dir}/extract"
