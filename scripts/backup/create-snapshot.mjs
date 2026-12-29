@@ -71,8 +71,8 @@ function getBranches() {
 }
 
 function assertSupportedTree(sha) {
-  const tree = run('git', ['ls-tree', '-r', '--full-tree', sha]);
-  if (tree.split('\n').some((line) => line.startsWith('160000 commit '))) {
+  const modes = run('git', ['ls-tree', '-r', '--full-tree', '--format=%(objectmode)', sha]);
+  if (modes.split('\n').some((mode) => mode === '160000')) {
     fail(`Commit ${sha} contains a Git submodule; refusing an incomplete source snapshot`);
   }
   const attributes = spawnSync('git', ['show', `${sha}:.gitattributes`], { encoding: 'utf8' });
