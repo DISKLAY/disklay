@@ -8,41 +8,36 @@ Create an independent, low-maintenance recovery copy of the repository's current
 
 At the time this plan was written, the repository had 11 branches including `main`, and two open pull requests (#116 and #117). Because branches can contain work before a PR is opened, the backup scope is every branch head, not merely the open PR heads.
 
-The inventory is informational and must be generated dynamically by the future workflow; branch names and counts must never be hardcoded.
+The inventory is informational and must be generated dynamically; branch names and counts are never hardcoded.
 
 ## Snapshot format
 
-Proposed layout:
+The generator creates one encrypted `tar.gz.age` file and a SHA-256 sidecar. Inside the encrypted archive:
 
 ```text
-medzo-backup-<UTC timestamp>/
+snapshot/
   branches/
-    <safe-branch-id>.tar
-  metadata/
-    manifest.json
-    checksums.sha256
+    branch-001.tar
+    branch-002.tar
+    ...
+  manifest.json
+  checksums.sha256
 ```
 
-Each branch archive contains the repository tree at one exact commit SHA, excluding `.git` and Git history. Do not rely on a moving branch name while downloading: resolve the branch to a SHA first, then archive that exact SHA. The manifest maps the original branch name to its SHA and archive path.
+Each branch archive contains the committed repository tree at one exact commit SHA, excluding `.git` and commit history. Refs are resolved to immutable SHAs before archiving. Numeric archive filenames prevent branch names from becoming paths. The manifest maps each original branch name to its SHA and archive filename.
 
-The manifest also records:
-- repository full name and default branch;
-- backup timestamp and format version;
-- branch name, exact commit SHA, archive filename, and archive size;
-- minimal metadata for open PRs: number, title, source branch, base branch, and head SHA.
-
-Do not store PR discussions, comments, reviews, Issues, Releases, tags, or old commit history. Avoid unsafe path construction from branch names; use stable generated archive IDs and preserve the original branch name only as manifest data.
+The manifest records repository name, timestamp, format version, default branch, branch names/SHAs/archive sizes, and optionally the minimal open-PR mapping (number, title, source branch, base branch, head SHA). PR metadata is accepted from a caller-supplied JSON file and validated against the captured branch SHA. The generator does not yet query GitHub's PR API itself.
 
 ## Capture and retention
 
-Proposed triggers:
+Proposed future triggers:
 1. Push to any branch: refresh the latest snapshot for that branch.
 2. Weekly scheduled run: create a dated checkpoint of `main` and refresh snapshots for all current branches.
 
 Proposed retention:
 - Keep one latest snapshot for each current branch.
 - Keep four dated weekly `main` checkpoints.
-- Retain a deleted branch's last snapshot until the retention cleanup has safely expired it; do not delete data just because a branch is temporarily absent during an API error or partial run.
+- Retain a deleted branch's last snapshot until retention cleanup safely expires it; do not delete data just because a branch is temporarily absent during an API error or partial run.
 
 A failed or incomplete run must never replace a previously verified snapshot. Upload to a temporary/staging name, verify checksum and archive structure, then promote it to the latest slot. Cleanup runs only after a successful complete backup.
 
@@ -50,11 +45,11 @@ Before enabling cleanup, measure archive sizes, branch count, Drive quota use, a
 
 ## Google Drive and encryption
 
-Drive is the independent destination. The pipeline should use a narrowly scoped OAuth integration with a durable refresh-token lifecycle. Do not use a personal Drive service account as if it automatically owned files in the user's Drive.
+Drive is the intended independent destination, but OAuth and upload are not implemented. The snapshot generator accepts only an age public recipient key. The private identity must be delivered to and retained by the owner outside GitHub and outside the backup Drive folder, with an offline copy.
 
-Encrypt each completed archive with `age` before upload. The workflow receives only the recipient public key. The private identity must be delivered to and retained by the owner outside GitHub and outside the backup Drive folder, with an offline copy. Never print it, upload it, or store it in repository files.
+The generator stages plaintext files only in a temporary directory outside the repository, encrypts the packed snapshot, and removes staging files on completion. It refuses to overwrite an existing encrypted archive or checksum sidecar. The external sidecar hashes the encrypted archive; the internal checksums hash branch tar files and the manifest.
 
-Store checksum sidecars alongside encrypted archives. Validate checksums before promotion. Validate decryption using an owner-held identity in a separate restore drill; do not place the private identity in CI merely to make CI decrypt production backups.
+The dedicated test workflow installs age, generates an ephemeral test keypair, and verifies encryption/decryption against a disposable Git repository. It uses no production keys or secrets.
 
 ## Supabase and user data
 
@@ -66,7 +61,7 @@ Secret values are not retrievable through the normal GitHub/Supabase configurati
 
 ## Restore procedure
 
-1. Obtain the encrypted archive and matching checksum sidecar from Drive.
+1. Obtain the encrypted archive and matching checksum sidecar from the independent destination.
 2. Verify the checksum, then decrypt locally with the separately held age identity.
 3. Validate the manifest and select the intended branch snapshot.
 4. Extract into a new directory/repository; never overwrite production automatically.
@@ -76,18 +71,29 @@ Secret values are not retrievable through the normal GitHub/Supabase configurati
 
 ## Prototype acceptance checks
 
-- [ ] Create and verify snapshots for `main` and at least one non-default branch.
-- [ ] Resolve refs to immutable SHAs before archive creation.
-- [ ] Include every branch returned by the repository branch inventory.
-- [ ] Preserve minimal open-PR-to-branch mapping in the manifest.
-- [ ] Archive structure is safe and does not permit branch-name path traversal.
-- [ ] SHA-256 verification detects corruption.
-- [ ] A test fixture can be encrypted and decrypted with age.
-- [ ] A failed run cannot overwrite the last known-good snapshot.
-- [ ] A disposable restore passes install, tests, and build.
-- [ ] Supabase is never contacted by the workflow.
-- [ ] Drive retention cleanup runs only after a complete, verified backup.
+- [x] Create and verify snapshots for `main` and at least one non-default branch (automated fixture).
+- [x] Resolve refs to immutable SHAs before archive creation.
+- [x] Include all fetched local/origin branch heads in the snapshot.
+- [x] Preserve optional open-PR-to-branch mapping in the manifest and reject stale head SHAs.
+- [x] Use generated archive IDs rather than branch names in filesystem paths.
+- [x] SHA-256 verification detects corruption.
+- [x] Test workflow performs real age encryption and decryption with an ephemeral key.
+- [x] A failed run cannot overwrite the last known-good snapshot.
+- [ ] A disposable full repository restore passes install, tests, and build.
+- [x] Supabase is never contacted by the snapshot generator or its test workflow.
+- [ ] Drive upload and retention cleanup are implemented and tested.
 
 ## Current implementation boundary
 
-The current PR contains documentation and a checksum helper only. It does not yet create snapshots, configure OAuth, upload to Drive, schedule backups, or touch production services. Those steps require a separately reviewed implementation after this plan is accepted.
+Implemented in this PR:
+- branch snapshot generator with manifest, internal checksums, age encryption, and external checksum sidecar;
+- checksum verifier that validates the requested archive/sidecar pair;
+- automated fixture tests and a dedicated CI workflow using ephemeral age keys.
+
+Not implemented:
+- GitHub PR API collection (the generator accepts validated PR metadata as an optional input);
+- Google Drive OAuth/upload/retention;
+- push-triggered or scheduled production backup jobs;
+- Supabase database/Auth export and restore.
+
+No production data, credentials, Supabase settings, or runtime application code are accessed or changed.
