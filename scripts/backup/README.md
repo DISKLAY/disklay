@@ -1,54 +1,70 @@
-# Backup prototype (manual, non-production)
+# Backup plan (GitHub-first, non-production prototype)
 
-This directory contains a deliberately limited prototype. It does **not** connect to Supabase, Google Drive, or production secrets and it does not schedule backups.
+This directory documents the recovery plan and contains small verification helpers. The current PR does **not** connect to Supabase or Google Drive, read production data, add credentials, or schedule jobs.
 
-## Goals
+## Recovery objective
 
-- Keep the backup workflow independent of the application runtime.
-- Encrypt sensitive exports before they leave the runner.
-- Verify archive integrity before considering an upload.
-- Treat restoration as a separate, tested procedure.
+Recover the latest working source with minimal loss and without depending on Supabase availability. Long Git history, releases, issues, and PR discussions are not recovery priorities.
 
-## Current safety boundary
+## What the backup should contain
 
-Do not run a database export against production from an unreviewed workflow. In particular:
+- A source snapshot of `main` at an exact commit SHA.
+- A source snapshot of every non-default branch at its exact commit SHA. This includes open PR branches and branches that have not yet been attached to a PR.
+- A small manifest with repository name, backup timestamp, branch name, commit SHA, default branch, and minimal open-PR mapping (number, title, source branch, base branch, head SHA).
+- Recovery instructions and a non-secret inventory of required GitHub/Supabase configuration names.
+- SHA-256 checksums for every archive.
 
-- Do not print connection strings, tokens, SQL rows, password hashes, session tokens, or secret values in logs.
-- Do not put plaintext dumps in GitHub Actions artifacts, caches, the repository, or Drive.
-- Do not assume a generic `pg_dump` can be restored over a managed Supabase project.
-- Do not restore `auth` or other Supabase-managed schemas into a live project.
-- Do not change Supabase settings, migrations, secrets, or production data as part of this prototype.
+Snapshots contain the repository tree, not the `.git` directory or commit history. The manifest preserves the branch/commit mapping needed to reconstruct working branches. PR comments, reviews, discussions, Issues, Releases, tags, and old commit history are intentionally out of scope.
 
-## Required design decisions before automation
+## Capture and retention policy (proposed)
 
-1. Confirm a supported export/import path for the exact Supabase recovery target (new managed Supabase project versus self-hosted Supabase).
-2. Decide whether Auth recovery uses Supabase's supported project restore/clone capability or a separately validated procedure.
-3. Inventory all required Edge Function secrets by **name only**; secret values must never be fetched or logged by automation.
-4. Choose Google Drive OAuth with a durable refresh-token lifecycle and the narrowest practical Drive scope.
-5. Define retention only after measuring actual encrypted archive sizes and Drive API quota use.
+- On every push to a repository branch, capture the new head of that branch. A push to `main` therefore captures the latest production source; pushes to work branches protect unfinished work before merge.
+- Run a weekly checkpoint as a fallback for missed events and retain a small number of dated `main` snapshots.
+- Keep the latest snapshot for each existing branch, plus four weekly `main` checkpoints. Do not retain an unbounded archive of every push.
+- Measure real compressed/encrypted sizes before enabling retention cleanup. The available Drive capacity is ample relative to the reported database size, but repository archives and branch count must be measured rather than guessed.
+- A deleted branch should not be removed from backup storage immediately; expire its last snapshot only under the documented retention policy.
 
-## Encryption
+Exact triggers, retention counts, and cleanup implementation remain proposals until tested with a disposable Drive folder.
 
-Use age with a recipient public key supplied through a GitHub Actions secret. Keep the matching identity/private key outside GitHub and outside the backup Drive folder, with at least one separate offline recovery copy.
+## Storage and encryption
 
-The private key must never be added to repository files, workflow logs, artifacts, or Drive. Rotate by introducing a new recipient and validating a decrypt test before retiring the old identity.
+Google Drive is the independent backup destination. Supabase must not be used by the GitHub backup pipeline.
 
-## Prototype acceptance checks
+Use `age` encryption before upload. The GitHub Actions runner receives only the public recipient key. The matching private identity stays outside GitHub and outside Drive, with a separate offline recovery copy. Never print secrets, private keys, plaintext exports, or user data in workflow logs.
 
-- [ ] The source archive can be produced independently of Supabase.
-- [ ] A test fixture can be encrypted and decrypted with age.
-- [ ] SHA-256 checksums detect corruption.
-- [ ] No plaintext fixture or private key is uploaded.
-- [ ] A disposable restore target can be rebuilt and application-level checks pass.
-- [ ] Supabase production usage and Logs are not increased by recurring prototype jobs.
+A SHA-256 check detects accidental corruption; it does not replace an age decryption test. Keep encrypted archives and checksum sidecars together.
 
-## Not yet implemented
+## Secrets and service configuration
 
-- Production database export.
-- Auth export/restore.
-- Google Drive OAuth/upload.
-- Scheduled or push-triggered workflow.
-- Retention/rotation.
-- Production recovery automation.
+Automation must never try to read secret values from GitHub or Supabase. Maintain a separate encrypted recovery note/inventory containing the values the owner explicitly saves, plus the names of required settings. This includes the admin allowlist and credentials needed to redeploy Edge Functions and reconnect integrations.
 
-These are intentionally deferred until their supported restore semantics and free-tier impact are verified.
+Do not put the private age identity in that same Drive backup. It must remain independently recoverable.
+
+## Supabase boundary
+
+Supabase is not part of the routine source-backup job. No database polling, keep-alive calls, log exports, table scans, or backup writes should be added to production. This avoids spending the project's constrained Supabase quotas, especially Logs.
+
+A separate database/Auth backup is deferred until a tested, supported recovery route into a new managed Supabase project exists. A generic `pg_dump` is not sufficient proof of managed-project disaster recovery. The application should remain usable offline if Supabase is unavailable; sync and admin-only functions may be temporarily unavailable.
+
+## Restore target and validation
+
+Restore into a new GitHub repository or disposable branch first; do not overwrite the production repository automatically. Reconstruct `main` and the selected work branches from the matching snapshots and manifest, then run the documented install, test, and build commands.
+
+Before calling this a working backup system, verify:
+- [ ] Snapshot creation works for `main` and a non-default branch.
+- [ ] The manifest maps every archived branch to the exact source SHA.
+- [ ] Archives contain all tracked source/assets/configuration needed to build, including lockfiles and GitHub workflow files.
+- [ ] No plaintext archive or private key reaches Drive or logs.
+- [ ] SHA-256 detects a deliberately corrupted archive.
+- [ ] An owner-held age identity successfully decrypts a test archive.
+- [ ] A disposable restore can install dependencies, pass tests, and build.
+- [ ] A deleted or renamed branch does not cause the wrong snapshot to be restored.
+- [ ] The workflow does not access Supabase or increase its usage/Logs.
+
+## Explicitly out of scope
+
+- Full Git history, tags, Releases, Issues, PR comments/reviews/discussions.
+- Supabase database/Auth export and restore.
+- Production build artifact backup for the first iteration; source plus lockfile and build workflow should be sufficient unless a restore drill shows otherwise.
+- Automatic production deployment or automatic restore.
+- Any changes to production Supabase settings, secrets, migrations, or data.
