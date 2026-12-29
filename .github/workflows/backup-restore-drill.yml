@@ -1,0 +1,47 @@
+name: Backup restore drill
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'scripts/backup/**'
+      - '.github/workflows/backup-restore-drill.yml'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  restore-drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install age
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age
+      - name: Capture current open PR metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open \
+            --json number,title,headRefName,baseRefName,headRefOid --limit 100 \
+            | jq '[.[] | {
+                number,
+                title,
+                headBranch: .headRefName,
+                baseBranch: .baseRefName,
+                headSha: .headRefOid
+              }]' > "$RUNNER_TEMP/open-pull-requests.json"
+      - name: Create, decrypt, restore, and validate a real repository snapshot
+        run: bash scripts/backup/restore-drill.sh "$RUNNER_TEMP/open-pull-requests.json"
