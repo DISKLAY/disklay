@@ -114,7 +114,7 @@ async function verifyPair(archivePath, checksumPath) {
     fail('Archive filename is not a safe encrypted snapshot filename');
   }
   const sidecar = await readFile(checksumPath, 'utf8');
-  const lines = sidecar.split(/\\r?\\n/).filter(Boolean);
+  const lines = sidecar.split(/\r?\n/).filter(Boolean);
   if (lines.length !== 1) fail('SHA-256 sidecar must contain exactly one entry');
   const [expectedHash, sidecarName] = lines[0].split('  ');
   if (!/^[0-9a-f]{64}$/.test(expectedHash || '') || sidecarName !== archiveName) {
