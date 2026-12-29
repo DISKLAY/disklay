@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
@@ -108,7 +109,7 @@ async function md5File(path) {
   return hash.digest('hex');
 }
 
-async function verifyPair(archivePath, checksumPath) {
+export async function verifyPair(archivePath, checksumPath) {
   const archiveName = basename(archivePath);
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.tar\.gz\.age$/.test(archiveName)) {
     fail('Archive filename is not a safe encrypted snapshot filename');
@@ -226,7 +227,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  process.stderr.write(`Google Drive backup failed: ${error.message}\n`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    process.stderr.write(`Google Drive backup failed: ${error.message}\n`);
+    process.exitCode = 1;
+  });
+}
