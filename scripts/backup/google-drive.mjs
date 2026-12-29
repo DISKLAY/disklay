@@ -163,7 +163,7 @@ async function queryResumableSession(token, sessionUrl, size) {
   }
   const range = response.headers.get('range');
   if (!range) return { offset: 0 };
-  const match = /^bytes=0-(\\d+)$/.exec(range);
+  const match = /^bytes=0-(\d+)$/.exec(range);
   if (!match) fail('Google Drive returned an invalid resumable-upload range');
   const offset = Number(match[1]) + 1;
   if (!Number.isSafeInteger(offset) || offset > size) {
