@@ -50,6 +50,18 @@ The Google OAuth consent app must not remain in External / Testing mode: Google 
 
 The private age identity must remain outside GitHub and outside the Drive backup folder, with a separate offline copy. Never print OAuth credentials, private keys, plaintext archives, or user data in workflow logs.
 
+### One-time Google OAuth setup
+
+1. In Google Cloud Console, create a small project for Medzo backups and enable the Google Drive API.
+2. In Google Auth Platform, configure the consent screen for an External app and add only the scope `https://www.googleapis.com/auth/drive.file`.
+3. Publish the app to **Production** before issuing the refresh token. Do not leave it in Testing: Google limits refresh tokens for External / Testing apps to 7 days.
+4. Create an OAuth client ID of type **Web application** and add this authorized redirect URI: `https://developers.google.com/oauthplayground`.
+5. Open [Google OAuth 2.0 Playground](https://developers.google.com/oauthplayground/), open its settings, enable **Use your own OAuth credentials**, and enter the OAuth client ID and client secret from Google Cloud.
+6. Request the `drive.file` scope, authorize the Google account that owns the backup Drive, and exchange the authorization code for tokens with offline access. Copy the refresh token from the token response.
+7. In GitHub, open **Settings → Secrets and variables → Actions** and add `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, and `GOOGLE_DRIVE_REFRESH_TOKEN`. Do not send these values in chat or commit them to the repository.
+
+The OAuth client and refresh token are used only by the trusted backup workflow. If Google requires additional verification or blocks the personal app, stop and review the exact message; do not broaden the requested Drive scope as a workaround.
+
 ## Retention
 
 Automatic deletion is intentionally **not enabled yet**. First measure the real encrypted archive size and actual upload frequency in the Drive folder. Only then choose a bounded retention policy and test cleanup against files marked as Medzo backups. Until that is agreed and implemented, uploads accumulate; monitor the available Drive quota.
