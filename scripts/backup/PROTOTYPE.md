@@ -30,26 +30,29 @@ The manifest records repository name, timestamp, format version, default branch,
 
 ## Capture and retention
 
-Proposed future triggers:
-1. Push to any branch: refresh the latest snapshot for that branch.
-2. Weekly scheduled run: create a dated checkpoint of `main` and refresh snapshots for all current branches.
+The production workflow is configured for:
+1. Every push to `main` (including merges): create a full snapshot of all fetched branch heads.
+2. Same-repository PR opened/reopened/synchronize events targeting `main`: create a full snapshot with minimal PR metadata.
+3. Weekly Sunday checkpoint at 03:17 UTC: create a full snapshot of all fetched branch heads.
+4. Manual workflow dispatch.
 
-Proposed retention:
-- Keep one latest snapshot for each current branch.
-- Keep four dated weekly `main` checkpoints.
-- Retain a deleted branch's last snapshot until retention cleanup safely expires it; do not delete data just because a branch is temporarily absent during an API error or partial run.
+Branches without an open PR are included in every full snapshot, but their individual pushes do not trigger immediate runs; they are captured by the weekly checkpoint. This is a deliberate security trade-off: the privileged workflow must execute trusted default-branch code and must not expose Drive credentials to arbitrary branch workflow changes.
 
-A failed or incomplete run must never replace a previously verified snapshot. Upload to a temporary/staging name, verify checksum and archive structure, then promote it to the latest slot. Cleanup runs only after a successful complete backup.
+Automatic retention cleanup is not enabled. First measure actual encrypted archive size and upload frequency. A bounded retention policy will be chosen and tested before any old Drive backup is deleted. Until then, uploads accumulate and Drive quota should be monitored.
 
-Before enabling cleanup, measure archive sizes, branch count, Drive quota use, and expected retention footprint. Do not assume compressed size from GitHub's repository-size field.
+A failed or incomplete run never overwrites an existing Drive file: each snapshot has a unique timestamp/SHA filename, and the uploader verifies the archive SHA-256 before upload and checks the uploaded size and Drive MD5 checksum. The archive and sidecar are uploaded as a pair; if sidecar upload fails, the newly uploaded archive is deleted where possible. Older backups are never touched by the upload job.
 
 ## Google Drive and encryption
 
-Drive is the intended independent destination, but OAuth and upload are not implemented. The snapshot generator accepts only an age public recipient key. The private identity must be delivered to and retained by the owner outside GitHub and outside the backup Drive folder, with an offline copy.
+The repository now includes a Google Drive uploader and a dedicated production workflow. The uploader uses OAuth refresh-token flow with the narrow `drive.file` scope, creates/reuses an app-marked `Medzo Backups` folder, performs resumable uploads, verifies the archive SHA-256 before upload, and verifies Drive file size and MD5 after upload. The uploader never downloads or reads unrelated Drive files. It does not use a service account.
 
-The generator stages plaintext files only in a temporary directory outside the repository, encrypts the packed snapshot, and removes staging files on completion. It refuses to overwrite an existing encrypted archive or checksum sidecar. It also fails closed on Git submodules, Git LFS attributes, or `export-ignore` rules rather than silently producing an incomplete snapshot. The external sidecar hashes the encrypted archive; the internal checksums hash branch tar files and the manifest.
+Required GitHub Actions secrets are `BACKUP_AGE_RECIPIENT`, `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, and `GOOGLE_DRIVE_REFRESH_TOKEN`. The external Google OAuth app must be published to Production before the long-lived refresh token is issued; external apps in Testing receive refresh tokens that expire after 7 days. The production workflow cannot be fully tested until those owner-managed credentials are configured.
 
-The dedicated fixture workflow installs age, generates an ephemeral test keypair, and verifies encryption/decryption against a disposable Git repository. A second workflow performs an end-to-end restore drill against the actual repository: it fetches all branches, captures open-PR metadata, creates and decrypts a snapshot with an ephemeral key, verifies all checksums and branch tar archives, extracts `main` and open PR source trees, initializes a fresh empty Git repository for checks that use `git ls-files`, and runs the project's validation commands from the restored `main`. Neither workflow uses production keys or secrets.
+The production workflow is the only workflow that reads the production age recipient and Google OAuth secrets. It checks out trusted default-branch code and never checks out or executes PR code. The unprivileged fixture workflow has no production secrets. The restore drill uses only an ephemeral key and read-only GitHub permissions.
+
+The snapshot generator stages plaintext files only in a temporary directory outside the repository, encrypts the packed snapshot, and removes staging files on completion. It refuses to overwrite an existing encrypted archive or checksum sidecar. It also fails closed on Git submodules, Git LFS attributes, or `export-ignore` rules rather than silently producing an incomplete snapshot. The external sidecar hashes the encrypted archive; the internal checksums hash branch tar files and the manifest.
+
+The dedicated fixture workflow installs pinned age v1.4.0, generates an ephemeral test keypair, and verifies encryption/decryption against a disposable Git repository. A second workflow performs an end-to-end restore drill against the actual repository: it fetches all branches, captures open-PR metadata, creates and decrypts a snapshot with an ephemeral key, verifies all checksums and branch tar archives, extracts `main` and open PR source trees, initializes a fresh empty Git repository for checks that use `git ls-files`, and runs the project's validation commands from the restored `main`. Neither test workflow uses production keys or secrets.
 
 ## Supabase and user data
 
@@ -81,20 +84,24 @@ Secret values are not retrievable through the normal GitHub/Supabase configurati
 - [x] A failed run cannot overwrite the last known-good snapshot.
 - [x] A full repository restore passes dependency installation, all unit tests, and SQL migration checks (there is no build script in this repository).
 - [x] Supabase is never contacted by the snapshot generator or its test workflow.
-- [ ] Drive upload and retention cleanup are implemented and tested.
+- [ ] Google Drive upload has passed an end-to-end test using the owner's OAuth credentials.
+- [ ] Retention policy is agreed, implemented, and tested; no automatic deletion is enabled yet.
 
 ## Current implementation boundary
 
 Implemented in this PR:
 - branch snapshot generator with manifest, internal checksums, age encryption, and external checksum sidecar;
 - checksum verifier that validates the requested archive/sidecar pair;
-- automated fixture tests and a dedicated CI workflow using ephemeral age keys;
-- an end-to-end restore-drill workflow covering all fetched branches and open PR source trees, with full validation from the restored default branch.
+- automated fixture tests and a dedicated CI workflow using ephemeral age keys and no production secrets;
+- an end-to-end restore-drill workflow covering all fetched branches and open PR source trees, with full validation from the restored default branch;
+- Google Drive OAuth refresh-token uploader with resumable encrypted-file upload and post-upload integrity checks;
+- trusted production workflow for main pushes, same-repository PR updates, weekly checkpoints, and manual runs;
+- security separation between unprivileged branch tests and the privileged default-branch backup workflow.
 
-Not implemented:
-- GitHub PR API collection in the snapshot generator itself (the restore-drill workflow collects and validates PR metadata externally);
-- Google Drive OAuth/upload/retention;
-- push-triggered or scheduled production backup jobs;
+Not yet complete:
+- owner-managed Google OAuth credentials must be created and added as GitHub Actions secrets;
+- first real upload and owner-key decryption from the Drive copy;
+- retention policy and cleanup (intentionally disabled pending actual size measurement and explicit agreement);
 - Supabase database/Auth export and restore.
 
-No production data, credentials, Supabase settings, or runtime application code are accessed or changed.
+No Supabase production data, credentials, settings, or runtime application code are accessed or changed.
