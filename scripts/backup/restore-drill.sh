@@ -64,6 +64,11 @@ restore_dir="$work_dir/restored-default-branch"
 mkdir -p "$restore_dir"
 tar -xf "$snapshot_dir/branches/$default_archive" -C "$restore_dir"
 
+# The snapshot intentionally has no .git history. Recreate an empty repository
+# so repository checks that enumerate files with git ls-files still work.
+git -C "$restore_dir" init --quiet
+git -C "$restore_dir" add -A
+
 for required in package.json package-lock.json AGENTS.md; do
   [[ -f "$restore_dir/$required" ]] || {
     echo "Restored default branch is missing required file: $required" >&2
