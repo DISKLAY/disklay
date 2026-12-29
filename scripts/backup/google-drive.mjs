@@ -143,7 +143,7 @@ async function startResumableSession(token, metadata, mimeType, size) {
   return sessionUrl;
 }
 
-async function queryResumableSession(token, sessionUrl, size) {
+export async function queryResumableSession(token, sessionUrl, size) {
   const response = await fetch(sessionUrl, {
     method: 'PUT',
     headers: {
