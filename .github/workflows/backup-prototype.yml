@@ -57,7 +57,7 @@ jobs:
           echo "Configured age recipient successfully encrypted a disposable test payload."
 
       - name: Create one-time encrypted key-pair check
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push'
         env:
           BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
         shell: bash
@@ -70,7 +70,7 @@ jobs:
             "${RUNNER_TEMP}/medzo-age-key-check.txt"
 
       - name: Upload one-time encrypted key-pair check
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: age-key-pair-check
