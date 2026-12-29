@@ -114,12 +114,14 @@ async function verifyPair(archivePath, checksumPath) {
     fail('Archive filename is not a safe encrypted snapshot filename');
   }
   const sidecar = await readFile(checksumPath, 'utf8');
-  const match = /^([0-9a-f]{64})  ([^/\\r\\n]+)\\n?$/.exec(sidecar);
-  if (!match || match[2] !== archiveName) {
+  const lines = sidecar.split(/\\r?\\n/).filter(Boolean);
+  if (lines.length !== 1) fail('SHA-256 sidecar must contain exactly one entry');
+  const [expectedHash, sidecarName] = lines[0].split('  ');
+  if (!/^[0-9a-f]{64}$/.test(expectedHash || '') || sidecarName !== archiveName) {
     fail('SHA-256 sidecar does not describe the requested archive');
   }
   const actual = await sha256File(archivePath);
-  if (actual !== match[1]) fail('Encrypted archive SHA-256 does not match its sidecar');
+  if (actual !== expectedHash) fail('Encrypted archive SHA-256 does not match its sidecar');
   return actual;
 }
 
