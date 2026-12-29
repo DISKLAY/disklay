@@ -1,0 +1,227 @@
+#!/usr/bin/env node
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { basename } from 'node:path';
+
+const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const DRIVE_API = 'https://www.googleapis.com/drive/v3';
+const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+const FOLDER_NAME = 'Medzo Backups';
+
+function fail(message) {
+  throw new Error(message);
+}
+
+function requiredEnv(name) {
+  const value = process.env[name];
+  if (!value) fail(`Missing required environment variable: ${name}`);
+  return value;
+}
+
+async function responseJson(response, operation) {
+  const body = await response.text();
+  let parsed = {};
+  try {
+    parsed = body ? JSON.parse(body) : {};
+  } catch {
+    fail(`${operation} returned an invalid response (HTTP ${response.status})`);
+  }
+  if (!response.ok) {
+    const detail = typeof parsed.error?.message === 'string'
+      ? parsed.error.message.slice(0, 300)
+      : 'Google API request failed';
+    fail(`${operation} failed (HTTP ${response.status}): ${detail}`);
+  }
+  return parsed;
+}
+
+async function getAccessToken() {
+  const form = new URLSearchParams({
+    client_id: requiredEnv('GOOGLE_DRIVE_CLIENT_ID'),
+    client_secret: requiredEnv('GOOGLE_DRIVE_CLIENT_SECRET'),
+    refresh_token: requiredEnv('GOOGLE_DRIVE_REFRESH_TOKEN'),
+    grant_type: 'refresh_token',
+  });
+  const response = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: form,
+  });
+  const data = await responseJson(response, 'Google OAuth token refresh');
+  if (typeof data.access_token !== 'string' || !data.access_token) {
+    fail('Google OAuth did not return an access token');
+  }
+  return data.access_token;
+}
+
+async function driveJson(token, url, options = {}, operation = 'Google Drive API') {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(options.headers || {}),
+    },
+  });
+  return responseJson(response, operation);
+}
+
+async function ensureBackupFolder(token) {
+  const query = "mimeType='application/vnd.google-apps.folder' and name='Medzo Backups' and trashed=false and appProperties has { key='medzoBackupRoot' and value='v1' }";
+  const listUrl = new URL(`${DRIVE_API}/files`);
+  listUrl.searchParams.set('q', query);
+  listUrl.searchParams.set('spaces', 'drive');
+  listUrl.searchParams.set('pageSize', '20');
+  listUrl.searchParams.set('fields', 'files(id,name,mimeType,appProperties)');
+  const result = await driveJson(token, listUrl, {}, 'Find backup folder');
+  const folders = result.files || [];
+  if (folders.length > 1) {
+    fail('More than one Medzo backup folder was found; refusing to choose automatically');
+  }
+  if (folders.length === 1) return folders[0].id;
+
+  const created = await driveJson(token, `${DRIVE_API}/files?fields=id,name,mimeType`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      name: FOLDER_NAME,
+      mimeType: 'application/vnd.google-apps.folder',
+      appProperties: { medzoBackupRoot: 'v1' },
+      description: 'Encrypted Medzo source backups. Files are encrypted before upload.',
+    }),
+  }, 'Create backup folder');
+  if (typeof created.id !== 'string' || !created.id) {
+    fail('Google Drive created a folder but did not return its ID');
+  }
+  return created.id;
+}
+
+async function sha256File(path) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+async function md5File(path) {
+  const hash = createHash('md5');
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+async function verifyPair(archivePath, checksumPath) {
+  const archiveName = basename(archivePath);
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.tar\.gz\.age$/.test(archiveName)) {
+    fail('Archive filename is not a safe encrypted snapshot filename');
+  }
+  const sidecar = await readFile(checksumPath, 'utf8');
+  const match = /^([0-9a-f]{64})  ([^/\\r\\n]+)\\n?$/.exec(sidecar);
+  if (!match || match[2] !== archiveName) {
+    fail('SHA-256 sidecar does not describe the requested archive');
+  }
+  const actual = await sha256File(archivePath);
+  if (actual !== match[1]) fail('Encrypted archive SHA-256 does not match its sidecar');
+  return actual;
+}
+
+async function uploadResumable(token, folderId, path, name, mimeType, kind, digest) {
+  const size = (await stat(path)).size;
+  if (!Number.isSafeInteger(size) || size <= 0) fail(`Refusing to upload an empty or invalid file: ${name}`);
+
+  const metadata = {
+    name,
+    mimeType,
+    parents: [folderId],
+    appProperties: {
+      medzoBackup: 'v1',
+      kind,
+      sha256: digest,
+    },
+    description: 'Encrypted Medzo backup artifact; plaintext is never uploaded.',
+  };
+  const start = await fetch(`${DRIVE_UPLOAD}/files?uploadType=resumable&fields=id,name,size,md5Checksum,mimeType`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json; charset=UTF-8',
+      'x-upload-content-type': mimeType,
+      'x-upload-content-length': String(size),
+    },
+    body: JSON.stringify(metadata),
+  });
+  if (!start.ok) {
+    await responseJson(start, `Start upload for ${name}`);
+  }
+  const sessionUrl = start.headers.get('location');
+  if (!sessionUrl) fail(`Google Drive did not return an upload session for ${name}`);
+
+  const response = await fetch(sessionUrl, {
+    method: 'PUT',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': mimeType,
+      'content-length': String(size),
+    },
+    body: createReadStream(path),
+    duplex: 'half',
+  });
+  const uploaded = await responseJson(response, `Upload ${name}`);
+  if (typeof uploaded.id !== 'string' || !uploaded.id) fail(`Google Drive did not confirm the uploaded file: ${name}`);
+  if (Number(uploaded.size) !== size) fail(`Google Drive reported an unexpected file size for ${name}`);
+  const expectedMd5 = await md5File(path);
+  if (uploaded.md5Checksum && uploaded.md5Checksum !== expectedMd5) {
+    await driveJson(token, `${DRIVE_API}/files/${encodeURIComponent(uploaded.id)}`, { method: 'DELETE' }, 'Remove failed upload');
+    fail(`Google Drive checksum mismatch for ${name}`);
+  }
+  return uploaded;
+}
+
+async function deleteNewFile(token, id) {
+  try {
+    await driveJson(token, `${DRIVE_API}/files/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'Clean up incomplete backup pair');
+  } catch {
+    process.stderr.write('Warning: an incomplete newly-created Drive file may need manual cleanup.\n');
+  }
+}
+
+async function main() {
+  const [operation, ...args] = process.argv.slice(2);
+  if (!['--ensure-folder', '--upload'].includes(operation)) {
+    fail('Usage: google-drive.mjs --ensure-folder | --upload <archive.tar.gz.age> <archive.tar.gz.age.sha256>');
+  }
+
+  const token = await getAccessToken();
+  if (operation === '--ensure-folder') {
+    const folderId = await ensureBackupFolder(token);
+    process.stdout.write(`Backup folder ready. Save this repository variable: BACKUP_DRIVE_FOLDER_ID=${folderId}\n`);
+    return;
+  }
+
+  if (args.length !== 2) fail('Upload requires an encrypted archive and its SHA-256 sidecar');
+  const [archivePath, checksumPath] = args;
+  const folderId = requiredEnv('BACKUP_DRIVE_FOLDER_ID');
+  if (!/^[A-Za-z0-9_-]+$/.test(folderId)) fail('BACKUP_DRIVE_FOLDER_ID has an invalid format');
+
+  const digest = await verifyPair(archivePath, checksumPath);
+  const archiveName = basename(archivePath);
+  const archive = await uploadResumable(token, folderId, archivePath, archiveName, 'application/octet-stream', 'snapshot', digest);
+  try {
+    const sidecar = await uploadResumable(
+      token,
+      folderId,
+      checksumPath,
+      `${archiveName}.sha256`,
+      'text/plain',
+      'checksum',
+      digest,
+    );
+    process.stdout.write(`Drive backup verified: ${archiveName} (${archive.size} bytes); checksum sidecar uploaded (${sidecar.size} bytes).\n`);
+  } catch (error) {
+    await deleteNewFile(token, archive.id);
+    throw error;
+  }
+}
+
+main().catch((error) => {
+  process.stderr.write(`Google Drive backup failed: ${error.message}\n`);
+  process.exitCode = 1;
+});
