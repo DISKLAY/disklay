@@ -55,3 +55,25 @@ jobs:
           IFS= read -r header < "${temp_dir}/encrypted.age"
           [[ "${header}" == "age-encryption.org/v1" ]]
           echo "Configured age recipient successfully encrypted a disposable test payload."
+
+      - name: Create one-time encrypted key-pair check
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${BACKUP_AGE_RECIPIENT}"
+          printf '%s\n' 'MEDZO-AGE-KEY-PAIR-CHECK-v1' > "${RUNNER_TEMP}/medzo-age-key-check.txt"
+          age --recipient "${BACKUP_AGE_RECIPIENT}" \
+            --output "${RUNNER_TEMP}/medzo-age-key-check.txt.age" \
+            "${RUNNER_TEMP}/medzo-age-key-check.txt"
+
+      - name: Upload one-time encrypted key-pair check
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: age-key-pair-check
+          path: ${{ runner.temp }}/medzo-age-key-check.txt.age
+          if-no-files-found: error
+          retention-days: 1
