@@ -153,3 +153,9 @@ test('редакторские пометки по топографии и со�
   assert.match(byId[57].notices[0].text, /zona incerta/);
   assert.match(byId[59].notices[0].text, /портальную систему/);
 });
+
+test('расхождения между ответами ЦНС и лекционными слайдами: вопросы 20 и 86', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  assert.match(byId[20].notices[0].text, /слайде 61 указано 31 сегмент/);
+  assert.match(byId[86].notices[0].text, /слайде 70 указано.*90%/);
+});
