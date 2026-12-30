@@ -45,6 +45,15 @@ test('данные конспекта ЦНС: 92 вопроса по поряд�
   assert.doesNotMatch(text, /lechfidor|t\.me\//i, 'реклама канала не перенесена');
 });
 
+test('внешнее строение продолговатого мозга: поверхности, борозды и выход корешков', () => {
+  const q31 = data().find(q => q.id === 31);
+  const text = q31.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
+  assert.match(text, /предоливная борозда.*корешки подъязычного нерва/);
+  assert.match(text, /позадиоливная борозда.*корешки IX, X и краниальной части XI/);
+  assert.match(text, /нижнюю часть дна IV желудочка/);
+  assert.match(text, /перекрёст пирамид/);
+});
+
 test('нижний рог бокового желудочка: гиппокамп образует медиальную часть дна, а не медиальную стенку', () => {
   const q91 = data().find(q => q.id === 91);
   const text = q91.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
