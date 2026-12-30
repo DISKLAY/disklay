@@ -334,3 +334,22 @@ test('проверенные ответы заменяют ошибочные ф
   assert.doesNotMatch(plain(27), /Небольшое количество спинномозговой жидкости/);
   assert.match(plain(34), /мосто-мозжечковые волокна/);
 });
+
+test('проверенные ответы по ядрам ствола и гипоталамусу не сохраняют опасные топографические ошибки', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  const plain = id => JSON.stringify(byId[id].blocks);
+  assert.match(plain(36), /верхних шейных сегментах спинного мозга/);
+  assert.doesNotMatch(plain(36), /trigonum n\. hypoglossi.*нижнее слюноотделительное/s);
+  assert.match(plain(37), /лицевой холмик.*ядро VI/);
+  assert.match(plain(39), /псевдоуниполярных нейронов/);
+  assert.doesNotMatch(plain(39), /вставочные нейроны.*среднемозговое ядро/s);
+  assert.match(plain(40), /не проецируется на треугольник блуждающего нерва/);
+  assert.match(plain(41), /крылонёбному узлу/);
+  assert.doesNotMatch(plain(42), /мгновенную смерть/);
+  assert.match(plain(45), /красного ядра к нижнему оливному комплексу/);
+  assert.match(plain(47), /клочково-узелковой доле/);
+  assert.match(plain(49), /промежуточной зоны/);
+  assert.doesNotMatch(plain(55), /тормозит развитие половых желез в детстве/);
+  assert.match(plain(57), /zona incerta/);
+  assert.match(plain(59), /портальную систему гипофиза/);
+});
