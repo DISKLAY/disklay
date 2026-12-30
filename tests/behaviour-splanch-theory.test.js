@@ -67,6 +67,22 @@ test('пометки: распознанный текст (1–35), вопрос
   assert.match(byId.x4.title, /таза женщины/);
 });
 
+test('распознанный текст (1–35): жирный шрифт исходника сохранён, абзац не рвётся рисунком', () => {
+  const rows = data().filter(q => q.source === 'digest');
+  const runs = rows.flatMap(q => q.blocks.flatMap(b => b.runs || []));
+  const bold = runs.filter(r => r.bold && r.text.trim());
+  assert.ok(bold.length > 150, 'жирных фрагментов из исходных картинок: ' + bold.length);
+  assert.ok(bold.every(r => !/^[.,;]/.test(r.text)), 'знак препинания после жирного слова — обычным шрифтом');
+  const q14 = rows.find(q => q.id === 14);
+  const sph = q14.blocks.flatMap(b => b.runs || []).filter(r => r.bold).map(r => r.text.trim());
+  assert.ok(sph.includes('Нижний сфинктер пищевода'), 'выделенные в исходнике термины — жирным');
+  // Q15: фраза «…механическую обработку / [рисунок] / пищи, её проведение в тонкую кишку.» — один абзац, рисунок после
+  const q15 = rows.find(q => q.id === 15).blocks;
+  const i = q15.findIndex(b => b.runs && /механическую обработку пищи, её проведение в тонкую кишку\./.test(b.runs.map(r => r.text).join('')));
+  assert.ok(i >= 0, 'абзац склеен через рисунок');
+  assert.equal(q15[i + 1].type, 'figure', 'рисунок стоит после абзаца');
+});
+
 test('экран конспекта спланхнологии: карточка, вопрос по ссылке, пометка, «Дополнительно», поиск, ссылка', async () => {
   const app = await bootApp({ hash: '#/theory?section=notes' });
   try {

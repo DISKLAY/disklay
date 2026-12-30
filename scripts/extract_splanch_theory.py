@@ -94,6 +94,7 @@ class Builder:
         self.cur = None
         self.para = None
         self.prev = None
+        self.pending = []      # рисунки посреди незаконченного абзаца — встанут после него
 
     def start(self, qid, title, source, page):
         self.close()
@@ -108,8 +109,21 @@ class Builder:
     def close(self):
         p = self.para
         self.para = None
-        if not p or self.cur is None:
-            return
+        pending, self.pending = self.pending, []
+        if self.cur is not None and p:
+            self.close_para(p)
+        if self.cur is not None:
+            self.cur['blocks'].extend(pending)
+
+    def open_sentence(self):
+        """Открытый абзац оборван не на конце предложения (рисунок или новая страница посреди фразы)."""
+        p = self.para
+        if not p or not p['lines']:
+            return False
+        last = ''.join(r['text'] for r in p['lines'][-1]).rstrip()
+        return bool(last) and not re.search(r'[.!?:;»)]$', last)
+
+    def close_para(self, p):
         runs = []
         for line in p['lines']:
             for i, r in enumerate(line):
@@ -122,10 +136,11 @@ class Builder:
                         last['text'] = prev[:-1]              # перенос «сло-/во»
                     else:
                         last['text'] = prev + ' '
-                if runs and runs[-1]['bold'] == r['bold']:
+                bold = r['bold'] and bool(re.search(r'\w', t))  # жирная точка/запятая — обычным шрифтом
+                if runs and (runs[-1]['bold'] == bold or not t.strip()):
                     runs[-1]['text'] += t
                 else:
-                    runs.append({'text': t, 'bold': r['bold']})
+                    runs.append({'text': t, 'bold': bold})
         for r in runs:
             r['text'] = re.sub(r' {2,}', ' ', r['text'])
         runs = [r for r in runs if r['text'].strip()]
@@ -140,8 +155,10 @@ class Builder:
             runs = [{'text': ''.join(r['text'] for r in runs), 'bold': False}]
         self.cur['blocks'].append({'type': kind, 'page': p['page'], 'runs': runs})
 
-    def line(self, page, runs, x, y0, y1, gap_new, indent):
-        """runs — [{'text','bold'}]; gap_new — большой отступ сверху; indent — красная строка."""
+    def line(self, page, runs, x, y0, y1, gap_new, indent, ocr=False):
+        """runs — [{'text','bold'}]; gap_new — большой отступ сверху; indent — красная строка.
+        ocr — строка распознана с картинки: целиком жирная строка — подзаголовок, только если
+        она начинает абзац (иначе это перенос жирной фразы)."""
         if self.cur is None:
             return
         text = ''.join(r['text'] for r in runs).strip()
@@ -151,7 +168,19 @@ class Builder:
         bold = all(r['bold'] for r in runs if r['text'].strip())
         heading = bold and len(text) < 120
         item = bool(ITEM.match(text))
+        # Продолжение фразы: абзац оборван не на конце предложения, строка — со строчной буквы.
+        # Тогда абзац не рвётся ни рисунком, ни новой страницей, ни отступом.
+        cont = not item and self.open_sentence() and bool(re.match(r'[а-яёa-z]', text))
+        if ocr and heading and not cont and self.para is not None and not (gap_new or indent) \
+                and self.para['type'] != 'heading' and self.open_sentence():
+            heading = False
         kind = 'heading' if heading else 'list' if item else 'text'
+        if cont:
+            if self.para['type'] == 'heading':
+                self.para['type'] = 'text'                    # жирная фраза с продолжением — не заголовок
+            self.para['lines'].append([dict(r) for r in runs])
+            self.prev = page
+            return
         new = (self.para is None or gap_new or indent or item or heading != (self.para['type'] == 'heading')
                or (self.prev and self.prev != page))
         if new:
@@ -163,11 +192,14 @@ class Builder:
     def figure(self, page, src, w, h, alt):
         if self.cur is None:
             return
-        self.close()
         self.touch(page)
         fig = {'type': 'figure', 'page': page, 'src': src, 'w': w, 'h': h}
         if alt:
             fig['text'] = alt
+        if self.open_sentence():
+            self.pending.append(fig)                          # фраза продолжится после рисунка
+            return
+        self.close()
         self.cur['blocks'].append(fig)
 
 
@@ -323,6 +355,34 @@ def fix_ocr(text):
     return text
 
 
+def ocr_runs(raw, text, flags):
+    """Прогоны строки с картинки: жирные слова — по флагам распознавания (scripts/ocr_digestive_theory.py).
+    Флаги относятся к словам исходной строки; fix_ocr меняет слова на месте, не меняя их числа.
+    Точка, запятая или точка с запятой после жирного слова — обычным шрифтом, как в исходнике."""
+    words = text.split()
+    if not flags or not any(flags) or len(flags) != len(raw.split()) or len(flags) != len(words):
+        return [{'text': text, 'bold': False}]
+    runs = []
+    def put(t, bold):
+        if not t:
+            return
+        if runs and runs[-1]['bold'] == bold:
+            runs[-1]['text'] += t
+        else:
+            runs.append({'text': t, 'bold': bold})
+    for i, (wd, f) in enumerate(zip(words, flags)):
+        sep = ' ' if i else ''
+        if f and re.search(r'\w', wd):                       # одиночный знак препинания — не жирный
+            m = re.match(r'^(.*?)([.,;]*)$', wd)
+            put(sep, bool(runs and runs[-1]['bold']))
+            put(m.group(1), True)
+            if m.group(2):
+                put(m.group(2), False)
+        else:
+            put(sep + wd, False)
+    return runs
+
+
 def ink_figures(path, lines, conf):
     """Области рисунков на картинке-странице: «чернила», не закрытые распознанными строками."""
     import numpy as np
@@ -469,8 +529,9 @@ def flow_digest(doc, ocr_dir, titles, b):
                 hgt = y1 - y0
                 gap = prev_l is not None and y0 - prev_l[1] > 1.4 * pitch
                 indent = prev_l is not None and x0 - left > 18 and not ITEM.match(o['text'].strip())
-                text = fix_ocr(o['text'].replace('\n', ' '))
-                b.line(pn, [{'text': text, 'bold': False}], bb.x0 + x0 * sx, bb.y0 + y0 * sy, bb.y0 + y1 * sy, gap, indent)
+                raw = o['text'].replace('\n', ' ')
+                text = fix_ocr(raw)
+                b.line(pn, ocr_runs(raw, text, o.get('bold')), bb.x0 + x0 * sx, bb.y0 + y0 * sy, bb.y0 + y1 * sy, gap, indent, ocr=True)
                 prev_l = o['bbox']
             prev = None
     b.close()
