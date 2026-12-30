@@ -373,8 +373,8 @@ def main():
         if figure.name not in used_figures:
             figure.unlink()
     data = {'decks': decks, 'slides': visible_slides}
-    OUT_JS.write_text('/* Сгенерировано scripts/extract_cns_slides.py — не править вручную. */\\n'
-                      'window.CnsSlidesData = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\\n', encoding='utf-8')
+    OUT_JS.write_text('/* Сгенерировано scripts/extract_cns_slides.py — не править вручную. */\n'
+                      'window.CnsSlidesData = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf-8')
     figs = sum(1 for s in visible_slides for b in s['blocks'] if b['type'] == 'figure')
     print('Слайдов %d, рисунков %d, скрыто %d, не перенесено %d → %s' % (len(visible_slides), figs, len(hidden_slides), len(skipped), OUT_JS.relative_to(ROOT)))
 
