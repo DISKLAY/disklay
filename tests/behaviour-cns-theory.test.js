@@ -208,3 +208,16 @@ test('пустые письменные ответы имеют точные с�
   assert.match(byId[76].notices[0].text, /слайдах 10–35/);
   assert.match(byId[76].notices[0].text, /начиная со слайда 42/);
 });
+
+test('новые материалы по стволу, таламусу и базальным ядрам имеют редакторские предостережения', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  for (const id of [28, 34, 53, 55, 66, 67]) {
+    assert.ok(byId[id].notices?.length, 'пометка вопроса ' + id);
+  }
+  assert.match(byId[28].notices.map(n => n.text).join(' '), /12 пар/);
+  assert.match(byId[34].notices[0].text, /не исчерпывает состав ножек/);
+  assert.match(byId[53].notices[0].text, /VPL\/VPM/);
+  assert.match(byId[55].notices[0].text, /чрезмерное упрощение/);
+  assert.match(byId[66].notices[0].text, /основной вход базальных ганглиев/);
+  assert.match(byId[67].notices[0].text, /прямого\/непрямого путей/);
+});
