@@ -94,6 +94,9 @@ test('экран конспекта ЦНС: раскрытие ответа, с�
     assert.match(slides.querySelector('summary').textContent, /Из презентации · \d+ слайд/);
     assert.ok(slides.querySelector('.cns-slide__src').textContent.includes('слайд'));
     assert.ok(!app.$('[data-extra-title]'), 'в ЦНС нет «Дополнительно»');
+    await app.go('#/cns-theory?topic=22');
+    await app.waitFor(() => app.$('[data-topic="22"]'), { message: 'вопрос 22' });
+    assert.equal(app.$('[data-topic="22"]').querySelector('img[src*="spinal-053"]'), null, 'ошибочный слайд не отображается');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
@@ -248,7 +251,7 @@ test('дополнительные уточнения по мозжечку, т�
   assert.match(byId[59].editorial_notes.map(n => n.text).join(' '), /круга Пейпца/);
   assert.match(byId[65].editorial_notes.map(n => n.text).join(' '), /сосцевидных тел в круге Пейпца/);
   assert.match(byId[71].editorial_notes.map(n => n.text).join(' '), /пириформной корой/);
-  assert.match(byId[72].editorial_notes.map(n => n.text).join(' '), /поле 4/);
+  assert.match(byId[72].editorial_notes.map(n => n.text).join(' '), /полю 4/);
   assert.match(byId[73].editorial_notes.map(n => n.text).join(' '), /теменно-островковая вестибулярная кора/);
   assert.match(byId[74].editorial_notes.map(n => n.text).join(' '), /только по ведущей руке/);
   assert.match(byId[80].editorial_notes.map(n => n.text).join(' '), /Не приписывать переднему спиноталамическому пути стереогнозию/);
@@ -391,9 +394,7 @@ test('ошибочные изображения лекций скрыты из �
     ['paths',94], ['paths',95], ['paths',97], ['paths',100]]) {
     assert.ok(hidden.some(s => s.deck === deck && s.n === n), deck + '-' + n + ' должен быть скрыт');
   }
-  const app = await openApp('/#/cns-theory?topic=22');
-  const q22 = app.$('[data-topic="22"]');
-  assert.equal(q22.querySelector('img[src*="spinal-053"]'), null);
+  assert.ok(hidden.every(s => typeof s.editorial_hidden === 'string' && s.editorial_hidden.length > 10));
 });
 
 test('проверенные ответы по общим принципам ЦНС и классификации путей не используют универсальные упрощения', () => {
