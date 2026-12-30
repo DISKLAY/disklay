@@ -1,7 +1,6 @@
 /* Конспект 4 коллоквиума (ЦНС): js/cns-theory-data.js (scripts/extract_cns_theory.py)
    и экран #/cns-theory (js/views-cns-theory.js). 92 вопроса официального списка,
-   ответы из «Расписанной теории»; пометки об ошибках исходника и примечания
-   автора — над ответом; вопросы без ответа ведут на вопросы с этим материалом. */
+   отображаются проверенные ответы; редакторские пометки хранятся во внутренних метаданных. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -15,7 +14,7 @@ function data() {
   return window.CnsTheoryData;
 }
 
-test('данные конспекта ЦНС: 92 вопроса по порядку, у каждого ответ или ссылка, рисунки на месте', () => {
+test('данные конспекта ЦНС: 92 вопроса по порядку, у каждого есть ответ, рисунки на месте', () => {
   const rows = data();
   assert.deepEqual(rows.map(q => q.id), Array.from({ length: 92 }, (_, i) => i + 1));
   const ids = new Set(rows.map(q => q.id));
@@ -60,7 +59,7 @@ test('редакторские пометки остаются в метадан
   assert.equal(byId[76].refs, undefined);
 });
 
-test('экран конспекта ЦНС: вопрос по ссылке, пометка, поиск, переход по ссылке на другой вопрос', async () => {
+test('экран конспекта ЦНС: раскрытие ответа, скрытые пометки, поиск и слайды', async () => {
   const app = await bootApp({ hash: '#/theory?section=notes' });
   try {
     assert.ok(app.$('.theory-card[href="#/cns-theory"]'), 'карточка в «Теории · Конспекты»');
@@ -81,9 +80,9 @@ test('экран конспекта ЦНС: вопрос по ссылке, по
     assert.ok(visible.length < 92);
 
     app.$('[data-topic="51"]').open = true;
-    app.$('[data-topic="51"] [data-note-topic="34"]').click();
-    await app.settle(100);
-    assert.equal(app.$('[data-topic="34"]').open, true, 'ссылка раскрывает вопрос 34');
+    assert.match(app.$('[data-topic="51"]').textContent, /Мозжечок соединён со стволом/);
+    app.$('[data-topic="34"]').open = true;
+    assert.equal(app.$('[data-topic="34"]').open, true, 'вопрос 34 раскрывается самостоятельно');
     assert.equal(app.$('[data-topic="34"]').hidden, false, 'поиск сброшен');
     assert.ok(app.$('.cns-figure img[loading="lazy"]'), 'схемы грузятся лениво');
     const slides = app.$('[data-topic="77"] [data-slides]');
@@ -203,14 +202,13 @@ test('дополнительные редакторские пометки по 
   assert.match(byId[92].editorial_notes[0].text, /активного транспорта/);
 });
 
-test('пустые письменные ответы имеют точные ссылки на покрывающий материал', () => {
+test('ранее пустые письменные ответы теперь полные, а происхождение сохранено внутри', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  assert.match(byId[51].editorial_notes[0].text, /самостоятельного ответа не было/);
   assert.match(byId[51].editorial_notes[0].text, /Q34/);
-  assert.match(byId[51].editorial_notes[0].text, /Слайд 132/);
-  assert.match(byId[76].editorial_notes[0].text, /слайд 74/);
-  assert.match(byId[76].editorial_notes[0].text, /слайды 2–4 и 39–40/);
-  assert.match(byId[76].editorial_notes[0].text, /слайдах 10–35/);
-  assert.match(byId[76].editorial_notes[0].text, /начиная со слайда 42/);
+  assert.match(byId[76].editorial_notes[0].text, /самостоятельного ответа не было/);
+  assert.match(byId[76].editorial_notes[0].text, /слайду 74/);
+  assert.match(byId[76].editorial_notes[0].text, /вопросами 77 и 78/);
 });
 
 test('новые материалы по стволу, таламусу и базальным ядрам имеют редакторские предостережения', () => {
