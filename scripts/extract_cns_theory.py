@@ -1022,7 +1022,9 @@ def main():
     header = ('/* Сгенерировано scripts/extract_cns_theory.py — не править вручную.\n'
               '   Конспект 4 коллоквиума (ЦНС): 92 вопроса официального списка; исходные блоки\n'
               '   дополнены или заменены проверенными ответами; рисунки — assets/anatomy/cns-theory/. */\n')
-    OUT.write_text(header + 'window.CnsTheoryData = ' + json.dumps(questions, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf8')
+    # Editorial notes remain in this source generator, not in the public client payload.
+    public_questions = [{key: value for key, value in q.items() if key != 'editorial_notes'} for q in questions]
+    OUT.write_text(header + 'window.CnsTheoryData = ' + json.dumps(public_questions, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf8')
     count = lambda t: sum(1 for q in questions for b in q['blocks'] if b['type'] == t)
     print('Вопросов %d, блоков %d, таблиц %d, рисунков %d → %s' % (
         len(questions), sum(len(q['blocks']) for q in questions), count('table'), count('figure'), OUT.relative_to(ROOT)))
