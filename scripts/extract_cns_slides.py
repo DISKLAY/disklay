@@ -230,6 +230,8 @@ def correct_known_slide_text(slides):
 
     replace_in_slide('prosencephalon', 'telencephalon')
     replace_in_slide('rhombencephalon', 'metencephalon')
+    replace_in_slide('• промежуточный', '• промежуточный мозг')
+    replace_in_slide('mesencephalon и', 'mesencephalon')
     replace_in_slide(
         'Передний мозг делится на конечный и промежуточный, а ромбовидный мозг – на задний и продолговатый, из заднего мозга формруются мост и мозжечок.',
         'Передний мозг (prosencephalon) делится на конечный мозг (telencephalon) и промежуточный мозг (diencephalon), а ромбовидный мозг (rhombencephalon) — на задний мозг (metencephalon) и продолговатый мозг (myelencephalon); из заднего мозга формируются мост и мозжечок.'
