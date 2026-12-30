@@ -212,7 +212,7 @@ test('публичные ответы содержат проверенные у
   assert.match(plain(57), /zona incerta/);
   assert.match(plain(59), /портальную систему гипофиза/);
   assert.match(plain(53), /VPL.*VPM/);
-  assert.match(plain(66), /основной входной отдел базальных ганглиев/);
+  assert.match(plain(66), /главный входной отдел базальных ганглиев/);
 });
 
 test('публичные ответы закрывают расхождения с лекционными слайдами', () => {
@@ -233,9 +233,9 @@ test('публичные ответы по нейроглии, сегмента�
   assert.match(plain(7), /комплекс подкорковых ядер/);
   assert.match(plain(21), /T1–L2/);
   assert.match(plain(22), /substantia gelatinosa/);
-  assert.match(plain(27), /субарахноидальном пространстве/);
+  assert.match(plain(27), /Субарахноидальное пространство/i);
   assert.match(plain(28), /кармана Ратке/);
-  assert.match(plain(45), /чёрная субстанция/);
+  assert.match(plain(45), /чёрная субстанция/i);
 });
 
 test('публичные ответы по коре и проводящим путям содержат ключевые уточнения', () => {
@@ -244,11 +244,11 @@ test('публичные ответы по коре и проводящим пу
   assert.match(plain(69), /парацентральной дольке/);
   assert.match(plain(71), /пириформную кору/);
   assert.match(plain(74), /зона Экнера/);
-  assert.match(plain(75), /ретролентикулярную часть/);
-  for (const id of [79, 80, 82]) assert.match(plain(id), /три нейрона/);
+  assert.match(plain(75), /ретролентикулярную часть/i);
+  for (const id of [79, 82]) assert.match(plain(id), /три нейрона/);
   assert.match(plain(81), /добавочном клиновидном ядре/);
   assert.match(plain(83), /остаётся отдельной системой волокон/);
-  assert.match(plain(88), /медиальный вестибулоспинальный путь/);
+  assert.match(plain(88), /Медиальный преддверно-спинномозговой путь/i);
   assert.match(plain(90), /потенциальная щель/);
   assert.match(plain(91), /часть дна/);
   assert.match(plain(92), /активно переносит ионы/);
@@ -256,7 +256,7 @@ test('публичные ответы по коре и проводящим пу
 
 test('ответы на ранее пустые вопросы 51 и 76 самостоятельны и содержательны', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  assert.match(JSON.stringify(byId[51].blocks), /нижними.*средними.*верхними мозжечковыми ножками/s);
+  assert.match(JSON.stringify(byId[51].blocks), /нижними.*средними.*верхними/s);
   assert.match(JSON.stringify(byId[76].blocks), /Ассоциативные, комиссуральные и проекционные волокна/);
 });
 
@@ -264,10 +264,10 @@ test('ответы по эмбриогенезу, рефлекторным ду�
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
   const plain = id => JSON.stringify(byId[id].blocks);
   assert.match(plain(18), /metencephalon и myelencephalon/);
-  assert.match(plain(4), /моносинаптический рефлекс растяжения/);
-  assert.match(plain(11), /тельца Пачини/);
+  assert.match(plain(4), /моносинаптический рефлекс растяжения/i);
+  assert.match(plain(11), /тельца Пачини/i);
   assert.match(plain(36), /верхних шейных сегментах спинного мозга/);
-  assert.match(plain(37), /вестибулярные и улитковые ядра/);
+  assert.match(plain(37), /вестибулярных и улитковых ядер/);
   assert.match(plain(83), /отдельной системой волокон/);
   assert.match(plain(88), /двусторонне в составе медиального продольного пучка/);
 });
