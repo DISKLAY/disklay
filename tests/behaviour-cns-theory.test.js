@@ -248,7 +248,7 @@ test('дополнительные уточнения по мозжечку, т�
   assert.match(byId[59].editorial_notes.map(n => n.text).join(' '), /круга Пейпца/);
   assert.match(byId[65].editorial_notes.map(n => n.text).join(' '), /сосцевидных тел в круге Пейпца/);
   assert.match(byId[71].editorial_notes.map(n => n.text).join(' '), /пириформной корой/);
-  assert.match(byId[72].editorial_notes.map(n => n.text).join(' '), /полю 4/);
+  assert.match(byId[72].editorial_notes.map(n => n.text).join(' '), /поле 4/);
   assert.match(byId[73].editorial_notes.map(n => n.text).join(' '), /теменно-островковая вестибулярная кора/);
   assert.match(byId[74].editorial_notes.map(n => n.text).join(' '), /только по ведущей руке/);
   assert.match(byId[80].editorial_notes.map(n => n.text).join(' '), /Не приписывать переднему спиноталамическому пути стереогнозию/);
