@@ -380,7 +380,7 @@ test('ошибочные изображения лекций не попадаю
   const slideSource = fs.readFileSync(path.join(root, 'scripts/extract_cns_slides.py'), 'utf8');
   const section = slideSource.match(/HIDDEN_SLIDES = \{([\s\S]*?)\n\}/)?.[1] || '';
   const hiddenIds = [...section.matchAll(/^\s+\("([^"]+)", (\d+)\):/gm)].map(m => [m[1], Number(m[2])]);
-  assert.equal(hiddenIds.length, 34);
+  assert.equal(hiddenIds.length, 38);
   const window = {};
   new Function('window', fs.readFileSync(path.join(root, 'js/cns-slides-data.js'), 'utf8'))(window);
   for (const [deck, n] of hiddenIds) {
