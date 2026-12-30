@@ -46,7 +46,7 @@ test('данные конспекта ЦНС: 92 вопроса по поряд�
   assert.doesNotMatch(text, /lechfidor|t\.me\//i, 'реклама канала не перенесена');
 });
 
-test('редакторские пометки остаются в метаданных; 51 и 76 — ссылки', () => {
+test('редакторские пометки остаются в метаданных; вопросы 51 и 76 получили ответы', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
   assert.match(byId[19].editorial_notes[0].text, /DeepSeek/);
   assert.equal(byId[33].editorial_notes[0].type, 'warning');
@@ -54,8 +54,10 @@ test('редакторские пометки остаются в метадан
   assert.match(JSON.stringify(byId[33].blocks), /Промежуточный мозг/);
   assert.doesNotMatch(JSON.stringify(byId[33].blocks), /Сверху: Продолговатый мозг/, 'ошибочная формулировка не показывается');
   assert.match(byId[84].editorial_notes[0].text, /Гайворонского/);
-  assert.deepEqual(byId[51].refs, [34]);
-  assert.deepEqual(byId[76].refs, [77, 78]);
+  assert.ok(byId[51].blocks.length > 0);
+  assert.ok(byId[76].blocks.length > 0);
+  assert.equal(byId[51].refs, undefined);
+  assert.equal(byId[76].refs, undefined);
 });
 
 test('экран конспекта ЦНС: вопрос по ссылке, пометка, поиск, переход по ссылке на другой вопрос', async () => {

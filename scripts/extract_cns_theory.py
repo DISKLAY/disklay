@@ -986,9 +986,9 @@ def main():
                            for paragraph in ANSWER_OVERRIDES[q['id']]]
         if not q['blocks'] and q['id'] not in REFS:
             sys.exit('Вопрос %d без текста' % q['id'])
-        if q['blocks'] and q['id'] in REFS:
+        if q['blocks'] and q['id'] in REFS and q['id'] not in ANSWER_OVERRIDES:
             sys.exit('Вопрос %d: в исходнике появился ответ — убери его из REFS' % q['id'])
-        if q['id'] in REFS:
+        if q['id'] in REFS and q['id'] not in ANSWER_OVERRIDES:
             q['refs'] = REFS[q['id']]
     header = ('/* Сгенерировано scripts/extract_cns_theory.py — не править вручную.\n'
               '   Конспект 4 коллоквиума (ЦНС): 92 вопроса официального списка, ответы дословно\n'
