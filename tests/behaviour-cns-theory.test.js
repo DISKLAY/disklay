@@ -133,19 +133,14 @@ test('«Из презентации»: слайды лекций привяза�
   assert.deepEqual(files.sort(), [...used].sort(), 'лишних рисунков нет');
 });
 
-test('слайд 4: вторичные мозговые пузыри названы корректно, исходная картинка помечена', () => {
+test('ошибочный слайд о вторичных мозговых пузырях исключён, верный ответ остаётся в конспекте', () => {
   const window = {};
   new Function('window', fs.readFileSync(path.join(root, 'js/cns-slides-data.js'), 'utf8'))(window);
-  const slide = window.CnsSlidesData.slides.find(s => s.deck === 'dien' && s.n === 4);
-  assert.ok(slide, 'слайд dien-004 существует');
-  const text = slide.blocks.flatMap(b => b.runs || []).map(r => r.text).join('');
-  assert.match(text, /конечный мозг.*telencephalon/);
-  assert.match(text, /промежуточный мозг.*diencephalon/);
-  assert.match(text, /средний мозг.*mesencephalon(?! и)/);
-  assert.match(text, /задний мозг.*metencephalon/);
-  assert.match(text, /ромбовидный мозг \(rhombencephalon\)/);
-  assert.match(text, /изображение исходного слайда сохраняет исходную ошибку/);
-  assert.doesNotMatch(text, /задний мозг, rhombencephalon/);
+  assert.ok(!window.CnsSlidesData.slides.some(s => s.deck === 'dien' && s.n === 4));
+  const q18 = data().find(q => q.id === 18);
+  const text = q18.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
+  assert.match(text, /задний мозг \(metencephalon\)/);
+  assert.match(text, /продолговатый мозг \(myelencephalon\)/);
 });
 
 
@@ -381,20 +376,16 @@ test('проверенные ответы по коре и внутренней 
   assert.match(plain(84), /вестибулярные ядра/);
 });
 
-test('ошибочные изображения лекций скрыты из пользовательского конспекта', async () => {
-  const slideSource = fs.readFileSync(path.join(root, 'js/cns-slides-data.js'), 'utf8');
-  const marker = 'window.CnsSlidesData = ';
-  const start = slideSource.indexOf(marker) + marker.length;
-  const slideData = JSON.parse(slideSource.slice(start, slideSource.lastIndexOf(';')));
-  const hidden = slideData.slides.filter(s => s.editorial_hidden);
-  assert.ok(hidden.length >= 25);
-  for (const [deck, n] of [['spinal',53], ['spinal',54], ['spinal',98], ['spinal',99],
-    ['dien',4], ['dien',15], ['dien',55], ['tel',56], ['tel',60], ['tel',61],
-    ['tel',68], ['paths',6], ['paths',47], ['paths',48], ['paths',70], ['paths',71],
-    ['paths',94], ['paths',95], ['paths',97], ['paths',100]]) {
-    assert.ok(hidden.some(s => s.deck === deck && s.n === n), deck + '-' + n + ' должен быть скрыт');
+test('ошибочные изображения лекций не попадают в клиентские данные', () => {
+  const slideSource = fs.readFileSync(path.join(root, 'scripts/extract_cns_slides.py'), 'utf8');
+  const section = slideSource.slice(slideSource.indexOf('HIDDEN_SLIDES = {'), slideSource.indexOf('}\\n\\n# Колода'));
+  const hiddenIds = [...section.matchAll(/^\\s+\\(\"([^\"]+)\", (\\d+)\\):/gm)].map(m => [m[1], Number(m[2])]);
+  assert.equal(hiddenIds.length, 34);
+  const window = {};
+  new Function('window', fs.readFileSync(path.join(root, 'js/cns-slides-data.js'), 'utf8'))(window);
+  for (const [deck, n] of hiddenIds) {
+    assert.ok(!window.CnsSlidesData.slides.some(s => s.deck === deck && s.n === n), deck + '-' + n + ' не должен попадать в данные приложения');
   }
-  assert.ok(hidden.every(s => typeof s.editorial_hidden === 'string' && s.editorial_hidden.length > 10));
 });
 
 test('проверенные ответы по общим принципам ЦНС и классификации путей не используют универсальные упрощения', () => {

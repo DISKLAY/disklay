@@ -362,10 +362,8 @@ def main():
                 (before if (not side and f.y1 <= min((l['bbox'].y0 for l in flow), default=1e9) + 5) else after).append(fig)
             slides.append({'deck': key, 'n': n, 'topics': ids, 'blocks': before + ordered + after})
     correct_known_slide_text(slides)
-    for slide in slides:
-        reason = HIDDEN_SLIDES.get((slide['deck'], slide['n']))
-        if reason:
-            slide['editorial_hidden'] = reason
+    hidden_slides = [s for s in slides if (s['deck'], s['n']) in HIDDEN_SLIDES]
+    visible_slides = [s for s in slides if (s['deck'], s['n']) not in HIDDEN_SLIDES]
     if dump:
         return
     for key, n, t in skipped:
