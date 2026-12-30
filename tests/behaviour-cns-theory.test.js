@@ -198,3 +198,13 @@ test('дополнительные редакторские пометки по 
   assert.match(byId[91].notices[0].text, /часть дна/);
   assert.match(byId[92].notices[0].text, /активного транспорта/);
 });
+
+test('пустые письменные ответы имеют точные ссылки на покрывающий материал', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  assert.match(byId[51].notices[0].text, /Q34/);
+  assert.match(byId[51].notices[0].text, /Слайд 132/);
+  assert.match(byId[76].notices[0].text, /слайд 74/);
+  assert.match(byId[76].notices[0].text, /слайды 2–4 и 39–40/);
+  assert.match(byId[76].notices[0].text, /слайдах 10–35/);
+  assert.match(byId[76].notices[0].text, /начиная со слайда 42/);
+});
