@@ -16,6 +16,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  generator-syntax:
+    name: Python generator syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Syntax of source-to-content generators
+        run: python -m py_compile scripts/extract_cns_theory.py scripts/extract_cns_slides.py
+
   test:
     name: Tests (Node ${{ matrix.node }})
     runs-on: ubuntu-latest

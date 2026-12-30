@@ -3,8 +3,8 @@
      + «Из презентации» — текст и рисунки слайдов лекций (js/cns-slides-data.js, scripts/extract_cns_slides.py);
    • 3 коллоквиум (спланхнология): #/splanch-theory, js/splanch-theory-data.js
      (scripts/extract_splanch_theory.py); вопросы 1–35 распознаны с картинок — над ответом пометка.
-   Вопрос — ?topic=N (раскрыть и показать). Над ответом — пометки: ошибки исходника,
-   примечания автора конспекта. Вопросы без ответа ведут ссылками туда, где этот материал есть.
+   Вопрос — ?topic=N (раскрыть и показать). В интерфейсе показываются проверенные ответы;
+   редакторские пометки и расхождения источников остаются во внутренних метаданных.
    Разделы исходника вне официального списка (extra) — в конце, «Дополнительно».
    Оформление — общие классы конспекта (css/anatomy-oral.css) и общий вид конспектов
    1–4 коллоквиумов (js/notes-kit.js + css/notes.css): разделы, списки, латынь. */
@@ -16,8 +16,7 @@
     cnsTheory: {
       route: 'cns-theory', data: 'CnsTheoryData', slides: 'CnsSlidesData',
       overline: '4 коллоквиум', heading: 'ЦНС · конспект', title: 'Конспект · ЦНС',
-      note: n => n + ' вопросов официального списка. Ответы — из «Расписанной теории», дословно; ' +
-        'замеченные ошибки исходника отмечены над ответом. Под ответом — материал презентаций лекций.',
+      note: n => n + ' вопросов официального списка. Ответы структурированы по темам; под ответом — материал презентаций лекций.',
       placeholder: 'Найти вопрос, структуру или путь',
       // Разделы — по темам вопросов (в официальном списке их нет): [название, с, по].
       sections: [
@@ -89,7 +88,7 @@
       const byId = Object.fromEntries(rows.map(q => [String(q.id), q]));
       const deck = set.slides && window[set.slides];
       const slidesFor = {};
-      if (deck) deck.slides.forEach(s => s.topics.forEach(t => (slidesFor[t] = slidesFor[t] || []).push(s)));
+      if (deck) deck.slides.filter(s => !s.editorial_hidden).forEach(s => s.topics.forEach(t => (slidesFor[t] = slidesFor[t] || []).push(s)));
 
       const refs = q => !q.refs ? '' : '<p class="cns-refs">Смотрите: ' + q.refs.map(id =>
         '<a href="#/' + set.route + '?topic=' + id + '" data-note-topic="' + id + '">' +
