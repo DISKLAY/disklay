@@ -1,0 +1,139 @@
+/* Общий вид конспектов 1–4 коллоквиумов (разметка — js/notes-kit.js).
+   Подключается после стилей экранов (anatomy-oral.css, myology.css), селекторы
+   с префиксом .note-list / .note-body / .note-tools, чтобы не зависеть от порядка. */
+
+/* ---------- Оглавление и действия ---------- */
+.note-tools { display: grid; gap: 10px; margin: 14px 0 4px; }
+.note-toc { display: flex; flex-wrap: wrap; gap: 6px; }
+.note-chip { display: inline-flex; align-items: baseline; gap: 6px; min-height: 36px; padding: 7px 12px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface-2); color: var(--text-2); font: inherit; font-size: .82rem; font-weight: 700; line-height: 1.2; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.note-chip small { color: var(--muted); font-size: .72rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.note-chip:hover { border-color: var(--primary-border); color: var(--primary); background: var(--primary-soft); }
+.note-chip:focus-visible, .note-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.note-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.note-btn { min-height: 40px; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.note-btn:hover { color: var(--primary); border-color: var(--primary-border); }
+.note-btn[aria-pressed="true"] { color: var(--primary); background: var(--primary-soft); border-color: var(--primary-border); }
+.note-found { color: var(--muted); font-size: .85rem; font-weight: 600; }
+.note-tools [hidden], .note-list [hidden] { display: none !important; }
+/* На телефоне чипы — одной прокручиваемой строкой, а не пятью рядами. */
+@media (max-width: 640px) {
+  .note-toc { flex-wrap: nowrap; overflow-x: auto; margin: 0 -4px; padding: 2px 4px 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .note-toc::-webkit-scrollbar { display: none; }
+  .note-chip { flex: none; }
+}
+
+/* ---------- Разделы ---------- */
+.note-list { display: grid; gap: 10px; margin-top: 12px; }
+.note-list .note-chapter { display: grid; gap: 10px; margin-top: 14px; scroll-margin-top: 72px; }
+.note-list .note-chapter:first-child { margin-top: 4px; }
+.note-list .note-chapter__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding: 0 2px 8px; border-bottom: 1px solid var(--border); color: var(--primary); font-size: .78rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; line-height: 1.4; }
+.note-list .note-chapter__title small { color: var(--muted); font-size: .74rem; font-weight: 600; letter-spacing: .02em; text-transform: none; font-variant-numeric: tabular-nums; }
+.note-list .note-chapter__list { display: grid; gap: 8px; }
+
+/* ---------- Вопрос ---------- */
+.note-list .note-q { padding: 0 18px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); transition: border-color .15s, box-shadow .15s; }
+.note-list .note-q:hover { border-color: var(--border-strong); }
+.note-list .note-q[open] { padding-bottom: 16px; border-color: var(--primary-border); box-shadow: var(--shadow-sm); }
+.note-list .note-q > summary { display: flex; align-items: flex-start; gap: 12px; margin: 0 -18px; padding: 13px 18px; list-style: none; cursor: pointer; font-weight: 700; line-height: 1.45; color: var(--text); border-radius: var(--r-md); }
+.note-list .note-q > summary::-webkit-details-marker { display: none; }
+.note-list .note-q > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: .45em 2px 0 auto; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
+.note-list .note-q[open] > summary { margin-bottom: 6px; border-bottom: 1px solid var(--border); border-radius: var(--r-md) var(--r-md) 0 0; background: var(--primary-soft); }
+.note-list .note-q[open] > summary::after { transform: translateY(3px) rotate(-135deg); border-color: var(--primary); }
+.note-list .note-q > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.note-list .note-q .note-num { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 2em; height: 2em; padding: 0 .45em; border-radius: var(--r-full); background: var(--primary-soft); color: var(--primary); font-size: .8rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin-top: -.05em; }
+.note-list .note-q[open] .note-num { background: var(--primary); color: var(--on-primary); }
+.note-num__dot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.note-list .note-q .note-title { flex: 1; min-width: 0; color: var(--text); }
+.note-list .note-q .note-title .note-lat { color: inherit; opacity: .75; }
+
+/* ---------- Текст ответа ---------- */
+.note-list .note-body { margin-top: 10px; padding-top: 0; border-top: 0; color: var(--text-2); font-size: .97rem; line-height: 1.7; overflow-wrap: anywhere; }
+.note-list .note-body p { margin: 10px 0; color: var(--text-2); line-height: 1.7; }
+.note-list .note-body strong { color: var(--text); font-weight: 700; }
+.note-list .note-body .note-term { color: var(--primary-strong); }
+.note-list .note-body .note-li .note-term { color: var(--text); }
+.note-list .note-body .note-lead { margin-top: 16px; }
+.note-list .note-body .note-sub { margin: 20px 0 8px; color: var(--text); font-size: 1rem; font-weight: 750; line-height: 1.45; }
+.note-list .note-body .note-sub strong { font-weight: inherit; }
+.note-list .note-body .note-h { position: relative; margin: 22px 0 10px; padding-left: 12px; color: var(--text); font-size: 1.02rem; line-height: 1.45; }
+.note-list .note-body .note-h::before { content: ""; position: absolute; left: 0; top: .2em; bottom: .2em; width: 3px; border-radius: 3px; background: var(--primary); }
+.note-list .note-body > :first-child, .note-list .note-body > div:first-child > :first-child { margin-top: 4px; }
+.note-lat { font-style: italic; color: var(--muted); }
+.note-term .note-lat, .note-sub .note-lat, .note-h .note-lat { color: inherit; opacity: .8; }
+
+/* ---------- Списки ---------- */
+.note-list .note-body .note-ul { display: grid; gap: 6px; margin: 8px 0 14px; padding: 0; list-style: none; }
+.note-list .note-body .note-li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); column-gap: .55em; margin: 0; padding: 0; text-indent: 0; line-height: 1.65; }
+.note-list .note-body .note-li > .note-li__text { min-width: 0; }
+.note-list .note-body .note-ul + .note-ul { margin-top: -8px; }
+/* Маркер исходника остаётся текстом (поиск, копирование), его вид рисует ::before. */
+.note-mark { display: flex; justify-content: center; font-size: 0; line-height: 0; color: transparent; user-select: none; }
+.note-mark::before { content: ""; display: block; }
+.note-mark--dot::before { width: 6px; height: 6px; margin-top: .64rem; border-radius: 50%; background: var(--primary); }
+.note-mark--dash::before { width: 9px; height: 2px; margin-top: .78rem; border-radius: 2px; background: var(--primary); opacity: .55; }
+.note-mark--num::before, .note-mark--letter::before { content: attr(data-n); display: inline-flex; align-items: center; justify-content: center; min-width: 1.45rem; height: 1.45rem; margin-top: .1rem; padding: 0 .25rem; border-radius: var(--r-full); background: var(--primary-soft); color: var(--primary); font-size: .72rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.note-mark--letter::before { border-radius: 6px; }
+
+/* ---------- Таблицы: сетка на широком экране, карточки на телефоне ---------- */
+.note-list .note-table { display: grid; gap: 8px; margin: 16px 0; }
+.note-list .note-table__caption { margin: 0; color: var(--text); font-size: .95rem; }
+.note-list .note-table__head { display: none; }
+.note-list .note-table__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
+.note-list .note-table__row > div { min-width: 0; }
+.note-list .note-table__row > .is-empty { display: none; }
+.note-list .note-table__row dt { color: var(--primary); font-size: .74rem; font-weight: 800; letter-spacing: .02em; }
+.note-list .note-table__row dd { margin: 3px 0 0; color: var(--text-2); line-height: 1.55; }
+@media (min-width: 760px) {
+  .note-list .note-table { gap: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-sm); }
+  .note-list .note-table__caption { padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+  .note-list .note-table__head, .note-list .note-table__row { display: grid; gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+  .note-list .note-table--c1 > :is(.note-table__head, .note-table__row) { grid-template-columns: 1fr; }
+  .note-list .note-table--c2 > :is(.note-table__head, .note-table__row) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+  .note-list .note-table--c3 > :is(.note-table__head, .note-table__row) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .note-list .note-table--c4 > :is(.note-table__head, .note-table__row) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .note-list .note-table--c5 > :is(.note-table__head, .note-table__row) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .note-list .note-table--c6 > :is(.note-table__head, .note-table__row) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .note-list .note-table__head { background: var(--primary-soft); }
+  .note-list .note-table__head > span { padding: 9px 12px; color: var(--primary); font-size: .78rem; font-weight: 800; line-height: 1.35; }
+  .note-list .note-table__row + .note-table__row, .note-list .note-table__head + .note-table__row { border-top: 1px solid var(--border); }
+  .note-list .note-table__row:nth-of-type(even) { background: var(--surface-2); }
+  .note-list .note-table__row > div, .note-list .note-table__row > .is-empty { display: block; padding: 9px 12px; font-size: .9rem; }
+  .note-list .note-table__row > div + div { border-left: 1px solid var(--border); }
+  .note-list .note-table__head > span + span { border-left: 1px solid var(--primary-border); }
+  /* Шапка уже есть сверху — подписи в ячейках прячем (остаются для экранного диктора). */
+  .note-list .note-table__head ~ .note-table__row dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .note-list .note-table__row dd { margin: 0; }
+}
+
+/* ---------- Пометки, ссылки, рисунки, слайды ---------- */
+.note-list .cns-notice, .note-list .myo-question-note { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--primary-border); border-left-width: 1px; border-radius: var(--r-sm); background: var(--primary-soft); color: var(--text-2); font-size: .88rem; line-height: 1.5; }
+.note-list .cns-notice::before, .note-list .myo-question-note::before { content: "i"; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font: 800 .78rem/1 Georgia, serif; font-style: italic; }
+.note-list .cns-notice--warning { border-color: var(--warn-border); background: var(--warn-soft); }
+.note-list .cns-notice--warning::before { content: "!"; background: var(--warn); font-family: var(--font); font-style: normal; }
+.note-list .cns-refs { margin: 12px 0; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: var(--r-sm); font-size: .9rem; }
+.note-list .cns-figure, .note-list .myo-figure { margin: 18px auto; }
+.note-list .cns-slides { margin: 18px 0 2px; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.note-list .cns-slides > summary { display: flex; align-items: center; gap: 8px; padding: 11px 14px; list-style: none; font-size: .9rem; }
+.note-list .cns-slides > summary::-webkit-details-marker { display: none; }
+.note-list .cns-slides > summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.note-list .cns-slides[open] > summary::before { transform: rotate(45deg); }
+.note-list .cns-slide { margin: 0 12px 12px; padding: 0 14px 6px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); }
+.note-list .cns-slide.note-body { margin-top: 0; font-size: .92rem; }
+.note-list .note-body .cns-slide__src { margin: 0 -14px 8px; padding: 9px 14px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: .74rem; font-weight: 700; letter-spacing: .02em; line-height: 1.4; text-transform: none; }
+.note-list .oral-brief, .note-list .oral-pages { margin: 14px 0; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
+.note-list .oral-brief > summary, .note-list .oral-pages > summary { padding: 10px 0; }
+.note-list .oral-brief[open], .note-list .oral-pages[open] { padding-bottom: 12px; }
+.note-list .myo-supplement { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.note-list .myo-q-heading.note-h { scroll-margin-top: 84px; }
+
+/* ---------- Подсветка найденного ---------- */
+mark.note-hit { padding: 0 1px; border-radius: 3px; background: #fde68a; color: inherit; }
+[data-theme="dark"] mark.note-hit { background: rgba(250, 204, 21, .32); }
+
+/* Телефон: поля и заголовки вопросов компактнее (после основных правил — чтобы перекрыть их). */
+@media (max-width: 640px) {
+  .note-list .note-q { padding: 0 14px; }
+  .note-list .note-q > summary { gap: 10px; margin: 0 -14px; padding: 12px 14px; font-size: .94rem; }
+  .note-list .note-body { font-size: .95rem; }
+  .note-list .cns-slide { margin: 0 8px 8px; }
+}
