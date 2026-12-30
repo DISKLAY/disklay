@@ -261,3 +261,10 @@ test('исправления по первичным чувствительны�
   assert.match(byId[11].notices.map(n => n.text).join(' '), /тельца Пачини.*глубокого давления/);
   assert.match(byId[11].notices.map(n => n.text).join(' '), /каротидном синусе и дуге аорты/);
 });
+
+
+test('уточнения по эмбриональным мозговым пузырям и резорбции ликвора', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  assert.match(byId[18].notices.map(n => n.text).join(' '), /metencephalon и myelencephalon/);
+  assert.match(byId[90].notices.map(n => n.text).join(' '), /непосредственно в венозные синусы/);
+});
