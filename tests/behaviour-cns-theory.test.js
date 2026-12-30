@@ -45,6 +45,15 @@ test('данные конспекта ЦНС: 92 вопроса по поряд�
   assert.doesNotMatch(text, /lechfidor|t\.me\//i, 'реклама канала не перенесена');
 });
 
+test('нижний рог бокового желудочка: гиппокамп образует медиальную часть дна, а не медиальную стенку', () => {
+  const q91 = data().find(q => q.id === 91);
+  const text = q91.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
+  assert.match(text, /дно образуют латерально collateral eminence .*медиально гиппокамп/);
+  assert.match(text, /fimbria hippocampi/);
+  assert.match(text, /сосудистое сплетение, входящее через сосудистую щель/);
+  assert.doesNotMatch(text, /гиппокамп образует значительную часть медиального отдела дна .*и медиальной стенки/);
+});
+
 test('редакторские заметки остаются в генераторе, но не попадают в клиентские данные; вопросы 51 и 76 получили ответы', () => {
   const rows = data();
   const byId = Object.fromEntries(rows.map(q => [q.id, q]));
