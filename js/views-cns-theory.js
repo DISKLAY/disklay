@@ -97,7 +97,7 @@
       const item = q => {
         const slides = slidesFor[q.id] || [];
         return '<details class="note-q" data-oral-note data-topic="' + esc(String(q.id)) + '" data-search="' + esc(searchText(q, slides)) + '">' +
-          '<summary>' + N.summary(q.extra ? '' : q.id, q.title) + '</summary>' + refs(q) +
+          '<summary>' + N.summary(q.extra ? '' : q.id, q.title) + '</summary>' + notices(q) + refs(q) +
           '<div class="oral-source-text note-body">' + blocks(q.blocks, 'Рисунок из конспекта') + '</div>' +
           slidesBlock(slides, deck ? deck.decks : {}) + '</details>';
       };
