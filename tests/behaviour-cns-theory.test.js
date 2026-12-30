@@ -340,7 +340,7 @@ test('проверенные ответы по ядрам ствола и гип
   const plain = id => JSON.stringify(byId[id].blocks);
   assert.match(plain(36), /верхних шейных сегментах спинного мозга/);
   assert.doesNotMatch(plain(36), /trigonum n\. hypoglossi.*нижнее слюноотделительное/s);
-  assert.match(plain(37), /лицевой холмик.*ядро VI/);
+  assert.match(plain(37), /ядра VI.*лицевой холмик/);
   assert.match(plain(39), /псевдоуниполярных нейронов/);
   assert.doesNotMatch(plain(39), /вставочные нейроны.*среднемозговое ядро/s);
   assert.match(plain(40), /не проецируется на треугольник блуждающего нерва/);
@@ -352,4 +352,25 @@ test('проверенные ответы по ядрам ствола и гип
   assert.doesNotMatch(plain(55), /тормозит развитие половых желез в детстве/);
   assert.match(plain(57), /zona incerta/);
   assert.match(plain(59), /портальную систему гипофиза/);
+});
+
+test('проверенные ответы по коре и внутренней капсуле заменяют ошибочные локализации', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  const plain = id => JSON.stringify(byId[id].blocks);
+  assert.match(plain(65), /Ретикулярная формация ствола взаимодействует/);
+  assert.doesNotMatch(plain(65), /ретикулярная формация.*периферическому отделу обонятельного мозга/);
+  assert.match(plain(66), /субталамическое ядро/);
+  assert.doesNotMatch(plain(66), /ингибитор|активатор/);
+  assert.match(plain(67), /прямой путь.*непрямой путь/s);
+  assert.match(plain(69), /нижней конечности находится преимущественно медиально/);
+  assert.doesNotMatch(plain(69), /проксимальнее - в ноге/);
+  assert.match(plain(71), /пириформную кору/);
+  assert.match(plain(71), /передней островковой коре/);
+  assert.match(plain(72), /поле 4/);
+  assert.match(plain(73), /корковую афферентацию/);
+  assert.match(plain(74), /зона Экнера.*средней лобной извилины/);
+  assert.match(plain(75), /Ретролентикулярная часть/);
+  assert.match(plain(75), /Сублентикулярная часть/);
+  assert.match(plain(83), /остаётся отдельной системой волокон/);
+  assert.match(plain(84), /вестибулярные ядра/);
 });
