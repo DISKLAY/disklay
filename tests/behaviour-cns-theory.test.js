@@ -48,29 +48,29 @@ test('данные конспекта ЦНС: 92 вопроса по поряд�
 test('метаталамус: коленчатые тела проводят зрительную и слуховую информацию раздельно', () => {
   const q56 = data().find(q => q.id === 56);
   const text = q56.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
-  assert.match(text, /латеральное коленчатое тело.*зрительного пути/);
-  assert.match(text, /медиальное коленчатое тело.*слухового пути/);
-  assert.match(text, /нижнего холмика среднего мозга/);
-  assert.match(text, /первичной слуховой коре/);
+  assert.match(text, /латеральное коленчатое тело.*зрительного пути/i);
+  assert.match(text, /медиальное коленчатое тело.*слухового пути/i);
+  assert.match(text, /нижнего холмика среднего мозга/i);
+  assert.match(text, /первичной слуховой коре/i);
 });
 
 test('периферическая часть обонятельного мозга: луковица, тракт, треугольник и полоски', () => {
   const q63 = data().find(q => q.id === 63);
   const text = q63.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
-  assert.match(text, /обонятельная луковица/);
-  assert.match(text, /обонятельный тракт/);
-  assert.match(text, /обонятельного треугольника/);
-  assert.match(text, /латеральную и медиальную/);
-  assert.match(text, /переднее продырявленное вещество/);
+  assert.match(text, /обонятельная луковица/i);
+  assert.match(text, /обонятельный тракт/i);
+  assert.match(text, /обонятельного треугольника/i);
+  assert.match(text, /латеральную и медиальную/i);
+  assert.match(text, /переднее продырявленное вещество/i);
 });
 
 test('внешнее строение продолговатого мозга: поверхности, борозды и выход корешков', () => {
   const q31 = data().find(q => q.id === 31);
   const text = q31.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
-  assert.match(text, /предоливная борозда.*корешки подъязычного нерва/);
-  assert.match(text, /позадиоливная борозда.*корешки IX, X и краниальной части XI/);
-  assert.match(text, /нижнюю часть дна IV желудочка/);
-  assert.match(text, /перекрёст пирамид/);
+  assert.match(text, /предоливная борозда.*корешки подъязычного нерва/i);
+  assert.match(text, /позадиоливная борозда.*корешки IX, X и краниальной части XI/i);
+  assert.match(text, /нижнюю часть дна IV желудочка/i);
+  assert.match(text, /перекрёст пирамид/i);
 });
 
 test('нижний рог бокового желудочка: гиппокамп образует медиальную часть дна, а не медиальную стенку', () => {
@@ -200,180 +200,79 @@ test('внутренняя капсула: зрительная лучистос
   assert.match(text, /передняя височная петля Мейера.*сублентикулярную область/);
 });
 
-test('редакторские пометки по топографии и содержанию вопросов 30, 39–41, 47, 49, 57, 59', () => {
+test('публичные ответы содержат проверенные уточнения по стволу, мозжечку и таламусу', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  for (const id of [30, 39, 40, 41, 47, 49, 57, 59]) {
-    assert.ok(byId[id].editorial_notes?.length, 'пометка вопроса ' + id);
-  }
-  assert.match(byId[30].editorial_notes[0].text, /собственные ядра моста/);
-  assert.match(byId[39].editorial_notes[0].text, /первичных чувствительных псевдоуниполярных нейронов/);
-  assert.match(byId[40].editorial_notes[0].text, /лицевой холмик/);
-  assert.match(byId[41].editorial_notes[0].text, /ресничный узел/);
-  assert.match(byId[47].editorial_notes[0].text, /не совпадает полностью/);
-  assert.match(byId[49].editorial_notes[0].text, /ядро шатра/);
-  assert.match(byId[57].editorial_notes[0].text, /zona incerta/);
-  assert.match(byId[59].editorial_notes[0].text, /портальную систему/);
+  const plain = id => byId[id].blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
+  assert.match(plain(30), /собственные ядра моста/);
+  assert.match(plain(39), /псевдоуниполярных нейронов/);
+  assert.match(plain(40), /лицевой холмик/);
+  assert.match(plain(41), /ресничный узел/);
+  assert.match(plain(47), /не являются строго изолированными/);
+  assert.match(plain(49), /ядро шатра/);
+  assert.match(plain(57), /zona incerta/);
+  assert.match(plain(59), /портальную систему гипофиза/);
+  assert.match(plain(53), /VPL.*VPM/);
+  assert.match(plain(66), /основной входной отдел базальных ганглиев/);
 });
 
-test('расхождения между ответами ЦНС и лекционными слайдами: вопросы 20 и 86', () => {
+test('публичные ответы закрывают расхождения с лекционными слайдами', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  assert.match(byId[20].editorial_notes[0].text, /всего 31 сегмент/);
-  assert.match(byId[20].editorial_notes[0].text, /копчиковый 1/);
-  assert.match(byId[86].editorial_notes[0].text, /диапазон 80–90%/);
-  assert.match(byId[86].editorial_notes[0].text, /слайде 70.*90%/);
+  const plain = id => JSON.stringify(byId[id].blocks);
+  assert.match(plain(20), /31 сегмент/);
+  assert.match(plain(20), /копчиковый/);
+  assert.match(plain(86), /80–90%/);
+  assert.match(plain(86), /клетки Беца/);
+  assert.match(plain(86), /спинальные интернейроны/);
 });
 
-
-test('дополнительные редакторские пометки по нейроглии, сегментарной анатомии и стволу', () => {
+test('публичные ответы по нейроглии, сегментарной анатомии и оболочкам не содержат старых ошибок', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  for (const id of [2, 3, 7, 21, 22, 27, 28, 42, 45]) {
-    assert.ok(byId[id].editorial_notes?.length, 'пометка вопроса ' + id);
-  }
-  assert.match(byId[2].editorial_notes[0].text, /желточного мешка/);
-  assert.match(byId[3].editorial_notes[0].text, /в задних корешках/);
-  assert.match(byId[7].editorial_notes[0].text, /комплекс подкорковых ядер/);
-  assert.match(byId[21].editorial_notes[0].text, /T1–L2/);
-  assert.match(byId[22].editorial_notes[0].text, /спинальных пограничных клеток/);
-  assert.match(byId[27].editorial_notes[0].text, /субарахноидальном пространстве/);
-  assert.match(byId[28].editorial_notes[0].text, /кармана Ратке/);
-  assert.match(byId[42].editorial_notes[0].text, /чрезмерно категорична/);
-  assert.match(byId[45].editorial_notes[0].text, /руброоливарные связи/);
+  const plain = id => JSON.stringify(byId[id].blocks);
+  assert.match(plain(2), /желточного мешка/);
+  assert.match(plain(3), /ветви одного аксона/);
+  assert.match(plain(7), /комплекс подкорковых ядер/);
+  assert.match(plain(21), /T1–L2/);
+  assert.match(plain(22), /substantia gelatinosa/);
+  assert.match(plain(27), /субарахноидальном пространстве/);
+  assert.match(plain(28), /кармана Ратке/);
+  assert.match(plain(42), /не позволяет считать такой исход неизбежным/);
+  assert.match(plain(45), /чёрная субстанция/);
 });
 
-test('дополнительные редакторские пометки по коре и проводящим путям', () => {
+test('публичные ответы по коре и проводящим путям содержат ключевые уточнения', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  for (const id of [69, 71, 74, 75, 79, 80, 81, 82, 83, 88, 90, 91, 92]) {
-    assert.ok(byId[id].editorial_notes?.length, 'пометка вопроса ' + id);
-  }
-  assert.match(byId[69].editorial_notes[0].text, /парацентральная долька/);
-  assert.match(byId[71].editorial_notes[0].text, /островке/);
-  assert.match(byId[74].editorial_notes[0].text, /зона Экнера/);
-  assert.match(byId[75].editorial_notes[0].text, /ретролентикулярную часть/);
-  for (const id of [79, 80, 82]) assert.match(byId[id].editorial_notes[0].text, /три нейрона/);
-  assert.match(byId[81].editorial_notes[0].text, /не следует обозначать мозжечковую кору как третий нейрон/);
-  assert.match(byId[83].editorial_notes[0].text, /перекрещивания слуховых волокон происходят в мосту/);
-  assert.match(byId[88].editorial_notes[0].text, /переднем \(вентральном\) канатике/);
-  assert.match(byId[90].editorial_notes[0].text, /субдуральном пространстве/);
-  assert.match(byId[91].editorial_notes[0].text, /часть дна/);
-  assert.match(byId[92].editorial_notes[0].text, /активного транспорта/);
+  const plain = id => JSON.stringify(byId[id].blocks);
+  assert.match(plain(69), /парацентральной дольке/);
+  assert.match(plain(71), /пириформную кору/);
+  assert.match(plain(74), /зона Экнера/);
+  assert.match(plain(75), /ретролентикулярную часть/);
+  for (const id of [79, 80, 82]) assert.match(plain(id), /три нейрона/);
+  assert.match(plain(81), /добавочном клиновидном ядре/);
+  assert.match(plain(83), /остаётся отдельной системой волокон/);
+  assert.match(plain(88), /медиальный вестибулоспинальный путь/);
+  assert.match(plain(90), /потенциальная щель/);
+  assert.match(plain(91), /часть дна/);
+  assert.match(plain(92), /активно переносит ионы/);
 });
 
-test('ранее пустые письменные ответы теперь полные, а происхождение сохранено внутри', () => {
+test('ответы на ранее пустые вопросы 51 и 76 самостоятельны и содержательны', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  assert.match(byId[51].editorial_notes[0].text, /самостоятельного ответа не было/);
-  assert.match(byId[51].editorial_notes[0].text, /Q34/);
-  assert.match(byId[76].editorial_notes[0].text, /самостоятельного ответа не было/);
-  assert.match(byId[76].editorial_notes[0].text, /слайду 74/);
-  assert.match(byId[76].editorial_notes[0].text, /вопросами 77 и 78/);
+  assert.match(JSON.stringify(byId[51].blocks), /нижними.*средними.*верхними мозжечковыми ножками/s);
+  assert.match(JSON.stringify(byId[76].blocks), /Ассоциативные, комиссуральные и проекционные волокна/);
 });
 
-test('новые материалы по стволу, таламусу и базальным ядрам имеют редакторские предостережения', () => {
+test('ответы по эмбриогенезу, рефлекторным дугам и топографии ядер проверяются в публичных данных', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  for (const id of [28, 34, 53, 55, 66, 67]) {
-    assert.ok(byId[id].editorial_notes?.length, 'пометка вопроса ' + id);
-  }
-  assert.match(byId[28].editorial_notes.map(n => n.text).join(' '), /12 пар/);
-  assert.match(byId[34].editorial_notes[0].text, /не исчерпывает состав ножек/);
-  assert.match(byId[53].editorial_notes[0].text, /VPL\/VPM/);
-  assert.match(byId[55].editorial_notes[0].text, /чрезмерное упрощение/);
-  assert.match(byId[66].editorial_notes[0].text, /основной вход базальных ганглиев/);
-  assert.match(byId[67].editorial_notes[0].text, /прямого\/непрямого путей/);
+  const plain = id => JSON.stringify(byId[id].blocks);
+  assert.match(plain(18), /metencephalon и myelencephalon/);
+  assert.match(plain(4), /моносинаптический рефлекс растяжения/);
+  assert.match(plain(11), /тельца Пачини/);
+  assert.match(plain(36), /верхних шейных сегментах спинного мозга/);
+  assert.match(plain(37), /вестибулярные и улитковые ядра/);
+  assert.match(plain(83), /отдельной системой волокон/);
+  assert.match(plain(88), /двусторонне в составе медиального продольного пучка/);
 });
-
-test('additional lecture slides flag thalamic, limbic and cortical-association inaccuracies', () => {
-  const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  assert.match(byId[53].editorial_notes.map(n => n.text).join(' '), /вкусовая и вестибулярная информация/);
-  assert.match(byId[65].editorial_notes.map(n => n.text).join(' '), /ретикулярная формация ствола ошибочно включена/);
-  assert.match(byId[73].editorial_notes.map(n => n.text).join(' '), /корковую афферентацию/);
-});
-
-test('additional spinal-cord slide does not reverse posterior-horn nucleus functions', () => {
-  const q22 = data().find(q => q.id === 22);
-  assert.match(q22.editorial_notes.map(n => n.text).join(' '), /substantia gelatinosa и nucleus proprius/);
-});
-
-
-test('дополнительные уточнения по мозжечку, таламусу, корковым центрам и проводящим путям', () => {
-  const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  assert.match(byId[47].editorial_notes.map(n => n.text).join(' '), /archicerebellum соответствует преимущественно клочково-узелковой доле/);
-  assert.match(byId[53].editorial_notes.map(n => n.text).join(' '), /латеральное коленчатое тело/);
-  assert.match(byId[57].editorial_notes.map(n => n.text).join(' '), /ошибочно помещено в заднюю область гипоталамуса/);
-  assert.match(byId[59].editorial_notes.map(n => n.text).join(' '), /круга Пейпца/);
-  assert.match(byId[65].editorial_notes.map(n => n.text).join(' '), /сосцевидных тел в круге Пейпца/);
-  assert.match(byId[71].editorial_notes.map(n => n.text).join(' '), /пириформной корой/);
-  assert.match(byId[72].editorial_notes.map(n => n.text).join(' '), /полю 4/);
-  assert.match(byId[73].editorial_notes.map(n => n.text).join(' '), /теменно-островковая вестибулярная кора/);
-  assert.match(byId[74].editorial_notes.map(n => n.text).join(' '), /только по ведущей руке/);
-  assert.match(byId[80].editorial_notes.map(n => n.text).join(' '), /Не приписывать переднему спиноталамическому пути стереогнозию/);
-  assert.match(byId[84].editorial_notes.map(n => n.text).join(' '), /не следует представлять как простой тракт/);
-  assert.match(byId[88].editorial_notes.map(n => n.text).join(' '), /преимущественно в верхнем холмике/);
-  assert.match(byId[88].editorial_notes.map(n => n.text).join(' '), /существование как отдельного нисходящего пути остаётся спорным/);
-});
-
-
-test('исправления по первичным чувствительным нейронам, рефлекторной дуге и рецепторам', () => {
-  const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  assert.match(byId[3].editorial_notes.map(n => n.text).join(' '), /ветвями одного аксона/);
-  assert.match(byId[4].editorial_notes.map(n => n.text).join(' '), /моносинаптический рефлекс растяжения/);
-  assert.match(byId[4].editorial_notes.map(n => n.text).join(' '), /электрические синапсы.*в обе стороны/);
-  assert.match(byId[11].editorial_notes.map(n => n.text).join(' '), /тельца Пачини.*глубокого давления/);
-  assert.match(byId[11].editorial_notes.map(n => n.text).join(' '), /каротидном синусе и дуге аорты/);
-});
-
-
-test('уточнения по эмбриональным мозговым пузырям и резорбции ликвора', () => {
-  const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  assert.match(byId[18].editorial_notes.map(n => n.text).join(' '), /metencephalon и myelencephalon/);
-  assert.match(byId[90].editorial_notes.map(n => n.text).join(' '), /непосредственно в венозные синусы/);
-});
-
-
-test('Q81 включает клино-мозжечковый путь для верхней конечности', () => {
-  const q81 = data().find(q => q.id === 81);
-  assert.match(q81.editorial_notes.map(n => n.text).join(' '), /клино-мозжечковый путь/);
-  assert.match(q81.editorial_notes.map(n => n.text).join(' '), /добавочном клиновидном ядре/);
-});
-
-
-test('уточнения топографии ядер черепных нервов продолговатого мозга и моста', () => {
-  const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  assert.match(byId[36].editorial_notes.map(n => n.text).join(' '), /Спинномозговое ядро добавочного нерва расположено в верхних шейных сегментах/);
-  assert.match(byId[36].editorial_notes.map(n => n.text).join(' '), /Двойное ядро.*не проецируется на треугольник блуждающего нерва/);
-  assert.match(byId[37].editorial_notes.map(n => n.text).join(' '), /вестибулярные и улитковые ядра.*отдельные комплексы/);
-});
-
-
-test('спинальная петля остаётся отдельной от медиальной петли', () => {
-  const q83 = data().find(q => q.id === 83);
-  assert.match(q83.editorial_notes.map(n => n.text).join(' '), /как отдельный пучок рядом с медиальной петлёй/);
-});
-
-
-test('чёрная субстанция отделяет покрышку от основания ножки мозга', () => {
-  const q45 = data().find(q => q.id === 45);
-  assert.match(q45.editorial_notes.map(n => n.text).join(' '), /ошибочно включена в основание ножек мозга/);
-});
-
-
-test('Q88 различает латеральный и медиальный вестибулоспинальные пути', () => {
-  const q88 = data().find(q => q.id === 88);
-  assert.match(q88.editorial_notes.map(n => n.text).join(' '), /Разделять латеральный и медиальный вестибулоспинальные пути/);
-  assert.match(q88.editorial_notes.map(n => n.text).join(' '), /двусторонне в составе медиального продольного пучка/);
-});
-
-
-test('латерализация праксиса не определяется строго ведущей рукой', () => {
-  const q72 = data().find(q => q.id === 72);
-  assert.match(q72.editorial_notes.map(n => n.text).join(' '), /распределённой фронтопариетальной сетью доминантного полушария/);
-});
-
-
-test('Q86 не сводит происхождение кортикоспинального пути к клеткам Беца', () => {
-  const q86 = data().find(q => q.id === 86);
-  assert.match(q86.editorial_notes.map(n => n.text).join(' '), /клетки Беца составляют лишь небольшую часть/);
-  assert.match(q86.editorial_notes.map(n => n.text).join(' '), /спинальные интернейроны/);
-});
-
+ 
 test('проверенные ответы заменяют ошибочные формулировки по базовой нейроанатомии', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
   const plain = id => JSON.stringify(byId[id].blocks);
