@@ -275,3 +275,11 @@ test('Q81 включает клино-мозжечковый путь для в�
   assert.match(q81.notices.map(n => n.text).join(' '), /клино-мозжечковый путь/);
   assert.match(q81.notices.map(n => n.text).join(' '), /добавочном клиновидном ядре/);
 });
+
+
+test('уточнения топографии ядер черепных нервов продолговатого мозга и моста', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  assert.match(byId[36].notices.map(n => n.text).join(' '), /Спинномозговое ядро добавочного нерва расположено в верхних шейных сегментах/);
+  assert.match(byId[36].notices.map(n => n.text).join(' '), /Двойное ядро.*не проецируется на треугольник блуждающего нерва/);
+  assert.match(byId[37].notices.map(n => n.text).join(' '), /вестибулярные и улитковые ядра.*отдельные комплексы/);
+});
