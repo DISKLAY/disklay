@@ -88,7 +88,7 @@
       const byId = Object.fromEntries(rows.map(q => [String(q.id), q]));
       const deck = set.slides && window[set.slides];
       const slidesFor = {};
-      if (deck) deck.slides.forEach(s => s.topics.forEach(t => (slidesFor[t] = slidesFor[t] || []).push(s)));
+      if (deck) deck.slides.filter(s => !s.editorial_hidden).forEach(s => s.topics.forEach(t => (slidesFor[t] = slidesFor[t] || []).push(s)));
 
       const refs = q => !q.refs ? '' : '<p class="cns-refs">Смотрите: ' + q.refs.map(id =>
         '<a href="#/' + set.route + '?topic=' + id + '" data-note-topic="' + id + '">' +

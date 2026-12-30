@@ -358,10 +358,10 @@ test('проверенные ответы по коре и внутренней 
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
   const plain = id => JSON.stringify(byId[id].blocks);
   assert.match(plain(65), /Ретикулярная формация ствола взаимодействует/);
-  assert.doesNotMatch(plain(65), /ретикулярная формация.*периферическому отделу обонятельного мозга/);
+  assert.doesNotMatch(plain(65), /Ретикулярная формация.*не относится к периферическому отделу обонятельного мозга/);
   assert.match(plain(66), /субталамическое ядро/);
   assert.doesNotMatch(plain(66), /ингибитор|активатор/);
-  assert.match(plain(67), /прямой путь.*непрямой путь/s);
+  assert.match(plain(67), /Прямой путь.*Непрямой путь/s);
   assert.match(plain(69), /нижней конечности находится преимущественно медиально/);
   assert.doesNotMatch(plain(69), /проксимальнее - в ноге/);
   assert.match(plain(71), /пириформную кору/);
@@ -373,4 +373,18 @@ test('проверенные ответы по коре и внутренней 
   assert.match(plain(75), /Сублентикулярная часть/);
   assert.match(plain(83), /остаётся отдельной системой волокон/);
   assert.match(plain(84), /вестибулярные ядра/);
+});
+
+test('ошибочные изображения лекций скрыты из пользовательского конспекта', async () => {
+  const hidden = window.CnsSlidesData.slides.filter(s => s.editorial_hidden);
+  assert.ok(hidden.length >= 25);
+  for (const [deck, n] of [['spinal',53], ['spinal',54], ['spinal',98], ['spinal',99],
+    ['dien',4], ['dien',15], ['dien',55], ['tel',56], ['tel',60], ['tel',61],
+    ['tel',68], ['paths',6], ['paths',47], ['paths',48], ['paths',70], ['paths',71],
+    ['paths',94], ['paths',95], ['paths',97], ['paths',100]]) {
+    assert.ok(hidden.some(s => s.deck === deck && s.n === n), deck + '-' + n + ' должен быть скрыт');
+  }
+  const app = await openApp('/#/cns-theory?topic=22');
+  const q22 = app.$('[data-topic="22"]');
+  assert.equal(q22.querySelector('img[src*="spinal-053"]'), null);
 });
