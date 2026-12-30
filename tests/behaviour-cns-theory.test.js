@@ -161,3 +161,20 @@ test('расхождения между ответами ЦНС и лекцио�
   assert.match(byId[86].notices[0].text, /диапазон 80–90%/);
   assert.match(byId[86].notices[0].text, /слайде 70.*90%/);
 });
+
+
+test('дополнительные редакторские пометки по нейроглии, сегментарной анатомии и стволу', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  for (const id of [2, 3, 7, 21, 22, 27, 28, 42, 45]) {
+    assert.ok(byId[id].notices?.length, 'пометка вопроса ' + id);
+  }
+  assert.match(byId[2].notices[0].text, /желточного мешка/);
+  assert.match(byId[3].notices[0].text, /в задних корешках/);
+  assert.match(byId[7].notices[0].text, /комплекс подкорковых ядер/);
+  assert.match(byId[21].notices[0].text, /T1–L2/);
+  assert.match(byId[22].notices[0].text, /спинальных пограничных клеток/);
+  assert.match(byId[27].notices[0].text, /субарахноидальном пространстве/);
+  assert.match(byId[28].notices[0].text, /кармана Ратке/);
+  assert.match(byId[42].notices[0].text, /чрезмерно категорична/);
+  assert.match(byId[45].notices[0].text, /руброоливарные связи/);
+});
