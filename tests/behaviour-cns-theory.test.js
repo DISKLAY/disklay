@@ -378,7 +378,7 @@ test('проверенные ответы по коре и внутренней 
 
 test('ошибочные изображения лекций не попадают в клиентские данные', () => {
   const slideSource = fs.readFileSync(path.join(root, 'scripts/extract_cns_slides.py'), 'utf8');
-  const section = slideSource.slice(slideSource.indexOf('HIDDEN_SLIDES = {'), slideSource.indexOf('}\\n\\n# Колода'));
+  const section = slideSource.match(/HIDDEN_SLIDES = \{([\s\S]*?)\n\}/)?.[1] || '';
   const hiddenIds = [...section.matchAll(/^\s+\("([^"]+)", (\d+)\):/gm)].map(m => [m[1], Number(m[2])]);
   assert.equal(hiddenIds.length, 34);
   const window = {};
