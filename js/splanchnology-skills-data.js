@@ -1,10 +1,11 @@
 /* Практические навыки 3 коллоквиума «Спланхнология»: номера и латынь из PDF
-   «Практические навыки, Коллоквиум 3» (291 навык), русские названия добавлены.
+   «Практические навыки, Коллоквиум 3» (292 навыка; сверено со списком на сайте
+   кафедры «3_kollokvium_PN_Splankhnologija.pdf»), русские названия добавлены.
    Исправлены явные опечатки исходника: 56 heparorenale → hepatorenale,
    66 и 71 Corpus gastricus → gastricum, 94 Hausrae → Haustra, 95 epiploices →
    epiploicae, 111 dexteret → dexter, 167 Tracheae → Trachea, 169 anularium →
    anulare, 226 uretrae → urethrae, 248 Ampula → Ampulla, 251 uterina → uterinae,
-   270 spermaticis → spermaticus. Повторы исходника (71 = 66, 251 = 247,
+   270 spermaticis → spermaticus, 292 uretrae → urethrae. Повторы исходника (71 = 66, 251 = 247,
    256–258 = 113–115) сохранены, чтобы номера совпадали со списком кафедры. */
 window.SplanchnologySkillsData = {
  "groups": [
@@ -134,7 +135,7 @@ window.SplanchnologySkillsData = {
    "id": "perineum",
    "name": "Промежность",
    "from": 283,
-   "to": 291
+   "to": 292
   }
  ],
  "items": [
@@ -2172,6 +2173,13 @@ window.SplanchnologySkillsData = {
    "id": 291,
    "latin": "M. bulbospongiosus",
    "ru": "Луковично-губчатая мышца",
+   "group": "genital",
+   "hint": "Промежность"
+  },
+  {
+   "id": 292,
+   "latin": "M. sphincter urethrae externus",
+   "ru": "Наружный сфинктер мочеиспускательного канала",
    "group": "genital",
    "hint": "Промежность"
   }

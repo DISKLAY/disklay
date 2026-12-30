@@ -3,7 +3,7 @@
    конспекта прямо на странице, без ссылок на оригинальный PDF. */
 (function () {
   'use strict';
-  const AT = window.AT, esc = AT.utils.esc;
+  const AT = window.AT, esc = AT.utils.esc, N = window.MedzoNotes;
   // Подсказки клавиатуры не нужны на сенсорных экранах.
   const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   const data = window.MedzoMyologyData;
@@ -189,8 +189,12 @@
   function isOwnHeading(block, questionId) {
     return block.type === 'heading' && block.anchor === questionId;
   }
+  // Разделы конспекта — по темам вопросов (общий вид конспектов: js/notes-kit.js): [название, с, по].
+  const SECTIONS = [['Общая миология', 1, 10], ['Мышцы головы и шеи', 11, 14], ['Мышцы туловища', 15, 19], ['Мышцы конечностей', 20, 28],
+    ['Мышцы, действующие на суставы', 29, 42], ['Топография шеи и туловища', 43, 49], ['Топография верхней конечности', 50, 56],
+    ['Топография нижней конечности', 57, 66]];
   function questionsView() {
-    return '<section class="myo-panel"><div class="myo-title-row"><div><h2>Вопросы по миологии</h2></div></div><label class="myo-search"><span>Найти вопрос</span><input type="search" data-myo-question-search placeholder="Название или номер"></label><div class="myo-list">' + data.questions.map(q => {
+    return '<section class="myo-panel"><div class="myo-title-row"><div><h2>Вопросы по миологии</h2></div></div><label class="myo-search"><span>Найти вопрос</span><input type="search" data-myo-question-search placeholder="Название или номер"></label>' + N.toolbar(SECTIONS) + '<div class="myo-list note-list">' + N.chapters(SECTIONS, data.questions, q => {
       const blocks = sourceSections.get(q.id) || [];
       const inner = blocks.filter(b => !isOwnHeading(b, q.id));
       const extra = supplement.questions[q.id];
@@ -198,17 +202,17 @@
       const sourceHtmlInline = (inner.length
         ? inner.map(blockHtml).join('')
         : extra ? '' : '<p class="muted">В конспекте для этого вопроса только заголовок.</p>') + extraHtml;
-      return '<details class="myo-question" data-question="' + q.id + '"><summary><span>№ ' + q.id + '</span> ' + esc(q.text) + '</summary>' + (statusHint(q) ? '<p class="myo-question-note">' + statusHint(q) + '</p>' : '') + '<div class="myo-question-source">' + sourceHtmlInline + '</div></details>';
-    }).join('') + '</div><p data-myo-question-empty hidden>Ничего не найдено.</p></section>';
+      return '<details class="myo-question note-q" data-question="' + q.id + '"><summary>' + N.summary(q.id, q.text) + '</summary>' + (statusHint(q) ? '<p class="myo-question-note">' + statusHint(q) + '</p>' : '') + '<div class="myo-question-source note-body">' + sourceHtmlInline + '</div></details>';
+    }) + '</div><p data-myo-question-empty hidden>Ничего не найдено.</p></section>';
   }
   function blockHtml(block) {
-    if (block.type === 'heading') return '<h3 class="myo-q-heading">' + esc(block.text) + '</h3>';
-    if (block.type === 'sub') return '<h4 class="myo-sub">' + esc(block.text) + '</h4>';
-    if (block.type === 'list') return '<ul class="myo-list-items">' + block.items.map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>';
+    if (block.type === 'heading') return '<h3 class="myo-q-heading note-h">' + N.text(block.text) + '</h3>';
+    if (block.type === 'sub') return '<h4 class="myo-sub note-sub">' + N.text(block.text) + '</h4>';
+    if (block.type === 'list') return '<ul class="myo-list-items note-ul">' + block.items.map(item => '<li class="note-li"><span class="note-mark note-mark--dot"></span><span class="note-li__text">' + N.text(item) + '</span></li>').join('') + '</ul>';
     if (block.type === 'banner') return '<h4 class="myo-banner">' + esc(block.text) + '</h4>';
-    if (block.type === 'table') return '<div class="myo-table"><h4>' + esc(block.caption) + '</h4>' + block.rows.map(row => '<dl class="myo-table__row">' + row.map((cell, i) => cell ? '<div><dt>' + esc(block.headers[i] || '') + '</dt><dd>' + esc(cell) + '</dd></div>' : '').join('') + '</dl>').join('') + '</div>';
+    if (block.type === 'table') return N.table(block);
     if (block.type === 'figure') return '<figure class="myo-figure"><button type="button" class="myo-figure__btn" data-myo-zoom="' + esc(block.file) + '" data-myo-zoom-alt="' + esc(block.alt) + '" aria-label="Увеличить: ' + esc(block.alt) + '"><img src="' + esc(block.file) + '" alt="' + esc(block.alt) + '" loading="lazy" width="' + block.width + '" height="' + block.height + '"></button></figure>';
-    return '<p>' + esc(block.text) + '</p>';
+    return '<p>' + N.text(block.text) + '</p>';
   }
   AT.views.myology = function (params) {
     // Навыки рисует только общий хаб (embedded); сам адрес #/myology — это конспект.
@@ -350,6 +354,8 @@
         if (el.matches('[data-ps-search]')) { search = el.value; syncSearch(view); }
         if (el.matches('[data-myo-question-search]')) { const q = el.value.trim().toLowerCase(); let count = 0; view.querySelectorAll('[data-question]').forEach(row => { const x = data.questions[Number(row.dataset.question) - 1]; row.hidden = !!q && !matches(x.id + ' ' + x.text, q); if (!row.hidden) count++; }); view.querySelector('[data-myo-question-empty]').hidden = !!count; }
       });
+      // Разделы, «Развернуть всё», подсветка найденного — после собственного поиска вопросов.
+      if (section === 'questions') N.bind(view, { item: '[data-question]', search: '[data-myo-question-search]' });
     }};
   };
 })();

@@ -1,6 +1,7 @@
 /* Независимая самооценка практических навыков. Один движок на несколько
    списков: engine(data, KEY) — 1 коллоквиум (остеология, AnatomySkills) и
-   3 коллоквиум (спланхнология, см. AT.loadSplanchnologySkills в app.js). */
+   3 коллоквиум (спланхнология) и 4 (ЦНС), см. AT.loadSplanchnologySkills и
+   AT.loadCnsSkills в app.js. */
 (function () {
   'use strict';
   const scopes=['all','unseen','again','favorites'];

@@ -9,7 +9,7 @@ const path = require('path');
 const { bootApp } = require('./helpers/app-dom.cjs');
 
 const root = path.join(__dirname, '..');
-const BANK_FILES = { 1: ['js/anatomy-skills-data.js', 'AnatomySkillsData', 'items'], 2: ['js/myology-data.js', 'MedzoMyologyData', 'skills'], 3: ['js/splanchnology-skills-data.js', 'SplanchnologySkillsData', 'items'] };
+const BANK_FILES = { 1: ['js/anatomy-skills-data.js', 'AnatomySkillsData', 'items'], 2: ['js/myology-data.js', 'MedzoMyologyData', 'skills'], 3: ['js/splanchnology-skills-data.js', 'SplanchnologySkillsData', 'items'], 4: ['js/cns-skills-data.js', 'CnsSkillsData', 'items'] };
 function load(data) {
   const window = {};
   for (const file of ['js/anatomy-skills-data.js', 'js/anatomy-skills-photos-data.js'])
@@ -186,3 +186,13 @@ test('снимок базы 3 виден в навыках 3 коллоквиу�
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
+
+test('подпись навыка ЦНС №84 совпадает с латинским названием в списке', () => {
+  const { AnatomySkillsPhotos: data } = load();
+  const photo = data.banks['4'].find(p => p.f === 'cns-02');
+  assert.ok(photo, 'снимок cns-02 существует');
+  assert.ok(photo.labels.some(([name, x1, y1, x2, y2, skills]) =>
+    name === 'Cisterna cerebellomedullaris posterior (cisterna magna)' && skills.includes(84)));
+  assert.ok(!photo.labels.some(([name]) => name === 'Cisterna cerebellomedularis posterior (cisterna magna)'));
+});
+

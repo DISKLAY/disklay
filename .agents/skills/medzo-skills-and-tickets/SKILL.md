@@ -11,7 +11,7 @@ description: Use when working on practical skills lists (colloquium 1, 2, 3), th
 |---|---|---|---|
 | 1 — остеология и артрология, 330 пунктов | `js/anatomy-skills-data.js` (`groups`, `sections {from,to}`, `items {id, latin, group, hint, page}`) — генерирует `scripts/import_anatomy_skills.py` | `js/anatomy-skills.js` (`MedzoSkillsEngine(data, KEY)`), экран `js/views-anatomy-skills.js` (`AT.views.buildPracticalSkills`) | `anatomy-practical-skills-1-v1` (синхронизируется: избранное, оценки, заметки) |
 | 2 — миология, 222 навыка + 66 вопросов | `js/myology-data.js` (генерирует `scripts/import_myology.py`), дополнения конспекта — `js/myology-supplement.js` (правится вручную) | `js/myology-skills.js`, экран `js/views-myology.js` | `medzo-myology-skills-v1` (локально), оценки — `medzo-myology-practice-v1` (синхронизируются) |
-| 3 — спланхнология, 291 навык | `js/splanchnology-skills-data.js` (русское название в `item.ru`) | тот же движок и экран, что у 1-го, с `{ colloquium: '3', local: true }` | `anatomy-practical-skills-3-v1` (только устройство) |
+| 3 — спланхнология, 292 навыка | `js/splanchnology-skills-data.js` (русское название в `item.ru`) | тот же движок и экран, что у 1-го, с `{ colloquium: '3', local: true }` | `anatomy-practical-skills-3-v1` (только устройство) |
 
 - Общая страница «Навыки» — `js/views-skills-hub.js` (`#/anatomy-skills?colloquium=1|2|3[&from=theory]`). Из тренировки открываются навыки выбранной базы, из «Теории» — любой коллоквиум.
 - Русские названия 1 и 2 коллоквиума — `js/skills-ru.js` (`MedzoSkillsRu.of(bank, item)`). Они вынесены отдельно, потому что файлы данных генерируются скриптами и ручные правки в них потеряются. Название сначала размыто, открывается кликом или клавишей R.

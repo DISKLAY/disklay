@@ -129,7 +129,7 @@ test('навыки 3 коллоквиума: латынь с русским на
   const app = await bootApp({ hash: '#/anatomy-skills', storage: { 'anatomy-colloquium-selected': '3' } });
   try {
     await app.waitFor(() => app.$('[data-ps="start"]:not([disabled])'), { message: 'кнопка «Начать»' });
-    assert.match(app.text('.ps-stats'), /\/ 291/);
+    assert.match(app.text('.ps-stats'), /\/ 292/);
     assert.match(app.text('.ps-catalog'), /Vestibulum oris\s*Преддверие рта/);
     const original = app.window.MedzoStudySync.changed;
     let sync = 0;
@@ -192,4 +192,24 @@ test('русские названия есть у каждого навыка 1,
   check('3', window.SplanchnologySkillsData.items);
   assert.equal(Object.keys(R.names['1']).length, window.AnatomySkillsData.items.length);
   assert.equal(Object.keys(R.names['2']).length, window.MedzoMyologyData.skills.length);
+});
+
+test('навыки ЦНС (4 коллоквиум): русское название у каждого, кроме двух спорных пунктов списка кафедры', () => {
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  const window = {};
+  for (const file of ['cns-skills-data.js', 'skills-ru.js']) new Function('window', fs.readFileSync(path.join(root, 'js', file), 'utf8'))(window);
+  const data = window.CnsSkillsData, R = window.MedzoSkillsRu;
+  assert.equal(data.items.length, 143);
+  assert.deepEqual(data.items.map(i => i.id), Array.from({ length: 143 }, (_, i) => i + 1), 'нумерация как в списке кафедры');
+  const groups = new Set(data.groups.map(g => g.id));
+  for (const item of data.items) {
+    assert.ok(groups.has(item.group), '№ ' + item.id + ': группа ' + item.group);
+    const ru = R.of('4', item);
+    if (item.id === 101 || item.id === 122) {
+      assert.equal(ru, '', '№ ' + item.id + ' — как в списке, без перевода');
+      assert.match(item.hint, /Так в списке кафедры/, '№ ' + item.id + ': пояснение в подсказке');
+      continue;
+    }
+    assert.ok(/[а-яё]/i.test(ru) && !/[a-z]{3}/i.test(ru.replace(/\b[IVX]+\b/g, '')), '№ ' + item.id + ' ' + item.latin + ': ' + ru);
+  }
 });

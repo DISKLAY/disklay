@@ -1,6 +1,6 @@
 /* Экран практических навыков. build(H, opts) собирает независимый экран для
    любого списка из MedzoSkillsEngine: 1 коллоквиум — AT.views.anatomySkills,
-   3 коллоквиум — AT.views.splanchnologySkills (собирается при загрузке). */
+   3 коллоквиум — AT.views.splanchnologySkills, 4 — AT.views.cnsSkills (собираются при загрузке). */
 (function () {
   'use strict';
   const AT=window.AT, esc=AT.utils.esc;

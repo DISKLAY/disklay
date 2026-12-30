@@ -15,6 +15,10 @@ Medzo — тренажёр для студентов-медиков. Ошибк�
 | Навыки 1 коллоквиума `js/anatomy-skills-data.js` | `scripts/import_anatomy_skills.py` | Нет (опечатки — через скрипт, список правок в `docs/README.md`) |
 | Миология `js/myology-data.js`, исходник `js/myology-source.js` | `scripts/import_myology.py`, `extract_myology_source.py` | Нет. Пробелы закрывает `js/myology-supplement.js` (вручную) |
 | Конспект 1 коллоквиума `js/anatomy-oral-data.js`, страницы `assets/anatomy/oral-source-pages/` | `scripts/extract_oral_theory.py`, проверка — `audit_oral_theory_source.py` | Через скрипт |
+| Навыки 4 коллоквиума (ЦНС) `js/cns-skills-data.js` | `scripts/import_cns_skills.py` (номера и латынь из PDF кафедры; русские названия, группы, опечатки и пометки о повторах — таблицы в скрипте) | Нет |
+| Конспект 4 коллоквиума (ЦНС) `js/cns-theory-data.js`, рисунки `assets/anatomy/cns-theory/` | `scripts/extract_cns_theory.py` (расписанная теория + официальный список вопросов; пометки об ошибках исходника — `NOTICES`, ссылки для вопросов без ответа — `REFS`) | Нет, через скрипт |
+| Слайды лекций 4 коллоквиума `js/cns-slides-data.js`, рисунки `assets/anatomy/cns-slides/` | `scripts/extract_cns_slides.py` (4 презентации; слайды → вопросы — таблица `MAP`, `--dump` для разбора) | Нет, через скрипт |
+| Конспект 3 коллоквиума `js/splanch-theory-data.js`, рисунки `assets/anatomy/splanch-theory/` | `scripts/ocr_digestive_theory.py` (OCR пищеварительной, Tesseract) → `scripts/extract_splanch_theory.py` (OCR + дыхательная/мочеполовая; `DIGEST_MAP`, `RESP_ANCHORS`, `NOTICES`, `REFS`) | Нет, через скрипты |
 | Атлас миологии | `scripts/import_atlas.cjs` | См. скилл `medzo-image-marks` |
 | Гистология | `scripts/import_histology_*.py`, `restore_histology_*.py`, `mask_histology_labels.py` | Через скрипты |
 | Отзывы о преподавателях `js/teacher-reviews-data.js` | `scripts/import_teacher_reviews.cjs отзывы.csv` | Нет |
@@ -32,6 +36,10 @@ Medzo — тренажёр для студентов-медиков. Ошибк�
 - **Фото билетов** — сверяй порядок пунктов с фото. Если фото несколько и они расходятся, перечисли расхождения пользователю.
 
 ## Права и источники
+
+- Материалы 4 коллоквиума (тексты, рисунки атласа, фото препаратов) пользователь велел опубликовать. В `docs/README.md` записано, что права не подтверждены и материалы удалят по запросу правообладателя. Для новых материалов всё равно спрашивай.
+- Материалы 3 коллоквиума (конспекты, фото «тыков» пищеварительной) — тоже по указанию пользователя, с той же записью в README. Распознанный OCR-текст не правь вручную: пометка «Распознанный текст» над ответом обязательна (`OCR_NOTE`).
+- Ошибку исходника не исправляй молча: текст оставь, а над ответом поставь пометку (`NOTICES` в `extract_cns_theory.py`, вопрос 33).
 
 - Тексты и иллюстрации предоставлены пользователем, права на публичное распространение не подтверждены. Это уже записано в `docs/README.md`, не убирай эти оговорки.
 - Указывай источник материала (пособие, автор, страница) там, где это принято в разделе, как в тестах гистологии и дополнениях миологии.
