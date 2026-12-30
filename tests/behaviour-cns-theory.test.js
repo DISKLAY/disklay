@@ -404,9 +404,9 @@ test('проверенные ответы по общим принципам Ц�
   assert.match(plain(16), /Универсального правила/);
   assert.match(plain(17), /сенсорные плакоды/);
   assert.match(plain(23), /C5–T1/);
-  assert.doesNotMatch(plain(25), /оливо-спинномозговой тракт не следует включать/);
+  assert.match(plain(25), /существование и значение остаются спорными/);
   assert.match(plain(43), /распределёнными сетями/);
-  assert.doesNotMatch(plain(52), /hypothalamus ventralis/);
+  assert.match(plain(52), /Субталамус и гипоталамус — разные части/);
   assert.match(plain(54), /fasciculus retroflexus/);
   assert.match(plain(62), /частично перекрываются/);
   assert.match(plain(64), /передней островковой коре/);
