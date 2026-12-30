@@ -93,7 +93,9 @@ test('конспекты 1–4: общий вид — разделы, «Разв
     await checkNotes(app, { name: 'ЦНС', hash: '#/cns-theory', item: '[data-oral-note]', search: '[data-oral-search]', chapters: 9, total: 92, main: 92, query: 'ликвор' });
     const q21 = app.$('[data-topic="21"]');
     assert.match(q21.querySelector('.note-num').textContent, /^21\.$/);
-    assert.ok(q21.querySelector('.note-mark--num[data-n="1"]'), 'нумерованный пункт — значок с номером');
+    await app.go('#/splanch-theory?topic=15');
+    await app.waitFor(() => app.$('[data-topic="15"]'), { message: 'вопрос 15 спланхнологии с нумерованным списком' });
+    assert.ok(app.$('[data-topic="15"] .note-mark--num[data-n="1"]'), 'нумерованный пункт — значок с номером');
     assert.ok(q21.querySelector('.note-lat'), 'латынь в скобках выделена');
     assert.ok(q21.querySelector('.note-term'), 'ведущий термин выделен');
     assert.ok(app.$('[data-topic="36"] .note-table__head'), 'таблица с шапкой');
