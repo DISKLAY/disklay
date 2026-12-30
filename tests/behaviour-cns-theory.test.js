@@ -425,3 +425,13 @@ test('проверенные ответы закрывают топографи�
   assert.match(plain(51), /средние мозжечковые ножки/);
   assert.match(plain(76), /Комиссуральные волокна соединяют структуры двух полушарий/);
 });
+
+test('восходящие и ассоциативные пути описаны без ошибочных схем слайдов', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  const plain = id => JSON.stringify(byId[id].blocks);
+  assert.match(plain(77), /короткие дугообразные/);
+  assert.match(plain(77), /мозолистое тело/);
+  assert.match(plain(78), /задним и передним спинно-мозжечковым путям/);
+  assert.match(plain(78), /обонятельная — к первичной обонятельной коре/);
+  assert.doesNotMatch(plain(78), /передний спиноталамический путь.*стереогноз/);
+});
