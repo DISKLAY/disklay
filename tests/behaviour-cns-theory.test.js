@@ -45,6 +45,25 @@ test('данные конспекта ЦНС: 92 вопроса по поряд�
   assert.doesNotMatch(text, /lechfidor|t\.me\//i, 'реклама канала не перенесена');
 });
 
+test('метаталамус: коленчатые тела проводят зрительную и слуховую информацию раздельно', () => {
+  const q56 = data().find(q => q.id === 56);
+  const text = q56.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
+  assert.match(text, /латеральное коленчатое тело.*зрительного пути/);
+  assert.match(text, /медиальное коленчатое тело.*слухового пути/);
+  assert.match(text, /нижнего холмика среднего мозга/);
+  assert.match(text, /первичной слуховой коре/);
+});
+
+test('периферическая часть обонятельного мозга: луковица, тракт, треугольник и полоски', () => {
+  const q63 = data().find(q => q.id === 63);
+  const text = q63.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
+  assert.match(text, /обонятельная луковица/);
+  assert.match(text, /обонятельный тракт/);
+  assert.match(text, /обонятельного треугольника/);
+  assert.match(text, /латеральную и медиальную/);
+  assert.match(text, /переднее продырявленное вещество/);
+});
+
 test('внешнее строение продолговатого мозга: поверхности, борозды и выход корешков', () => {
   const q31 = data().find(q => q.id === 31);
   const text = q31.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
