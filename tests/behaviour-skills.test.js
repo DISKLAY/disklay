@@ -129,7 +129,7 @@ test('навыки 3 коллоквиума: латынь с русским на
   const app = await bootApp({ hash: '#/anatomy-skills', storage: { 'anatomy-colloquium-selected': '3' } });
   try {
     await app.waitFor(() => app.$('[data-ps="start"]:not([disabled])'), { message: 'кнопка «Начать»' });
-    assert.match(app.text('.ps-stats'), /\/ 291/);
+    assert.match(app.text('.ps-stats'), /\/ 292/);
     assert.match(app.text('.ps-catalog'), /Vestibulum oris\s*Преддверие рта/);
     const original = app.window.MedzoStudySync.changed;
     let sync = 0;
