@@ -388,3 +388,29 @@ test('ошибочные изображения лекций скрыты из �
   const q22 = app.$('[data-topic="22"]');
   assert.equal(q22.querySelector('img[src*="spinal-053"]'), null);
 });
+
+test('проверенные ответы по общим принципам ЦНС и классификации путей не используют универсальные упрощения', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  const plain = id => JSON.stringify(byId[id].blocks);
+  assert.match(plain(1), /зрительный нерв.*производными ЦНС/);
+  assert.match(plain(5), /вялый парез/);
+  assert.doesNotMatch(plain(6), /нет отчетливых симптомов/);
+  assert.match(plain(8), /внутриутробном периоде/);
+  assert.match(plain(9), /смешанное происхождение/);
+  assert.match(plain(10), /среднемозговом ядре тройничного нерва/);
+  assert.match(plain(13), /центральный парез/);
+  assert.match(plain(14), /Ассоциативные волокна/);
+  assert.match(plain(15), /не является универсальным правилом/);
+  assert.match(plain(16), /Универсального правила/);
+  assert.match(plain(17), /сенсорные плакоды/);
+  assert.match(plain(23), /C5–T1/);
+  assert.doesNotMatch(plain(25), /оливо-спинномозговой тракт не следует включать/);
+  assert.match(plain(43), /распределёнными сетями/);
+  assert.doesNotMatch(plain(52), /hypothalamus ventralis/);
+  assert.match(plain(54), /fasciculus retroflexus/);
+  assert.match(plain(62), /частично перекрываются/);
+  assert.match(plain(64), /передней островковой коре/);
+  assert.match(plain(85), /историческое деление/);
+  assert.match(plain(87), /современная нейроанатомия/);
+  assert.match(plain(89), /не является двухнейронной цепью/);
+});
