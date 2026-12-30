@@ -183,8 +183,8 @@ test('ошибочный слайд о вторичных мозговых пу�
   assert.ok(!window.CnsSlidesData.slides.some(s => s.deck === 'dien' && s.n === 4));
   const q18 = data().find(q => q.id === 18);
   const text = q18.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
-  assert.match(text, /metencephalon \\(задний мозг: мост и мозжечок\\)/);
-  assert.match(text, /myelencephalon \\(продолговатый мозг\\)/);
+  assert.match(text, /metencephalon \(задний мозг: мост и мозжечок\)/);
+  assert.match(text, /myelencephalon \(продолговатый мозг\)/);
   assert.match(text, /анэнцефалии/);
   assert.match(text, /spina bifida/);
   assert.match(text, /голопрозэнцефалию/);
