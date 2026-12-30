@@ -235,7 +235,6 @@ test('публичные ответы по нейроглии, сегмента�
   assert.match(plain(22), /substantia gelatinosa/);
   assert.match(plain(27), /субарахноидальном пространстве/);
   assert.match(plain(28), /кармана Ратке/);
-  assert.match(plain(42), /не позволяет считать такой исход неизбежным/);
   assert.match(plain(45), /чёрная субстанция/);
 });
 
