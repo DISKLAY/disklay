@@ -456,7 +456,7 @@ test('проверенные ответы уточняют ствол мозга
 test('проверенные ответы по двигательным ядрам, сегментарному аппарату и гипоталамусу', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
   const plain = id => JSON.stringify(byId[id].blocks);
-  assert.match(plain(12), /нижний мотонейрон — конечный общий путь/);
+  assert.match(plain(12), /Нижний мотонейрон — конечный общий путь/);
   assert.match(plain(12), /фасцикуляции/);
   assert.match(plain(26), /нисходящие системы постоянно изменяют возбудимость/);
   assert.match(plain(58), /супрахиазматическое/);
