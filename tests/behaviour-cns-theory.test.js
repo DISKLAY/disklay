@@ -149,7 +149,7 @@ test('редакторские пометки по топографии и со�
   assert.match(byId[40].notices[0].text, /лицевой холмик/);
   assert.match(byId[41].notices[0].text, /ресничный узел/);
   assert.match(byId[47].notices[0].text, /не совпадает полностью/);
-  assert.match(byId[49].notices[0].text, /ядра шатра/);
+  assert.match(byId[49].notices[0].text, /ядро шатра/);
   assert.match(byId[57].notices[0].text, /zona incerta/);
   assert.match(byId[59].notices[0].text, /портальную систему/);
 });
