@@ -340,7 +340,7 @@ test('проверенные ответы по ядрам ствола и гип
   const plain = id => JSON.stringify(byId[id].blocks);
   assert.match(plain(36), /верхних шейных сегментах спинного мозга/);
   assert.doesNotMatch(plain(36), /trigonum n\. hypoglossi.*нижнее слюноотделительное/s);
-  assert.match(plain(37), /ядро VI.*лицевой холмик/);
+  assert.match(plain(37), /Ядро отводящего нерва \(VI\).*лицевой холмик/);
   assert.match(plain(39), /псевдоуниполярных нейронов/);
   assert.doesNotMatch(plain(39), /вставочные нейроны.*среднемозговое ядро/s);
   assert.match(plain(40), /не проецируется на треугольник блуждающего нерва/);
@@ -396,7 +396,7 @@ test('проверенные ответы по общим принципам Ц�
   assert.match(plain(5), /вялый парез/);
   assert.doesNotMatch(plain(6), /нет отчетливых симптомов/);
   assert.match(plain(8), /внутриутробном периоде/);
-  assert.match(plain(9), /смешанное происхождение/);
+  assert.match(plain(9), /несколько функционально разных ядер/);
   assert.match(plain(10), /среднемозговом ядре тройничного нерва/);
   assert.match(plain(13), /центральный парез/);
   assert.match(plain(14), /Ассоциативные волокна/);
