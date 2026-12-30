@@ -129,6 +129,8 @@ test('слайд 4: вторичные мозговые пузыри назва�
   assert.ok(slide, 'слайд dien-004 существует');
   const text = slide.blocks.flatMap(b => b.runs || []).map(r => r.text).join('');
   assert.match(text, /конечный мозг.*telencephalon/);
+  assert.match(text, /промежуточный мозг.*diencephalon/);
+  assert.match(text, /средний мозг.*mesencephalon(?! и)/);
   assert.match(text, /задний мозг.*metencephalon/);
   assert.match(text, /ромбовидный мозг \(rhombencephalon\)/);
   assert.match(text, /изображение исходного слайда сохраняет исходную ошибку/);
