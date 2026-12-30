@@ -340,7 +340,7 @@ test('проверенные ответы по ядрам ствола и гип
   const plain = id => JSON.stringify(byId[id].blocks);
   assert.match(plain(36), /верхних шейных сегментах спинного мозга/);
   assert.doesNotMatch(plain(36), /trigonum n\. hypoglossi.*нижнее слюноотделительное/s);
-  assert.match(plain(37), /ядра VI.*лицевой холмик/);
+  assert.match(plain(37), /ядро VI.*лицевой холмик/);
   assert.match(plain(39), /псевдоуниполярных нейронов/);
   assert.doesNotMatch(plain(39), /вставочные нейроны.*среднемозговое ядро/s);
   assert.match(plain(40), /не проецируется на треугольник блуждающего нерва/);
@@ -358,7 +358,7 @@ test('проверенные ответы по коре и внутренней 
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
   const plain = id => JSON.stringify(byId[id].blocks);
   assert.match(plain(65), /Ретикулярная формация ствола взаимодействует/);
-  assert.doesNotMatch(plain(65), /Ретикулярная формация.*не относится к периферическому отделу обонятельного мозга/);
+  assert.doesNotMatch(plain(65), /Периферический отдел обонятельного мозга включает ретикулярную формацию/i);
   assert.match(plain(66), /субталамическое ядро/);
   assert.doesNotMatch(plain(66), /ингибитор|активатор/);
   assert.match(plain(67), /Прямой путь.*Непрямой путь/s);
