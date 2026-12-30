@@ -248,7 +248,7 @@ test('дополнительные уточнения по мозжечку, т�
   assert.match(byId[59].editorial_notes.map(n => n.text).join(' '), /круга Пейпца/);
   assert.match(byId[65].editorial_notes.map(n => n.text).join(' '), /сосцевидных тел в круге Пейпца/);
   assert.match(byId[71].editorial_notes.map(n => n.text).join(' '), /пириформной корой/);
-  assert.match(byId[72].editorial_notes.map(n => n.text).join(' '), /поле 4/);
+  assert.match(byId[72].editorial_notes.map(n => n.text).join(' '), /полю 4/);
   assert.match(byId[73].editorial_notes.map(n => n.text).join(' '), /теменно-островковая вестибулярная кора/);
   assert.match(byId[74].editorial_notes.map(n => n.text).join(' '), /только по ведущей руке/);
   assert.match(byId[80].editorial_notes.map(n => n.text).join(' '), /Не приписывать переднему спиноталамическому пути стереогнозию/);
@@ -379,7 +379,11 @@ test('проверенные ответы по коре и внутренней 
 });
 
 test('ошибочные изображения лекций скрыты из пользовательского конспекта', async () => {
-  const hidden = window.CnsSlidesData.slides.filter(s => s.editorial_hidden);
+  const slideSource = fs.readFileSync(path.join(root, 'js/cns-slides-data.js'), 'utf8');
+  const marker = 'window.CnsSlidesData = ';
+  const start = slideSource.indexOf(marker) + marker.length;
+  const slideData = JSON.parse(slideSource.slice(start, slideSource.lastIndexOf(';')));
+  const hidden = slideData.slides.filter(s => s.editorial_hidden);
   assert.ok(hidden.length >= 25);
   for (const [deck, n] of [['spinal',53], ['spinal',54], ['spinal',98], ['spinal',99],
     ['dien',4], ['dien',15], ['dien',55], ['tel',56], ['tel',60], ['tel',61],
@@ -408,7 +412,7 @@ test('проверенные ответы по общим принципам Ц�
   assert.match(plain(17), /сенсорные плакоды/);
   assert.match(plain(23), /C5–T1/);
   assert.match(plain(25), /существование и значение остаются спорными/);
-  assert.match(plain(43), /распределёнными сетями/);
+  assert.match(plain(43), /распределённой сети/);
   assert.match(plain(52), /Субталамус и гипоталамус — разные части/);
   assert.match(plain(54), /fasciculus retroflexus/);
   assert.match(plain(62), /частично перекрываются/);
