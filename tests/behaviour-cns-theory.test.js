@@ -233,3 +233,21 @@ test('additional spinal-cord slide does not reverse posterior-horn nucleus funct
   const q22 = data().find(q => q.id === 22);
   assert.match(q22.notices.map(n => n.text).join(' '), /substantia gelatinosa и nucleus proprius/);
 });
+
+
+test('дополнительные уточнения по мозжечку, таламусу, корковым центрам и проводящим путям', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  assert.match(byId[47].notices.map(n => n.text).join(' '), /archicerebellum соответствует преимущественно клочково-узелковой доле/);
+  assert.match(byId[53].notices.map(n => n.text).join(' '), /латеральное коленчатое тело/);
+  assert.match(byId[57].notices.map(n => n.text).join(' '), /ошибочно помещено в заднюю область гипоталамуса/);
+  assert.match(byId[59].notices.map(n => n.text).join(' '), /круга Пейпца/);
+  assert.match(byId[65].notices.map(n => n.text).join(' '), /сосцевидных тел в круге Пейпца/);
+  assert.match(byId[71].notices.map(n => n.text).join(' '), /пириформной корой/);
+  assert.match(byId[72].notices.map(n => n.text).join(' '), /поле 4/);
+  assert.match(byId[73].notices.map(n => n.text).join(' '), /теменно-островковая вестибулярная кора/);
+  assert.match(byId[74].notices.map(n => n.text).join(' '), /только по ведущей руке/);
+  assert.match(byId[80].notices.map(n => n.text).join(' '), /Не приписывать переднему спиноталамическому пути стереогнозию/);
+  assert.match(byId[84].notices.map(n => n.text).join(' '), /не следует представлять как простой тракт/);
+  assert.match(byId[88].notices.map(n => n.text).join(' '), /преимущественно в верхнем холмике/);
+  assert.match(byId[88].notices.map(n => n.text).join(' '), /существование как отдельного нисходящего пути остаётся спорным/);
+});
