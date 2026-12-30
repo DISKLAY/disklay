@@ -118,6 +118,8 @@ test('«Из презентации»: слайды лекций привяза�
     }
   }
   assert.ok(topics.size > 70, 'слайды есть у большинства вопросов: ' + topics.size);
+  const sensitivityOverview = slides.find(s => s.deck === 'paths' && s.n === 43);
+  assert.ok(sensitivityOverview.topics.includes(11), 'слайд 43 привязан к вопросу 11 о видах чувствительной иннервации');
   const files = fs.readdirSync(path.join(root, 'assets/anatomy/cns-slides'));
   assert.deepEqual(files.sort(), [...used].sort(), 'лишних рисунков нет');
 });
