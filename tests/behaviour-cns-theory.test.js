@@ -178,3 +178,21 @@ test('дополнительные редакторские пометки по 
   assert.match(byId[42].notices[0].text, /чрезмерно категорична/);
   assert.match(byId[45].notices[0].text, /руброоливарные связи/);
 });
+
+test('дополнительные редакторские пометки по коре и проводящим путям', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  for (const id of [69, 71, 74, 75, 79, 80, 81, 82, 83, 88, 90, 91, 92]) {
+    assert.ok(byId[id].notices?.length, 'пометка вопроса ' + id);
+  }
+  assert.match(byId[69].notices[0].text, /парацентральная долька/);
+  assert.match(byId[71].notices[0].text, /островке/);
+  assert.match(byId[74].notices[0].text, /зона Экнера/);
+  assert.match(byId[75].notices[0].text, /ретролентикулярную часть/);
+  for (const id of [79, 80, 82]) assert.match(byId[id].notices[0].text, /три нейрона/);
+  assert.match(byId[81].notices[0].text, /не следует обозначать мозжечковую кору как третий нейрон/);
+  assert.match(byId[83].notices[0].text, /перекрещивания слуховых волокон происходят в мосту/);
+  assert.match(byId[88].notices[0].text, /переднем \(вентральном\) канатике/);
+  assert.match(byId[90].notices[0].text, /субдуральном пространстве/);
+  assert.match(byId[91].notices[0].text, /часть дна/);
+  assert.match(byId[92].notices[0].text, /активного транспорта/);
+});
