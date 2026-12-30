@@ -268,3 +268,10 @@ test('уточнения по эмбриональным мозговым пуз
   assert.match(byId[18].notices.map(n => n.text).join(' '), /metencephalon и myelencephalon/);
   assert.match(byId[90].notices.map(n => n.text).join(' '), /непосредственно в венозные синусы/);
 });
+
+
+test('Q81 включает клино-мозжечковый путь для верхней конечности', () => {
+  const q81 = data().find(q => q.id === 81);
+  assert.match(q81.notices.map(n => n.text).join(' '), /клино-мозжечковый путь/);
+  assert.match(q81.notices.map(n => n.text).join(' '), /добавочном клиновидном ядре/);
+});
