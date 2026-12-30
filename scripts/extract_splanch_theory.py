@@ -539,6 +539,103 @@ def flow_digest(doc, ocr_dir, titles, b):
         sys.exit('В пищеварительной найдено %d разделов из 38' % (expect - 1))
 
 
+
+def apply_editorial_ocr_fixes(rows):
+    """Точечная очистка подтверждённых OCR-ошибок; не заменяет сверку с исходником."""
+    by_id = {q['id']: q for q in rows}
+
+    def replace_in_runs(qid, old, new):
+        found = 0
+        for block in by_id[qid]['blocks']:
+            for run in block.get('runs', []):
+                if old in run['text']:
+                    run['text'] = run['text'].replace(old, new)
+                    found += 1
+        if found != 1:
+            raise RuntimeError('OCR-правка вопроса %s: %r — найдено %d раз' % (qid, old, found))
+
+    q15 = by_id[15]['blocks']
+    for i, block in enumerate(q15):
+        joined = ''.join(run['text'] for run in block.get('runs', []))
+        marker = '; ас селубка | 3 Тело, corpus ventriculi, — простирается от свода до привратника; Части желудка . Я'
+        if marker in joined:
+            first = joined.split(marker, 1)[0].replace('влево ОТ', 'влево от') + ';'
+            block['runs'] = [{'text': first, 'bold': False}]
+            q15.insert(i + 1, {'type': 'list', 'page': block.get('page', 31),
+                               'runs': [{'text': '3. Тело, corpus ventriculi, — простирается от свода до привратника;',
+                                         'bold': False}]})
+            break
+    else:
+        text = ' '.join(run['text'] for block in q15 for run in block.get('runs', []))
+        if '3. Тело, corpus ventriculi' not in text:
+            raise RuntimeError('Не найден OCR-фрагмент таблицы частей желудка (вопрос 15)')
+
+    for old, new in [
+        ('лод диафрагмой', 'под диафрагмой'),
+        ('лупочную область', 'пупочную область'),
+        ('• передняя, paries anterior, Стенки редняя, + оо', '• передняя, paries anterior.'),
+        ('• малая, curvatura ventriculi minor; Кривизны a', '• малая, curvatura ventriculi minor;'),
+    ]:
+        replace_in_runs(15, old, new)
+    for block in q15:
+        block['runs'] = [run for run in block.get('runs', []) if run['text'] != 'Wars наса']
+
+    replace_in_runs(19, 'BOPCHHOK', 'ворсинок')
+    replace_in_runs(26, 'Teno, corpus', 'тело, corpus')
+    replace_in_runs(26, 'Ha внутренней', 'на внутренней')
+    replace_in_runs(26, 'открывается На медиальной', 'открывается на медиальной')
+    replace_in_runs(26, 'ductus — рапсгеайси    if len(sys.argv) < 5:
+        sys.exit(__doc__)
+    ocr_dir, resp_pdf, list_pdf, digest_pdfs = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+    digest = pymupdf.open()
+    for part in digest_pdfs:
+        digest.insert_pdf(pymupdf.open(part))
+    titles = official_titles(list_pdf)
+    FIGS.mkdir(parents=True, exist_ok=True)
+    for old in FIGS.glob('*.webp'):
+        old.unlink()
+    b = Builder()
+    flow_digest(digest, ocr_dir, titles, b)
+    b.cur = None
+    flow_text_pdf(pymupdf.open(resp_pdf), RESP_ANCHORS, titles, RESP_EXTRA_TITLES, b, 'resp')
+
+    rows = []
+    for qid in range(1, 85):
+        q = b.questions.get(qid) or {'id': qid, 'title': titles[qid], 'source': None, 'pages': [], 'blocks': []}
+        if q['id'] in NOTICES:
+            q['notices'] = [{'type': k, 'text': v} for k, v in NOTICES[q['id']]]
+        if q['id'] in REFS:
+            q['refs'] = REFS[q['id']]
+        if not q['blocks'] and q['id'] not in REFS and q['id'] not in NOTICES:
+            sys.exit('Вопрос %d без текста' % q['id'])
+        rows.append(q)
+    for qid in ('x1', 'x2', 'x3', 'x4', 'x5'):
+        q = b.questions[qid]
+        q['extra'] = True
+        rows.append(q)
+    for q in rows:
+        if q['source'] == 'digest' and q['blocks']:
+            q.setdefault('notices', []).insert(0, {'type': 'ocr', 'text': OCR_NOTE})
+        if not q['source']:
+            q.pop('source')
+        if not q['pages']:
+            q.pop('pages')
+    header = ('/* Сгенерировано scripts/extract_splanch_theory.py — не править вручную.\n'
+              '   Конспект 3 коллоквиума (спланхнология): 84 вопроса официального списка + «Дополнительно».\n'
+              '   Ответы дословно из «Расписанной теории»; вопросы 1–35 распознаны с картинок (OCR);\n'
+              '   рисунки — assets/anatomy/splanch-theory/. */\n')
+    OUT.write_text(header + 'window.SplanchTheoryData = ' + json.dumps(rows, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf8')
+    count = lambda t: sum(1 for q in rows for x in q['blocks'] if x['type'] == t)
+    print('Вопросов %d (+%d доп.), блоков %d, рисунков %d → %s' % (
+        84, len(rows) - 84, sum(len(q['blocks']) for q in rows), count('figure'), OUT.relative_to(ROOT)))
+
+
+if __name__ == '__main__':
+    main()
+, 'ductus pancreaticus')
+    replace_in_runs(32, 'MOYETOYHUKM', 'мочеточники')
+
+
 def main():
     if len(sys.argv) < 5:
         sys.exit(__doc__)
@@ -576,6 +673,7 @@ def main():
             q.pop('source')
         if not q['pages']:
             q.pop('pages')
+    apply_editorial_ocr_fixes(rows)
     header = ('/* Сгенерировано scripts/extract_splanch_theory.py — не править вручную.\n'
               '   Конспект 3 коллоквиума (спланхнология): 84 вопроса официального списка + «Дополнительно».\n'
               '   Ответы дословно из «Расписанной теории»; вопросы 1–35 распознаны с картинок (OCR);\n'

@@ -131,3 +131,21 @@ test('фото «тыков» базы 3: снимки пищеваритель�
   assert.ok(view.has(35, '3'));
   assert.equal(view.has(35, '4'), false, 'снимки базы 3 не видны в базе 4 (у навыка 35 ЦНС фото нет)');
 });
+
+test('точечные OCR-исправления: желудок, толстая кишка, желчный пузырь и брюшная полость', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  const text = id => byId[id].blocks.flatMap(b => b.runs || []).map(r => r.text).join(' ');
+  const q15 = text(15);
+  assert.match(q15, /3\. Тело, corpus ventriculi, — простирается от свода до привратника/);
+  assert.match(q15, /передняя, paries anterior/);
+  assert.match(q15, /малая, curvatura ventriculi minor/);
+  assert.doesNotMatch(q15, /ас селубка|Стенки редняя|Кривизны a|Wars наса|лод диафрагмой|лупочную область/);
+  assert.match(text(19), /отсутствием ворсинок/);
+  assert.doesNotMatch(text(19), /BOPCHHOK/);
+  assert.match(text(26), /тело, corpus/);
+  assert.match(text(26), /ductus pancreaticus/);
+  assert.doesNotMatch(text(26), /Teno|рапсгеайси\$|Ha внутренней|открывается На медиальной/);
+  assert.match(text(32), /мочеточники/);
+  assert.doesNotMatch(text(32), /MOYETOYHUKM/);
+});
+

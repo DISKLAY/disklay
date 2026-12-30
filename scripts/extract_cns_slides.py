@@ -207,6 +207,42 @@ def topics_of(deck, n):
     return None
 
 
+
+def correct_known_slide_text(slides):
+    """Исправить подтверждённую терминологическую ошибку в слайде dien-004."""
+    slide = next((s for s in slides if s['deck'] == 'dien' and s['n'] == 4), None)
+    if slide is None:
+        raise RuntimeError('Не найден слайд dien-004')
+
+    def replace_in_slide(old, new):
+        found = 0
+        for block in slide['blocks']:
+            for run in block.get('runs', []):
+                if old in run['text']:
+                    run['text'] = run['text'].replace(old, new, 1)
+                    found += 1
+        if found > 1:
+            raise RuntimeError('Неоднозначная правка слайда dien-004: ' + old)
+        if found == 0:
+            text = ''.join(run['text'] for block in slide['blocks'] for run in block.get('runs', []))
+            if new not in text:
+                raise RuntimeError('Не найден фрагмент слайда dien-004: ' + old)
+
+    replace_in_slide('prosencephalon', 'telencephalon')
+    replace_in_slide('rhombencephalon', 'metencephalon')
+    replace_in_slide('• промежуточный', '• промежуточный мозг')
+    replace_in_slide('mesencephalon и', 'mesencephalon')
+    replace_in_slide(
+        'Передний мозг делится на конечный и промежуточный, а ромбовидный мозг – на задний и продолговатый, из заднего мозга формруются мост и мозжечок.',
+        'Передний мозг (prosencephalon) делится на конечный мозг (telencephalon) и промежуточный мозг (diencephalon), а ромбовидный мозг (rhombencephalon) — на задний мозг (metencephalon) и продолговатый мозг (myelencephalon); из заднего мозга формируются мост и мозжечок.'
+    )
+    note = 'Уточнение: изображение исходного слайда сохраняет исходную ошибку; корректная терминология приведена в тексте выше.'
+    all_text = ''.join(run['text'] for block in slide['blocks'] for run in block.get('runs', []))
+    if note not in all_text:
+        index = next((i for i, block in enumerate(slide['blocks']) if block['type'] == 'figure'), len(slide['blocks']))
+        slide['blocks'].insert(index, {'type': 'text', 'runs': [{'text': note, 'bold': False}]})
+
+
 def main():
     args = sys.argv[1:]
     dump = '--dump' in args
@@ -288,6 +324,7 @@ def main():
                 side = f.x0 >= text_right - 10 or f.x1 <= text_left + 10
                 (before if (not side and f.y1 <= min((l['bbox'].y0 for l in flow), default=1e9) + 5) else after).append(fig)
             slides.append({'deck': key, 'n': n, 'topics': ids, 'blocks': before + ordered + after})
+    correct_known_slide_text(slides)
     if dump:
         return
     for key, n, t in skipped:
