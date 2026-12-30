@@ -51,9 +51,11 @@ test('редакторские заметки остаются в генерат
   const generated = JSON.stringify(rows);
   assert.doesNotMatch(generated, /editorial_notes|DeepSeek/, 'внутренние заметки не входят в клиентский payload');
   const source = fs.readFileSync(path.join(root, 'scripts/extract_cns_theory.py'), 'utf8');
-  const noticeBlock = source.match(/NOTICES = \\{([\\s\\S]*?)\\n\\}/);
-  assert.ok(noticeBlock, 'редакторская история хранится в генераторе');
-  const noticeIds = [...noticeBlock[1].matchAll(/^\\s*(\\d+):/gm)].map(m => Number(m[1]));
+  const noticeStart = source.indexOf('NOTICES = {');
+  const noticeEnd = source.indexOf('\\n}', noticeStart);
+  assert.ok(noticeStart >= 0 && noticeEnd > noticeStart, 'редакторская история хранится в генераторе');
+  const noticeBlock = source.slice(noticeStart, noticeEnd);
+  const noticeIds = [...noticeBlock.matchAll(/^\\s*(\\d+):/gm)].map(m => Number(m[1]));
   assert.ok(noticeIds.includes(19) && noticeIds.includes(33) && noticeIds.includes(84));
   assert.ok(noticeIds.length >= 50, 'заметки сохранены для редакторского аудита');
   assert.match(JSON.stringify(byId[33].blocks), /Промежуточный мозг/);
