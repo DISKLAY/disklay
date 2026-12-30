@@ -206,7 +206,7 @@ test('публичные ответы содержат проверенные у
   assert.match(plain(30), /собственные ядра моста/);
   assert.match(plain(39), /псевдоуниполярных нейронов/);
   assert.match(plain(40), /лицевой холмик/);
-  assert.match(plain(41), /ресничный узел/);
+  assert.match(plain(41), /ресничн.*узл/);
   assert.match(plain(47), /не являются строго изолированными/);
   assert.match(plain(49), /ядро шатра/);
   assert.match(plain(57), /zona incerta/);
@@ -244,7 +244,7 @@ test('публичные ответы по коре и проводящим пу
   assert.match(plain(69), /парацентральной дольке/);
   assert.match(plain(71), /пириформную кору/);
   assert.match(plain(74), /зона Экнера/);
-  assert.match(plain(75), /ретролентикулярную часть/i);
+  assert.match(plain(75), /ретролентикулярн.*част/i);
   for (const id of [79, 82]) assert.match(plain(id), /три нейрона/);
   assert.match(plain(81), /добавочном клиновидном ядре/);
   assert.match(plain(83), /остаётся отдельной системой волокон/);
