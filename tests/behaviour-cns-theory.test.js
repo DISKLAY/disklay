@@ -157,6 +157,10 @@ test('ошибочный слайд о вторичных мозговых пу�
   const text = q18.blocks.map(b => b.runs?.map(r => r.text).join('') || '').join(' ');
   assert.match(text, /metencephalon \\(задний мозг: мост и мозжечок\\)/);
   assert.match(text, /myelencephalon \\(продолговатый мозг\\)/);
+  assert.match(text, /анэнцефалии/);
+  assert.match(text, /spina bifida/);
+  assert.match(text, /голопрозэнцефалию/);
+  assert.match(text, /мальформации Денди—Уокера/);
 });
 
 
