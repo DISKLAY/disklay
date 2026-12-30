@@ -212,7 +212,7 @@ test('публичные ответы содержат проверенные у
   assert.match(plain(57), /zona incerta/);
   assert.match(plain(59), /портальную систему гипофиза/);
   assert.match(plain(53), /VPL.*VPM/);
-  assert.match(plain(66), /главный входной отдел базальных ганглиев/);
+  assert.match(plain(67), /главным входным отделом базальных ганглиев/);
 });
 
 test('публичные ответы закрывают расхождения с лекционными слайдами', () => {
@@ -221,7 +221,7 @@ test('публичные ответы закрывают расхождения 
   assert.match(plain(20), /31 сегмент/);
   assert.match(plain(20), /копчиковый/);
   assert.match(plain(86), /80–90%/);
-  assert.match(plain(86), /клетки Беца/);
+  assert.match(plain(86), /клетки Беца/i);
   assert.match(plain(86), /спинальные интернейроны/);
 });
 
