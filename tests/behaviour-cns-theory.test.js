@@ -45,14 +45,19 @@ test('данные конспекта ЦНС: 92 вопроса по поряд�
   assert.doesNotMatch(text, /lechfidor|t\.me\//i, 'реклама канала не перенесена');
 });
 
-test('редакторские пометки остаются в метаданных; вопросы 51 и 76 получили ответы', () => {
-  const byId = Object.fromEntries(data().map(q => [q.id, q]));
-  assert.match(byId[19].editorial_notes[0].text, /DeepSeek/);
-  assert.equal(byId[33].editorial_notes[0].type, 'warning');
-  assert.match(byId[33].editorial_notes[0].text, /промежуточным мозгом/);
+test('редакторские заметки остаются в генераторе, но не попадают в клиентские данные; вопросы 51 и 76 получили ответы', () => {
+  const rows = data();
+  const byId = Object.fromEntries(rows.map(q => [q.id, q]));
+  const generated = JSON.stringify(rows);
+  assert.doesNotMatch(generated, /editorial_notes|DeepSeek/, 'внутренние заметки не входят в клиентский payload');
+  const source = fs.readFileSync(path.join(root, 'scripts/extract_cns_theory.py'), 'utf8');
+  const noticeBlock = source.match(/NOTICES = \\{([\\s\\S]*?)\\n\\}/);
+  assert.ok(noticeBlock, 'редакторская история хранится в генераторе');
+  const noticeIds = [...noticeBlock[1].matchAll(/^\\s*(\\d+):/gm)].map(m => Number(m[1]));
+  assert.ok(noticeIds.includes(19) && noticeIds.includes(33) && noticeIds.includes(84));
+  assert.ok(noticeIds.length >= 50, 'заметки сохранены для редакторского аудита');
   assert.match(JSON.stringify(byId[33].blocks), /Промежуточный мозг/);
   assert.doesNotMatch(JSON.stringify(byId[33].blocks), /Сверху: Продолговатый мозг/, 'ошибочная формулировка не показывается');
-  assert.match(byId[84].editorial_notes[0].text, /Гайворонского/);
   assert.ok(byId[51].blocks.length > 0);
   assert.ok(byId[76].blocks.length > 0);
   assert.equal(byId[51].refs, undefined);
