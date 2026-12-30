@@ -386,6 +386,10 @@ test('ошибочные изображения лекций не попадаю
   for (const [deck, n] of hiddenIds) {
     assert.ok(!window.CnsSlidesData.slides.some(s => s.deck === deck && s.n === n), deck + '-' + n + ' не должен попадать в данные приложения');
   }
+  const imageDir = path.join(root, 'assets/anatomy/cns-slides');
+  const imageFiles = fs.readdirSync(imageDir).filter(name => name.endsWith('.webp')).sort();
+  const usedImages = [...new Set(window.CnsSlidesData.slides.flatMap(s => s.blocks.filter(b => b.type === 'figure').map(b => path.basename(b.src))))].sort();
+  assert.deepEqual(imageFiles, usedImages, 'в клиентском каталоге не должно оставаться неиспользуемых изображений слайдов');
 });
 
 test('проверенные ответы по общим принципам ЦНС и классификации путей не используют универсальные упрощения', () => {
