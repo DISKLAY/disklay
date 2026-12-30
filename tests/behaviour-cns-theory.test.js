@@ -317,3 +317,20 @@ test('Q86 не сводит происхождение кортикоспина�
   assert.match(q86.editorial_notes.map(n => n.text).join(' '), /клетки Беца составляют лишь небольшую часть/);
   assert.match(q86.editorial_notes.map(n => n.text).join(' '), /спинальные интернейроны/);
 });
+
+test('проверенные ответы заменяют ошибочные формулировки по базовой нейроанатомии', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  const plain = id => JSON.stringify(byId[id].blocks);
+  assert.match(plain(2), /желточного мешка/);
+  assert.doesNotMatch(plain(2), /из моноцитов крови/);
+  assert.match(plain(3), /сером веществе ЦНС/);
+  assert.doesNotMatch(plain(3), /В задних корешках спинного мозга/);
+  assert.match(plain(7), /комплекс подкорковых ядер/);
+  assert.doesNotMatch(plain(7), /миндалину/);
+  assert.match(plain(20), /31 сегмент/);
+  assert.doesNotMatch(plain(20), /31-33 сегмента|1-3 пары/);
+  assert.match(plain(21), /T1–L2/);
+  assert.match(plain(27), /эпидуральное пространство.*жировую клетчатку/s);
+  assert.doesNotMatch(plain(27), /Небольшое количество спинномозговой жидкости/);
+  assert.match(plain(34), /мосто-мозжечковые волокна/);
+});
