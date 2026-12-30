@@ -251,3 +251,13 @@ test('дополнительные уточнения по мозжечку, т�
   assert.match(byId[88].notices.map(n => n.text).join(' '), /преимущественно в верхнем холмике/);
   assert.match(byId[88].notices.map(n => n.text).join(' '), /существование как отдельного нисходящего пути остаётся спорным/);
 });
+
+
+test('исправления по первичным чувствительным нейронам, рефлекторной дуге и рецепторам', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  assert.match(byId[3].notices.map(n => n.text).join(' '), /ветвями одного аксона/);
+  assert.match(byId[4].notices.map(n => n.text).join(' '), /моносинаптический рефлекс растяжения/);
+  assert.match(byId[4].notices.map(n => n.text).join(' '), /электрические синапсы.*в обе стороны/);
+  assert.match(byId[11].notices.map(n => n.text).join(' '), /тельца Пачини.*глубокого давления/);
+  assert.match(byId[11].notices.map(n => n.text).join(' '), /каротидном синусе и дуге аорты/);
+});
