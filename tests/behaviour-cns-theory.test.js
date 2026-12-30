@@ -137,3 +137,19 @@ test('слайд 4: вторичные мозговые пузыри назва�
   assert.doesNotMatch(text, /задний мозг, rhombencephalon/);
 });
 
+
+
+test('редакторские пометки по топографии и содержанию вопросов 30, 39–41, 47, 49, 57, 59', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  for (const id of [30, 39, 40, 41, 47, 49, 57, 59]) {
+    assert.ok(byId[id].notices?.length, 'пометка вопроса ' + id);
+  }
+  assert.match(byId[30].notices[0].text, /собственные ядра моста/);
+  assert.match(byId[39].notices[0].text, /первичных чувствительных псевдоуниполярных нейронов/);
+  assert.match(byId[40].notices[0].text, /лицевой холмик/);
+  assert.match(byId[41].notices[0].text, /ресничный узел/);
+  assert.match(byId[47].notices[0].text, /не совпадает полностью/);
+  assert.match(byId[49].notices[0].text, /ядра шатра/);
+  assert.match(byId[57].notices[0].text, /zona incerta/);
+  assert.match(byId[59].notices[0].text, /портальную систему/);
+});
