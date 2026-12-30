@@ -221,3 +221,10 @@ test('новые материалы по стволу, таламусу и ба�
   assert.match(byId[66].notices[0].text, /основной вход базальных ганглиев/);
   assert.match(byId[67].notices[0].text, /прямого\/непрямого путей/);
 });
+
+test('additional lecture slides flag thalamic, limbic and cortical-association inaccuracies', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  assert.match(byId[53].notices.map(n => n.text).join(' '), /вкусовая и вестибулярная информация/);
+  assert.match(byId[65].notices.map(n => n.text).join(' '), /ретикулярная формация ствола ошибочно включена/);
+  assert.match(byId[73].notices.map(n => n.text).join(' '), /корковую афферентацию/);
+});
