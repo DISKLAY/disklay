@@ -435,3 +435,17 @@ test('восходящие и ассоциативные пути описаны
   assert.match(plain(78), /обонятельная — к первичной обонятельной коре/);
   assert.doesNotMatch(plain(78), /передний спиноталамический путь.*стереогноз/);
 });
+
+test('проверенные ответы уточняют ствол мозга, желудочки и базальные ядра', () => {
+  const byId = Object.fromEntries(data().map(q => [q.id, q]));
+  const plain = id => JSON.stringify(byId[id].blocks);
+  assert.match(plain(24), /Пластинка X окружает центральный канал/);
+  assert.match(plain(24), /substantia gelatinosa/);
+  assert.match(plain(29), /ретикулярная формация/);
+  assert.doesNotMatch(plain(29), /Вся серая масса ствола представлена ядрами/);
+  assert.match(plain(32), /понтомезэнцефалической борозде/);
+  assert.match(plain(35), /срединную апертуру.*Мажанди/s);
+  assert.match(plain(35), /активного транспорта ионов и воды/);
+  assert.match(plain(60), /гемато-ликворный барьер/);
+  assert.match(plain(61), /выборе, запуске и подавлении двигательных программ/);
+});
