@@ -98,7 +98,7 @@ test('конспекты 1–4: общий вид — разделы, «Разв
     assert.ok(app.$('.cns-view[data-notes="splanch-theory"] [data-topic="15"] .note-mark--num[data-n="1"]'), 'нумерованный пункт — значок с номером');
     assert.ok(q21.querySelector('.note-lat'), 'латынь в скобках выделена');
     assert.ok(q21.querySelector('.note-term'), 'ведущий термин выделен');
-    assert.ok(app.$('[data-topic="36"] .note-table__head'), 'таблица с шапкой');
+    assert.ok(app.$('[data-topic="68"] .note-table__head'), 'таблица с шапкой в вопросе 68');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 
