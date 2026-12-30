@@ -79,12 +79,15 @@ test('экран конспекта ЦНС: раскрытие ответа, с�
     assert.ok(visible.includes('24'), 'поиск находит вопрос 24');
     assert.ok(visible.length < 92);
 
+    search.value = '';
+    search.dispatchEvent(new app.window.Event('input', { bubbles: true }));
     app.$('[data-topic="51"]').open = true;
     assert.match(app.$('[data-topic="51"]').textContent, /Мозжечок соединён со стволом/);
     app.$('[data-topic="34"]').open = true;
     assert.equal(app.$('[data-topic="34"]').open, true, 'вопрос 34 раскрывается самостоятельно');
     assert.equal(app.$('[data-topic="34"]').hidden, false, 'поиск сброшен');
-    assert.ok(app.$('.cns-figure img[loading="lazy"]'), 'схемы грузятся лениво');
+    app.$('[data-topic="44"]').open = true;
+    assert.ok(app.$('[data-topic="44"] .cns-figure img[loading="lazy"]'), 'схемы грузятся лениво');
     const slides = app.$('[data-topic="77"] [data-slides]');
     assert.ok(slides, 'под ответом — «Из презентации»');
     assert.equal(slides.open, false, 'слайды свёрнуты');
