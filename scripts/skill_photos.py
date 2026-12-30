@@ -24,7 +24,7 @@ js/anatomy-skills-photos-data.js под нужной базой (коллокв�
       подписи задаёт их явно, "skills": [] — без привязки.
       Превью закрытой версии — /tmp/skill-photos/<name>.png.
 
-  pdf PDF PAGE OUT.png OUT.json [--width 1400]
+  pdf PDF PAGE OUT.png OUT.json [--width 1400] [--crop]
       Страница PDF, где подписи — текстовый слой поверх фото (например,
       «Расписанные практические навыки»): OUT.png — страница с подписями,
       OUT.json — рамки подписей прямо из PDF, без ручной сетки. Многострочные
@@ -219,8 +219,19 @@ def cmd_pdf(a):
     if not 1 <= a.page <= len(doc):
         sys.exit('В PDF %d страниц' % len(doc))
     page = doc[a.page - 1]
-    zoom = a.width / page.rect.width
-    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+    clip = page.rect
+    if a.crop:                                      # только фото и подписи, без белых полей страницы
+        parts = [fitz.Rect(i['bbox']) & page.rect for i in page.get_image_info()]
+        parts += [fitz.Rect(l['bbox']) for b in page.get_text('dict')['blocks'] if not b['type'] for l in b['lines']
+                  if ''.join(s['text'] for s in l['spans']).strip()]
+        parts = [r for r in parts if not r.is_empty]
+        if parts:
+            clip = fitz.Rect(parts[0])
+            for r in parts[1:]:
+                clip |= r
+            clip = (clip + (-6, -6, 6, 6)) & page.rect
+    zoom = a.width / clip.width if a.width else 2.0  # --width 0 — вдвое (≈144 dpi)
+    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, alpha=False)
     pix.save(a.out_png)
     lines = []
     for block in page.get_text('dict')['blocks']:
@@ -228,9 +239,10 @@ def cmd_pdf(a):
             continue
         for line in block['lines']:
             text = re.sub(r'\s+', ' ', ''.join(s['text'] for s in line['spans'])).strip()
-            if line['dir'] != (1.0, 0.0) or len(re.findall(r'[A-Za-z]', text)) < 3:
+            if line['dir'] != (1.0, 0.0) or not text:
                 continue
-            lines.append({'text': text, 'box': list(line['bbox'])})
+            # без латыни — только продолжение подписи («(он здесь оторван)»), не новая подпись
+            lines.append({'text': text, 'box': list(line['bbox']), 'latin': len(re.findall(r'[A-Za-z]', text)) >= 3})
     lines.sort(key=lambda l: (l['box'][1], l['box'][0]))
     labels = []
     for line in lines:
@@ -238,7 +250,7 @@ def cmd_pdf(a):
         h = y2 - y1
         for lab in reversed(labels):
             lx1, ly1, lx2, ly2 = lab['box']
-            near_y = 0 <= y1 - lab['last'] < 0.8 * h
+            near_y = -0.5 * h <= y1 - lab['last'] < 0.8 * h
             same_col = abs(x1 - lx1) < 25 or abs(x2 - lx2) < 25 or (x1 < lx2 and x2 > lx1)
             if near_y and same_col and (line['text'][0].islower() or line['text'][0] == '('):
                 lab['l'] += ' ' + line['text']
@@ -246,8 +258,10 @@ def cmd_pdf(a):
                 lab['last'] = y2
                 break
         else:
-            labels.append({'l': line['text'], 'box': [x1, y1, x2, y2], 'last': y2})
-    out = [{'l': lab['l'], 'box': [round(v * zoom) for v in lab['box']]} for lab in labels]
+            if line['latin']:
+                labels.append({'l': line['text'], 'box': [x1, y1, x2, y2], 'last': y2})
+    out = [{'l': lab['l'], 'box': [round((v - (clip.x0 if k % 2 == 0 else clip.y0)) * zoom) for k, v in enumerate(lab['box'])]}
+           for lab in labels]
     Path(a.out_json).write_text(json.dumps({'space': [pix.width, pix.height], 'labels': out}, ensure_ascii=False, indent=1), encoding='utf8')
     print('Страница %d: %dx%d, подписей %d → %s, %s' % (a.page, pix.width, pix.height, len(out), a.out_png, a.out_json))
     for lab in out:
@@ -449,7 +463,8 @@ def main():
     b.add_argument('--src', required=True); b.add_argument('--labels', required=True); b.add_argument('--width', type=int)
     b.add_argument('--refine', action='store_true'); b.add_argument('--pad', type=int, default=5)
     f = sub.add_parser('pdf'); f.add_argument('pdf'); f.add_argument('page', type=int); f.add_argument('out_png'); f.add_argument('out_json')
-    f.add_argument('--width', type=int, default=1400)
+    f.add_argument('--width', type=int, default=1400, help='ширина OUT.png; 0 — масштаб 2')
+    f.add_argument('--crop', action='store_true', help='обрезать белые поля: только картинки и подписи')
     sub.add_parser('check')
     r = sub.add_parser('remove'); r.add_argument('--bank', required=True); r.add_argument('--name', required=True)
     a = ap.parse_args()

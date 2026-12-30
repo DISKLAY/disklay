@@ -199,7 +199,7 @@ test('фокус просят все экраны упражнений и чте
   assert.match(oral, /last\.indexOf\('#\/anatomy-oral'\)!==0/, 'выход не ведёт обратно в тот же раздел');
   const cns = read('js/views-cns-theory.js');
   assert.match(cns, /window\.MedzoFocusMode\.enter\(\{ label: 'Назад'/, 'конспект ЦНС — тоже фокус');
-  assert.match(cns, /last\.indexOf\('#\/cns-theory'\) !== 0/, 'выход из конспекта ЦНС не ведёт в него же');
+  assert.match(cns, /last\.indexOf\('#\/' \+ set\.route\) !== 0/, 'выход из конспекта (ЦНС, спланхнология) не ведёт в него же');
   const histo = read('js/views-histology.js');
   assert.match(histo, /\['run','structure-run','theory-run'\]\.includes\(screen\)&&window\.MedzoFocusMode\)window\.MedzoFocusMode\.enter/);
 });

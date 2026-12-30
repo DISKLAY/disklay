@@ -77,11 +77,47 @@ test('экран конспекта ЦНС: вопрос по ссылке, по
     assert.ok(visible.length < 92);
 
     app.$('[data-topic="51"]').open = true;
-    app.$('[data-topic="51"] [data-cns-topic="34"]').click();
+    app.$('[data-topic="51"] [data-note-topic="34"]').click();
     await app.settle(100);
     assert.equal(app.$('[data-topic="34"]').open, true, 'ссылка раскрывает вопрос 34');
     assert.equal(app.$('[data-topic="34"]').hidden, false, 'поиск сброшен');
     assert.ok(app.$('.cns-figure img[loading="lazy"]'), 'схемы грузятся лениво');
+    const slides = app.$('[data-topic="77"] [data-slides]');
+    assert.ok(slides, 'под ответом — «Из презентации»');
+    assert.equal(slides.open, false, 'слайды свёрнуты');
+    assert.match(slides.querySelector('summary').textContent, /Из презентации · \d+ слайд/);
+    assert.ok(slides.querySelector('.cns-slide__src').textContent.includes('слайд'));
+    assert.ok(!app.$('[data-extra-title]'), 'в ЦНС нет «Дополнительно»');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
+});
+
+test('«Из презентации»: слайды лекций привязаны к вопросам ЦНС, рисунки на месте, лишних нет', () => {
+  const window = {};
+  new Function('window', fs.readFileSync(path.join(root, 'js/cns-slides-data.js'), 'utf8'))(window);
+  const { decks, slides } = window.CnsSlidesData;
+  assert.deepEqual(Object.keys(decks).sort(), ['dien', 'paths', 'spinal', 'tel']);
+  assert.ok(slides.length > 300, 'слайдов ' + slides.length);
+  const used = new Set();
+  const topics = new Set();
+  for (const s of slides) {
+    assert.ok(decks[s.deck] && s.n > 0, s.deck + ' ' + s.n);
+    assert.ok(s.topics.length > 0 && s.topics.every(t => Number.isInteger(t) && t >= 1 && t <= 92), 'вопросы слайда ' + s.deck + ' ' + s.n);
+    s.topics.forEach(t => topics.add(t));
+    assert.ok(s.blocks.length > 0);
+    for (const b of s.blocks) {
+      assert.ok(['text', 'list', 'heading', 'figure'].includes(b.type), b.type);
+      if (b.type === 'figure') {
+        assert.match(b.src, /^assets\/anatomy\/cns-slides\/(dien|tel|paths|spinal)-\d{3}-\d+\.webp$/);
+        assert.ok(fs.existsSync(path.join(root, b.src)), b.src);
+        used.add(path.basename(b.src));
+      } else {
+        assert.ok(b.runs.every(r => typeof r.text === 'string'));
+        assert.doesNotMatch(b.runs.map(r => r.text).join(''), /^\s*[•▪●➢]\s*[•▪●➢]/, 'маркер списка не задвоен');
+      }
+    }
+  }
+  assert.ok(topics.size > 70, 'слайды есть у большинства вопросов: ' + topics.size);
+  const files = fs.readdirSync(path.join(root, 'assets/anatomy/cns-slides'));
+  assert.deepEqual(files.sort(), [...used].sort(), 'лишних рисунков нет');
 });

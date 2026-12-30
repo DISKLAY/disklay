@@ -45,9 +45,9 @@ test('база определяет материалы: 1 → остеологи
   const credit = baseMaterialsFor({ id: 'credit-1', kind: 'credit', examAvailable: false });
   assert.deepEqual([credit.notes, credit.skills, credit.cards, credit.tickets, credit.exam], [['1', '2'], ['1', '2'], true, true, false]);
   const three = baseMaterialsFor({ id: '3', examAvailable: false });
-  assert.deepEqual([three.notes, three.skills, three.cards, three.tickets, three.theory], [[], ['3'], false, false, true]);
+  assert.deepEqual([three.notes, three.skills, three.cards, three.tickets, three.theory], [['3'], ['3'], false, false, true]);
   const credit2 = baseMaterialsFor({ id: 'credit-2', kind: 'credit', examAvailable: false });
-  assert.deepEqual([credit2.notes, credit2.skills], [['4'], ['3', '4']]);
+  assert.deepEqual([credit2.notes, credit2.skills], [['3', '4'], ['3', '4']]);
   const four = baseMaterialsFor({ id: '4', examAvailable: false });
   assert.deepEqual([four.notes, four.skills, four.cards, four.tickets, four.theory], [['4'], ['4'], false, false, true]);
   const other = baseMaterialsFor({ id: '7', examAvailable: false });
@@ -91,6 +91,7 @@ test('«Теория» не зависит от базы: всегда все к
   assert.match(notes, /#\/anatomy-oral\?section=notes/);
   assert.match(notes, /#\/myology\?section=questions/);
   assert.match(notes, /#\/cns-theory/, 'конспект ЦНС');
+  assert.match(notes, /#\/splanch-theory/, 'конспект спланхнологии');
   assert.match(notes, /section=skills[\s\S]*section=cards/, 'все три вкладки на месте');
   const skills = AT.views.theory({ section: 'skills' }).html;
   assert.match(skills, /#\/anatomy-skills\?colloquium=1&from=theory/);
