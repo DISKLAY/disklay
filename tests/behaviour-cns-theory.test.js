@@ -228,3 +228,8 @@ test('additional lecture slides flag thalamic, limbic and cortical-association i
   assert.match(byId[65].notices.map(n => n.text).join(' '), /ретикулярная формация ствола ошибочно включена/);
   assert.match(byId[73].notices.map(n => n.text).join(' '), /корковую афферентацию/);
 });
+
+test('additional spinal-cord slide does not reverse posterior-horn nucleus functions', () => {
+  const q22 = data().find(q => q.id === 22);
+  assert.match(q22.notices.map(n => n.text).join(' '), /substantia gelatinosa и nucleus proprius/);
+});
