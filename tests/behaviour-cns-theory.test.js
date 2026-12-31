@@ -87,7 +87,7 @@ test('редакторские замечания удалены; провере
   const byId = Object.fromEntries(rows.map(q => [q.id, q]));
   assert.doesNotMatch(JSON.stringify(rows), /editorial_notes|notices|DeepSeek/);
   const source = fs.readFileSync(path.join(root, 'scripts/extract_cns_theory.py'), 'utf8');
-  assert.doesNotMatch(source, /NOTICES\\s*=|editorial_notes|NOTICE_CHECK/);
+  assert.doesNotMatch(source, /NOTICES\s*=|editorial_notes|NOTICE_CHECK/);
   assert.match(JSON.stringify(byId[33].blocks), /Промежуточный мозг/);
   assert.doesNotMatch(JSON.stringify(byId[33].blocks), /Сверху: Продолговатый мозг/);
   assert.match(JSON.stringify(byId[20].blocks), /31 сегмент/);
