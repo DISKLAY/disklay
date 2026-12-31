@@ -1,6 +1,6 @@
 /* Конспект 4 коллоквиума (ЦНС): js/cns-theory-data.js (scripts/extract_cns_theory.py)
    и экран #/cns-theory (js/views-cns-theory.js). 92 вопроса официального списка,
-   отображаются проверенные ответы; редакторские пометки хранятся во внутренних метаданных. */
+   отображаются проверенные ответы; редакторские пометки не включаются в опубликованные данные. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -82,21 +82,16 @@ test('нижний рог бокового желудочка: гиппокам�
   assert.doesNotMatch(text, /гиппокамп образует значительную часть медиального отдела дна .*и медиальной стенки/);
 });
 
-test('редакторские заметки остаются в генераторе, но не попадают в клиентские данные; вопросы 51 и 76 получили ответы', () => {
+test('редакторские замечания удалены; проверенные ответы и ссылки сохранены', () => {
   const rows = data();
   const byId = Object.fromEntries(rows.map(q => [q.id, q]));
-  const generated = JSON.stringify(rows);
-  assert.doesNotMatch(generated, /editorial_notes|DeepSeek/, 'внутренние заметки не входят в клиентский payload');
+  assert.doesNotMatch(JSON.stringify(rows), /editorial_notes|notices|DeepSeek/);
   const source = fs.readFileSync(path.join(root, 'scripts/extract_cns_theory.py'), 'utf8');
-  const noticeStart = source.indexOf('NOTICES = {');
-  const noticeEnd = source.indexOf('\n}', noticeStart);
-  assert.ok(noticeStart >= 0 && noticeEnd > noticeStart, 'редакторская история хранится в генераторе');
-  const noticeBlock = source.slice(noticeStart, noticeEnd);
-  const noticeIds = [...noticeBlock.matchAll(/^\s*(\d+):/gm)].map(m => Number(m[1]));
-  assert.ok(noticeIds.includes(19) && noticeIds.includes(33) && noticeIds.includes(84));
-  assert.ok(noticeIds.length >= 50, 'заметки сохранены для редакторского аудита');
+  assert.doesNotMatch(source, /NOTICES\\s*=|editorial_notes|NOTICE_CHECK/);
   assert.match(JSON.stringify(byId[33].blocks), /Промежуточный мозг/);
-  assert.doesNotMatch(JSON.stringify(byId[33].blocks), /Сверху: Продолговатый мозг/, 'ошибочная формулировка не показывается');
+  assert.doesNotMatch(JSON.stringify(byId[33].blocks), /Сверху: Продолговатый мозг/);
+  assert.match(JSON.stringify(byId[20].blocks), /31 сегмент/);
+  assert.doesNotMatch(JSON.stringify(byId[20].blocks), /31–33 сегментов|1–3 копчиковых сегментов|некорректно/);
   assert.ok(byId[51].blocks.length > 0);
   assert.ok(byId[76].blocks.length > 0);
   assert.equal(byId[51].refs, undefined);
@@ -219,6 +214,7 @@ test('публичные ответы закрывают расхождения 
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
   const plain = id => JSON.stringify(byId[id].blocks);
   assert.match(plain(20), /31 сегмент/);
+  assert.doesNotMatch(plain(20), /31–33 сегментов|1–3 копчиковых сегментов|некорректно/);
   assert.match(plain(20), /копчиковый/);
   assert.match(plain(86), /80–90%/);
   assert.match(plain(86), /клетки Беца/i);
