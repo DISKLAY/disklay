@@ -55,17 +55,7 @@ RESP_EXTRA_TITLES = {
     'x4': 'Сагиттальный срез таза женщины: положение органов и ход брюшины (схема)',
     'x5': 'Сагиттальный срез таза мужчины: положение органов и ход брюшины (схема)',
 }
-NOTICES = {
-    54: [('info', 'Отдельно в «Расписанной теории» не разобран: выдох описан вместе со вдохом в вопросе 53.')],
-    55: [('info', 'В «Расписанной теории» этот вопрос не разобран.')],
-    33: [('info', 'В «Расписанной теории» есть только заголовок этого вопроса, без ответа. Этажи брюшинной полости — в вопросе 32.')],
-    34: [('info', 'В «Расписанной теории» есть только заголовок этого вопроса, без ответа. Этажи брюшинной полости — в вопросе 32.')],
-    83: [('info', 'В «Расписанной теории» есть только заголовок этого вопроса, без ответа. Седалищно-анальная ямка и общий план промежности — в вопросе 82.')],
-    84: [('info', 'Эндокринные железы отдельным вопросом в «Расписанной теории» не разобраны; бранхиогенная группа — в вопросах 56–58.')],
-}
 REFS = {7: [5], 33: [32], 34: [32], 54: [53], 83: [82], 84: [56, 57, 58]}
-OCR_NOTE = ('Текст распознан с картинок исходника автоматически — возможны опечатки распознавания. '
-            'Сверяйтесь с исходным конспектом.')
 ITEM = re.compile(r'^(•|●|▪|-\s|–|—|\d+\s*[.)]\s*\S|[IVX]+\.\s|[а-яa-z]\)\s)')
 JUNK = re.compile(r'(https?://|userapi\.com|^\d\d\.\d\d\.\d{4}|^Стр\.\s*\d+ из \d+)')
 
@@ -602,11 +592,9 @@ def apply_editorial_ocr_fixes(rows):
     rows = []
     for qid in range(1, 85):
         q = b.questions.get(qid) or {'id': qid, 'title': titles[qid], 'source': None, 'pages': [], 'blocks': []}
-        if q['id'] in NOTICES:
-            q['notices'] = [{'type': k, 'text': v} for k, v in NOTICES[q['id']]]
         if q['id'] in REFS:
             q['refs'] = REFS[q['id']]
-        if not q['blocks'] and q['id'] not in REFS and q['id'] not in NOTICES:
+        if not q['blocks'] and q['id'] not in REFS and q['id'] != 55:
             sys.exit('Вопрос %d без текста' % q['id'])
         rows.append(q)
     for qid in ('x1', 'x2', 'x3', 'x4', 'x5'):
@@ -614,8 +602,6 @@ def apply_editorial_ocr_fixes(rows):
         q['extra'] = True
         rows.append(q)
     for q in rows:
-        if q['source'] == 'digest' and q['blocks']:
-            q.setdefault('notices', []).insert(0, {'type': 'ocr', 'text': OCR_NOTE})
         if not q['source']:
             q.pop('source')
         if not q['pages']:
@@ -655,11 +641,9 @@ def main():
     rows = []
     for qid in range(1, 85):
         q = b.questions.get(qid) or {'id': qid, 'title': titles[qid], 'source': None, 'pages': [], 'blocks': []}
-        if q['id'] in NOTICES:
-            q['notices'] = [{'type': k, 'text': v} for k, v in NOTICES[q['id']]]
         if q['id'] in REFS:
             q['refs'] = REFS[q['id']]
-        if not q['blocks'] and q['id'] not in REFS and q['id'] not in NOTICES:
+        if not q['blocks'] and q['id'] not in REFS and q['id'] != 55:
             sys.exit('Вопрос %d без текста' % q['id'])
         rows.append(q)
     for qid in ('x1', 'x2', 'x3', 'x4', 'x5'):
@@ -667,8 +651,6 @@ def main():
         q['extra'] = True
         rows.append(q)
     for q in rows:
-        if q['source'] == 'digest' and q['blocks']:
-            q.setdefault('notices', []).insert(0, {'type': 'ocr', 'text': OCR_NOTE})
         if not q['source']:
             q.pop('source')
         if not q['pages']:
