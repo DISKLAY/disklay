@@ -213,7 +213,7 @@ test('публичные ответы содержат проверенные у
 test('публичные ответы закрывают расхождения с лекционными слайдами', () => {
   const byId = Object.fromEntries(data().map(q => [q.id, q]));
   const plain = id => JSON.stringify(byId[id].blocks);
-  assert.match(plain(20), /31 сегмент/);
+  assert.match(plain(20), /В данном конспекте принят вариант с 31 сегментом/);
   assert.doesNotMatch(plain(20), /31–33 сегментов|1–3 копчиковых сегментов|некорректно/);
   assert.match(plain(20), /копчиковый/);
   assert.match(plain(86), /80–90%/);
