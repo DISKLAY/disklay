@@ -1,7 +1,7 @@
 /* Конспект 3 коллоквиума (спланхнология): js/splanch-theory-data.js
    (scripts/extract_splanch_theory.py) и экран #/splanch-theory (общий с ЦНС,
    js/views-cns-theory.js). 84 вопроса официального списка + «Дополнительно»;
-   1–35 распознаны с картинок — над ответом пометка. Плюс фото «тыков» базы 3
+   1–35 распознаны с картинок. Плюс фото «тыков» базы 3
    из «Расписанных практических навыков. Пищеварительная система». */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,7 +27,7 @@ test('данные конспекта спланхнологии: 84 вопро�
   const used = new Set();
   for (const q of rows) {
     assert.ok(q.title && q.title.length > 8, 'заголовок ' + q.id);
-    assert.ok(q.blocks.length > 0 || (q.refs && q.refs.length) || (q.notices && q.notices.length), 'вопрос ' + q.id + ' пуст');
+    assert.ok(q.blocks.length > 0 || (q.refs && q.refs.length) || q.id === 55, 'вопрос ' + q.id + ' пуст');
     for (const id of q.refs || []) assert.ok(ids.has(id) && id !== q.id, 'ссылка ' + q.id + ' → ' + id);
     for (const b of q.blocks) {
       assert.ok(['text', 'list', 'heading', 'figure'].includes(b.type), b.type);
@@ -48,20 +48,13 @@ test('данные конспекта спланхнологии: 84 вопро�
   assert.doesNotMatch(text, /Файл подготовлен/, 'титульная строка с авторами файла не перенесена');
 });
 
-test('пометки: распознанный текст (1–35), вопросы без ответа ведут к материалу', () => {
+test('замечания к материалам удалены; ссылки на вопросы без отдельного ответа сохранены', () => {
   const rows = data();
   const byId = Object.fromEntries(rows.map(q => [q.id, q]));
-  for (const q of rows) {
-    const ocr = (q.notices || []).some(n => n.type === 'ocr');
-    const digest = q.source === 'digest' && q.blocks.length > 0;
-    assert.equal(ocr, digest, 'пометка о распознавании — ровно у ответов из пищеварительной: ' + q.id);
-  }
-  assert.ok(byId[1].notices.some(n => n.type === 'ocr'));
-  assert.ok(!byId[36].notices, 'дыхательная — текстовый PDF, без пометки');
+  assert.ok(rows.every(q => !q.notices), 'в данных нет редакторских и OCR-пометок');
   assert.deepEqual(byId[7].refs, [5]);
   assert.deepEqual(byId[54].refs, [53]);
   assert.deepEqual(byId[84].refs, [56, 57, 58]);
-  assert.match(byId[84].notices[0].text, /56–58/);
   assert.deepEqual(byId[83].refs, [82]);
   assert.equal(byId[55].blocks.length, 0);
   assert.match(byId.x4.title, /таза женщины/);
@@ -94,7 +87,6 @@ test('экран конспекта спланхнологии: карточка
     assert.match(app.text('#contextPage'), /Теория · 3 коллоквиум/);
     const q15 = app.$('[data-topic="15"]');
     assert.equal(q15.open, true, 'вопрос из адреса раскрыт');
-    assert.match(q15.querySelector('[data-ocr-notice]').textContent, /Распознанный текст/);
     assert.ok(app.$('[data-extra-title]'), 'раздел «Дополнительно»');
     assert.match(app.$('[data-topic="x1"] summary').textContent, /^Селезенка/, 'у дополнительных нет номера');
     assert.ok(!app.$('[data-slides]'), 'слайдов у спланхнологии нет');
