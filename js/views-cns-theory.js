@@ -2,9 +2,8 @@
    • 4 коллоквиум (ЦНС): #/cns-theory, js/cns-theory-data.js (scripts/extract_cns_theory.py)
      + «Из презентации» — текст и рисунки слайдов лекций (js/cns-slides-data.js, scripts/extract_cns_slides.py);
    • 3 коллоквиум (спланхнология): #/splanch-theory, js/splanch-theory-data.js
-     (scripts/extract_splanch_theory.py); вопросы 1–35 распознаны с картинок — над ответом пометка.
+     (scripts/extract_splanch_theory.py); вопросы 1–35 распознаны с картинок.
    Вопрос — ?topic=N (раскрыть и показать). В интерфейсе показываются проверенные ответы;
-   редакторские пометки и расхождения источников остаются во внутренних метаданных.
    Разделы исходника вне официального списка (extra) — в конце, «Дополнительно».
    Оформление — общие классы конспекта (css/anatomy-oral.css) и общий вид конспектов
    1–4 коллоквиумов (js/notes-kit.js + css/notes.css): разделы, списки, латынь. */
@@ -29,7 +28,7 @@
       route: 'splanch-theory', data: 'SplanchTheoryData',
       overline: '3 коллоквиум', heading: 'Спланхнология · конспект', title: 'Конспект · спланхнология',
       note: n => n + ' вопросов официального списка. Ответы — из «Расписанной теории», дословно. ' +
-        'Вопросы 1–35 распознаны с картинок исходника — возможны опечатки распознавания.',
+        'Вопросы 1–35 распознаны с картинок исходника.',
       placeholder: 'Найти вопрос, орган или структуру',
       sections: [
         ['Общие вопросы и развитие', 1, 7], ['Полость рта и глотка', 8, 13], ['Пищевод и кишечник', 14, 24],
@@ -56,12 +55,6 @@
     return N.para(b, page);
   }
   const blocks = (list, altPrefix) => N.group(list.map(b => block(b, altPrefix)));
-
-  const NOTICE_LABEL = { warning: 'Внимание.', ocr: 'Распознанный текст.' };
-  function notices(q) {
-    return (q.notices || []).map(n => '<p class="cns-notice cns-notice--' + (n.type === 'warning' ? 'warning' : 'info') + '" role="note"' +
-      (n.type === 'ocr' ? ' data-ocr-notice' : '') + '><span><strong>' + (NOTICE_LABEL[n.type] || 'Примечание.') + '</strong> ' + N.text(n.text) + '</span></p>').join('');
-  }
 
   const label = q => (q.extra ? '' : q.id + '. ') + q.title;
 
@@ -97,7 +90,7 @@
       const item = q => {
         const slides = slidesFor[q.id] || [];
         return '<details class="note-q" data-oral-note data-topic="' + esc(String(q.id)) + '" data-search="' + esc(searchText(q, slides)) + '">' +
-          '<summary>' + N.summary(q.extra ? '' : q.id, q.title) + '</summary>' + notices(q) + refs(q) +
+          '<summary>' + N.summary(q.extra ? '' : q.id, q.title) + '</summary>' + refs(q) +
           '<div class="oral-source-text note-body">' + blocks(q.blocks, 'Рисунок из конспекта') + '</div>' +
           slidesBlock(slides, deck ? deck.decks : {}) + '</details>';
       };
