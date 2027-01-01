@@ -49,6 +49,7 @@
 
   const ROUTES = {
     dashboard: 'dashboard',
+    study: 'studyHub',
     tests: 'tests',
     train: 'trainSetup',
     exam: 'examSetup',
@@ -324,13 +325,13 @@
   const MOBILE_NAV_ITEMS = {
     anatomy: [
       { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
-      { key: 'study', label: 'Учёба', icon: 'book', href: '#/tests' },
+      { key: 'study', label: 'Учёба', icon: 'book', href: '#/study' },
       { key: 'progress', label: 'Прогресс', icon: 'stats', href: '#/stats' },
       { key: 'profile', label: 'Профиль', icon: 'profile', href: '#/profile' },
     ],
     histology: [
       { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
-      { key: 'study', label: 'Учёба', icon: 'microscope', href: '#/histology?section=setup' },
+      { key: 'study', label: 'Учёба', icon: 'microscope', href: '#/study?subject=histology' },
       { key: 'progress', label: 'Прогресс', icon: 'stats', href: '#/histology?section=stats' },
       { key: 'profile', label: 'Профиль', icon: 'profile', href: '#/profile' },
     ],
@@ -351,7 +352,8 @@
     const adminItems = admin && AT.admin && AT.admin.isAdmin() ? AT.admin.navItems() : null;
     const rollout = window.MedzoNavigationRollout;
     const legacy = !!(rollout && !rollout.isNew());
-    const items = adminItems || (legacy ? (histology ? LEGACY_MOBILE_NAV_ITEMS.histology : LEGACY_MOBILE_NAV_ITEMS.anatomy) : (histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy));
+    const histologyStudy = histology || (route.name === 'study' && route.params.subject === 'histology');
+    const items = adminItems || (legacy ? (histology ? LEGACY_MOBILE_NAV_ITEMS.histology : LEGACY_MOBILE_NAV_ITEMS.anatomy) : (histologyStudy ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy));
     const active = adminItems
       ? (route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview')
       : legacy
@@ -407,7 +409,7 @@
     const subject = document.getElementById('contextSubject');
     const page = document.getElementById('contextPage');
     updateContextBase(route, histology);
-    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель'};
+    const labels = {dashboard:'Главная', study:'Учёба', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель'};
     const histologyLabels = {setup:'Препараты', atlas:'Атлас', structures:'Структуры', theory:'Тесты по теории', errors:'Ошибки', stats:'Статистика'};
     if (route.name === 'admin') {
       const section = AT.admin && (AT.admin.get(route.params.section) || AT.admin.list()[0]);
@@ -838,8 +840,8 @@
     const legacyActive = hash.name === 'dashboard' ? 'dashboard' : hash.name === 'portfolio' ? 'portfolio' : 'study';
     const studyLink = nav.querySelector('[data-route="study"]');
     const progressLink = nav.querySelector('[data-route="progress"]');
-    if (studyLink) studyLink.href = hash.name === 'histology' ? '#/histology?section=setup' : '#/tests';
-    if (progressLink) progressLink.href = hash.name === 'histology' ? '#/histology?section=stats' : '#/stats';
+    if (studyLink) studyLink.href = legacy ? (hash.name === 'histology' ? '#/histology?section=setup' : '#/tests') : '#/study';
+    if (progressLink) progressLink.href = (hash.name === 'histology' || (hash.name === 'study' && hash.params.subject === 'histology')) ? '#/histology?section=stats' : '#/stats';
     nav.querySelectorAll('[data-route]').forEach((link) => {
       const isActive = link.getAttribute('data-route') === (legacy ? legacyActive : mainActive);
       link.classList.toggle('is-active', isActive);
