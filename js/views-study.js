@@ -206,6 +206,12 @@
     html += resumeBanner();
     html += reviewBanner(true);
 
+    html += '<nav class="dashboard-shortcuts" aria-label="Основные разделы">' +
+      '<a href="#/study"><span>' + icon('book') + '</span><strong>Учёба</strong><small>Предметы и форматы занятий</small></a>' +
+      '<a href="#/progress"><span>' + icon('stats') + '</span><strong>Мой прогресс</strong><small>Повторение, статистика и достижения</small></a>' +
+      '<a href="#/community"><span>' + icon('profile') + '</span><strong>Сообщество</strong><small>Отзывы, рейтинг и обратная связь</small></a>' +
+      '</nav>';
+
     if (AT.leaderboardInviteMarkup) html += AT.leaderboardInviteMarkup('anatomy');
 
     if (AT.game) {

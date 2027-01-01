@@ -3305,3 +3305,14 @@ body { container: viewport-shell / inline-size; }
 .community-hub__note { display:flex; align-items:flex-start; gap:10px; margin-top:18px; padding:13px 15px; border:1px solid var(--border); border-radius:var(--r-md); color:var(--muted); background:var(--surface-2); font-size:.86rem; line-height:1.5; }
 .community-hub__note .icon { width:18px; height:18px; flex:none; color:var(--primary); margin-top:1px; }
 @media(max-width:520px) { .community-hub__card { min-height:78px; padding:13px; } }
+
+
+/* Главная: короткие переходы к главным областям приложения. */
+.dashboard-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:18px 0 22px; }
+.dashboard-shortcuts a { min-width:0; display:grid; grid-template-columns:36px minmax(0,1fr); align-items:center; column-gap:11px; row-gap:2px; padding:13px 14px; border:1px solid var(--border); border-radius:var(--r-md); background:var(--surface); transition:border-color .16s,transform .16s; }
+.dashboard-shortcuts a:hover { border-color:var(--primary-border); transform:translateY(-1px); }
+.dashboard-shortcuts a>span { grid-row:1 / span 2; width:36px; height:36px; display:grid; place-items:center; border-radius:11px; background:var(--primary-soft); color:var(--primary); }
+.dashboard-shortcuts .icon { width:19px; height:19px; }
+.dashboard-shortcuts strong { font-size:.9rem; }
+.dashboard-shortcuts small { color:var(--muted); font-size:.75rem; line-height:1.35; }
+@media(max-width:720px) { .dashboard-shortcuts { grid-template-columns:1fr; } }
