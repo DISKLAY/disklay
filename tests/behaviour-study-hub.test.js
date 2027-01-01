@@ -89,6 +89,7 @@ test('переключатель предмета: гистология — св
     app.click('[data-hub-card="histo-atlas"]');
     await app.waitFor(() => app.$('.histo-view'), { message: 'атлас' });
     assert.equal(app.window.location.hash, '#/histology?section=atlas');
+    assert.equal(app.$('.histology-back-nav a').getAttribute('href'), '#/study?subject=histology');
     assert.equal(app.$('[data-mobile-nav="study"]').getAttribute('aria-current'), 'page');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
