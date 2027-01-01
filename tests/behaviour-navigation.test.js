@@ -115,18 +115,17 @@ test('на телефоне чтение конспекта — фокус-ре�
   } finally { app.close(); }
 });
 
-test('нижняя панель анатомии: «Статистика» вместо «Ошибок», ошибки — в ленте тренировки', async () => {
+test('нижняя панель: Главная, Учёба, Прогресс и Профиль', async () => {
   const app = await bootApp({ hash: '#/', phone: true });
   try {
-    const items = () => app.$$('.mobile-nav a').filter((a) => !a.hidden).map((a) => [a.dataset.mobileNav, a.textContent, a.getAttribute('href')]);
-    assert.deepEqual(items(), [['home', 'Главная', '#/'], ['tests', 'Тренировка', '#/tests'], ['theory', 'Теория', '#/theory'], ['stats', 'Статистика', '#/stats']]);
-    app.click('[data-mobile-nav="stats"]');
-    await app.waitFor(() => app.window.location.hash === '#/stats' && app.$('.mobile-nav [aria-current="page"]')?.dataset.mobileNav === 'stats', { message: '«Статистика» открыта и отмечена' });
+    const items = () => app.$('.mobile-nav a').filter((a) => !a.hidden).map((a) => [a.dataset.mobileNav, a.textContent, a.getAttribute('href')]);
+    assert.deepEqual(items(), [['home', 'Главная', '#/'], ['study', 'Учёба', '#/tests'], ['progress', 'Прогресс', '#/stats'], ['profile', 'Профиль', '#/profile']]);
+    app.click('[data-mobile-nav="progress"]');
+    await app.waitFor(() => app.window.location.hash === '#/stats' && app.$('.mobile-nav [aria-current="page"]')?.dataset.mobileNav === 'progress', { message: '«Прогресс» открыт и отмечен' });
     assert.match(app.text('#app'), /Статистика/);
-    // Вкладки «Ошибки» нет: ошибки отрабатываются в «Тестах», отмечена «Тренировка».
     await app.go('#/train?scope=smart');
     assert.ok(!strip(app).includes('Ошибки'));
-    assert.equal(app.$('.mobile-nav [aria-current="page"]').dataset.mobileNav, 'tests');
+    assert.equal(app.$('.mobile-nav [aria-current="page"]').dataset.mobileNav, 'study');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
@@ -229,19 +228,18 @@ test('«Награды»: подсказка раздела без устаре�
   } finally { app.close(); }
 });
 
-test('главная: в «Режимах» нет «Портфеля», он открывается из бокового меню', async () => {
+test('портфель убран из навигации, старый адрес остаётся совместимым', async () => {
   const app = await bootApp({ hash: '#/', storage: { 'anatomy-colloquium-selected': '1' } });
   try {
     await app.waitFor(() => app.$('.mode-grid'), { message: 'блок режимов' });
-    const modes = app.$$('.mode-grid .mode-card');
+    const modes = app.$('.mode-grid .mode-card');
     assert.deepEqual(modes.map((a) => a.getAttribute('href')), ['#/train', '#/theory', '#/anatomy-skills', '#/stats']);
     assert.equal(app.$('.mode-grid a[href="#/portfolio"]'), null, 'карточки портфеля нет');
-    const link = app.$('#anatomySidebar [data-sidebar-route="portfolio"]');
-    assert.ok(link, 'портфель остаётся в боковом меню');
-    app.click(link);
-    await app.waitFor(() => app.$('.view--portfolio'), { message: 'страница портфеля' });
+    assert.equal(app.$('#anatomySidebar [data-sidebar-route="portfolio"]'), null, 'портфеля нет в боковом меню');
+    assert.equal(app.$('#mainNav [data-route="portfolio"]'), null, 'портфеля нет в основной навигации');
+    await app.go('#/portfolio');
+    await app.waitFor(() => app.$('.view--portfolio'), { message: 'старые ссылки продолжают открываться' });
     assert.equal(app.window.location.hash, '#/portfolio');
-    assert.match(app.text('.view--portfolio h1'), /Портфель избранного/);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
@@ -253,18 +251,17 @@ test('гистология: верхней ленты разделов нет; �
       await app.waitFor(() => app.$('.histo-view'), { message: 'экран гистологии' });
       assert.equal(app.$('.histo-nav'), null, (phone ? 'телефон' : 'ПК') + ': ленты нет');
       const items = () => app.$$('[data-mobile-nav]').filter((a) => !a.hidden);
-      assert.deepEqual(items().map((a) => a.dataset.mobileNav), ['setup', 'atlas', 'structures', 'theory']);
-      assert.deepEqual(items().map((a) => a.textContent), ['Препараты', 'Атлас', 'Структуры', 'Тесты']);
-      assert.equal(app.$('[data-mobile-nav].is-active').dataset.mobileNav, 'setup');
-      app.click('[data-mobile-nav="structures"]');
-      await app.waitFor(() => app.window.location.hash === '#/histology?section=structures' && app.$('[data-histo="structure-start"]'), { message: 'структуры' });
-      assert.equal(app.$('[data-mobile-nav].is-active').dataset.mobileNav, 'structures');
+      assert.deepEqual(items().map((a) => a.dataset.mobileNav), ['home', 'study', 'progress', 'profile']);
+      assert.deepEqual(items().map((a) => a.textContent), ['Главная', 'Учёба', 'Прогресс', 'Профиль']);
+      assert.equal(app.$('[data-mobile-nav].is-active').dataset.mobileNav, 'study');
+      app.click('[data-mobile-nav="study"]');
+      await app.waitFor(() => app.window.location.hash === '#/histology?section=setup', { message: 'раздел препаратов' });
+      assert.equal(app.$('[data-mobile-nav].is-active').dataset.mobileNav, 'study');
       assert.equal(app.$('.histo-nav'), null);
-      // «Ошибки» и «Статистика» — в боковой панели; в нижней ничего не подсвечено.
       app.click('[data-histo-sidebar="errors"]');
       await app.waitFor(() => app.window.location.hash === '#/histology?section=errors', { message: 'ошибки' });
       await app.settle();
-      assert.equal(app.$('[data-mobile-nav].is-active'), null);
+      assert.equal(app.$('[data-mobile-nav].is-active').dataset.mobileNav, 'study');
       assert.ok(app.$('[data-histo-sidebar="stats"]'));
       assert.deepEqual(app.errors, []);
     } finally { app.close(); }
