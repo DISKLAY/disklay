@@ -179,7 +179,7 @@
       if (result === 'invalid') { status.textContent = 'Сообщение не прошло проверку. Сократите текст и попробуйте ещё раз.'; return; }
       if (result === 'forbidden') { status.textContent = 'С этого адреса отправка недоступна. Откройте Medzo на disklay.github.io или напишите в Telegram @D1sklay.'; return; }
       // Нет связи: откладываем и отправим позже, чтобы текст не потерялся.
-      if (saveOutbox(outbox().concat([payload]))) { close(); sent(); toast('Нет связи. Сообщение сохранено и уйдёт, когда появится интернет.'); }
+      if (saveOutbox(outbox().concat([payload]))) { close(); toast('Нет связи. Сообщение сохранено и уйдёт, когда появится интернет.'); }
       else status.textContent = 'Нет связи с сервером. Попробуйте позже.';
     });
     return wrap;
