@@ -645,7 +645,7 @@
       switchRow('hintCount', 'Подсказывать число верных ответов',
         'В тренировке показывать, сколько правильных вариантов в задании.', settings.hintCount) +
       switchRow('shuffleAnswers', 'Перемешивать варианты ответов',
-        'В тренировке и экзамене варианты меняют порядок. Для новых сессий этой базы; зависимые от порядка варианты не перемешиваются.', settings.shuffleAnswers) +
+        'В тренировке и экзамене варианты меняют порядок. Настройка действует для всех баз и новых сессий; зависимые от порядка варианты не перемешиваются.', settings.shuffleAnswers) +
       '</section>';
 
     html += '<section class="card card--pad"><h2 class="card__title">Промокод</h2>' +
@@ -757,6 +757,7 @@
         if (!input) return;
         const key = input.getAttribute('data-setting');
         AT.getState().settings[key] = input.checked;
+        AT.saveSettings();
         AT.save(true);
         AT.rerender();
       });
