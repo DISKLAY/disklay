@@ -31,7 +31,8 @@
       html += card({ icon: 'tests', title: 'Тесты', text: 'Тренировка по выбранным темам', href: '#/train' });
       if (materials.exam) html += card({ icon: 'exam', title: module.kind === 'credit' ? 'Пробный зачёт' : 'Пробный экзамен', text: 'Проверить подготовку в формате экзамена', href: '#/exam' });
       if (materials.skills && materials.skills.length) html += card({ icon: 'skills', title: 'Практические навыки', text: 'Отработать действия и последовательности', href: '#/anatomy-skills' });
-      if (materials.tickets) html += card({ icon: 'book', title: 'Билеты', text: 'Подготовка по билетам выбранной базы', href: materials.ticketSets && materials.ticketSets.length > 1 ? '#/anatomy-tickets' : materials.ticketSets && materials.ticketSets[0] === '2' ? '#/myology-tickets' : '#/anatomy-tickets' });
+      if (materials.ticketSets && materials.ticketSets.includes('1')) html += card({ icon: 'book', title: materials.ticketSets.length > 1 ? 'Билеты · 1 коллоквиум' : 'Билеты', text: 'Подготовка по билетам первого коллоквиума', href: '#/anatomy-tickets' });
+      if (materials.ticketSets && materials.ticketSets.includes('2')) html += card({ icon: 'book', title: materials.ticketSets.length > 1 ? 'Билеты · 2 коллоквиум' : 'Билеты', text: 'Подготовка по билетам второго коллоквиума', href: '#/myology-tickets' });
       if (materials.cards) html += card({ icon: 'tests', title: 'Карточки', text: 'Повторение материала в формате карточек', href: '#/theory?section=cards' });
       html += card({ icon: 'book', title: 'Теория', text: 'Конспекты, справочники и материалы', href: '#/theory' });
       html += '</div></section>';
