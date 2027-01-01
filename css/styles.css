@@ -3358,7 +3358,7 @@ html[data-navigation="new"] .nav-prompt__copy span { font-size: .78rem; }
   html[data-navigation="new"] .topbar__inner { gap: 8px; padding: 8px 12px; }
   html[data-navigation="new"] .brand__mark { width: 40px; height: 40px; }
   html[data-navigation="new"] .mobile-nav {
-    display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    display: grid !important; grid-template-columns: repeat(var(--mobile-nav-count, 4), minmax(0, 1fr)) !important;
     padding: 5px 5px calc(5px + env(safe-area-inset-bottom));
   }
   html[data-navigation="new"] .mobile-nav a { min-height: 52px; }
@@ -3393,3 +3393,5 @@ html[data-navigation="new"] .nav-prompt__copy span { font-size: .78rem; }
   }
   .favorites-filter__hint { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 }
+
+html[data-navigation="new"].focus-mode .mobile-nav { display: none !important; }
