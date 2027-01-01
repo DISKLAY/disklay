@@ -102,7 +102,7 @@
         '<a href="#/" data-route="dashboard" data-new-nav>Главная</a>' +
         '<a href="#/study" data-route="study">Учёба</a>' +
         '<a href="#/progress" data-route="progress">Мой прогресс</a>' +
-        '<a href="#/teachers" data-route="community">Сообщество</a>' +
+        '<a href="#/community" data-route="community">Сообщество</a>' +
         '<a href="#/profile" data-route="profile">Профиль</a>';
     }
     if (root.document) {

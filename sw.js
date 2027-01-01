@@ -81,6 +81,7 @@ const PRECACHE = [
   './js/navigation-rollout.js?v=20261230-8',
   './js/views-study-hub.js?v=20261230-8',
   './js/views-progress-hub.js?v=20261230-8',
+  './js/views-community-hub.js?v=20261230-8',
   './js/app.js?v=20261230-8',
   './js/boot.js?v=20261230-8',
   './js/onboarding.js?v=20261230-8',
