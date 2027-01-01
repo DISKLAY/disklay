@@ -62,7 +62,7 @@
 
   // Shared invitation on each subject's main screen. Participation remains opt-in.
   AT.leaderboardInviteMarkup = function (subject) {
-    const ratingHref = subject === 'histology' ? '#/histology?section=stats&rating=1' : '#/stats?rating=1';
+    const ratingHref = window.MedzoNav && window.MedzoNav.isNew() ? '#/rating' : subject === 'histology' ? '#/histology?section=stats&rating=1' : '#/stats?rating=1';
     return '<section class="rating-invite" data-rating-invite aria-label="Общий рейтинг">' +
       '<span class="rating-invite__icon" aria-hidden="true">' + icon('stats') + '</span>' +
       '<div class="rating-invite__body">' +
