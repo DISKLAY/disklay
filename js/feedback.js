@@ -307,9 +307,11 @@
       if (!root.document.hidden) scheduleUnreadCheck();
     });
   }
-  const unreadPoll = setInterval(() => {
-    if (!root.document || !root.document.hidden) refreshUnread();
-  }, 120000);
+  if (root.document && root.addEventListener && typeof root.setInterval === 'function') {
+    root.setInterval(() => {
+      if (!root.document.hidden) refreshUnread();
+    }, 120000);
+  }
 
   if (root.document && root.addEventListener) {
     root.document.addEventListener('click', (e) => {
