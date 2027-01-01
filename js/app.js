@@ -361,10 +361,11 @@
       : legacy
         ? (histology ? (route.params.section || 'setup')
           : route.name === 'dashboard' ? 'home'
+          : route.name === 'community' ? null
           : isTheoryRoute(route) ? 'theory'
           : ['stats', 'rewards', 'portfolio'].includes(route.name) ? 'stats' : 'tests')
         : route.name === 'dashboard' ? 'home'
-        : route.name === 'teachers' ? null
+        : ['teachers', 'community'].includes(route.name) ? null
         : ['profile', 'settings'].includes(route.name) ? 'profile'
         : route.name === 'progress' || (histology && route.params.section === 'stats') || ['stats', 'rewards', 'portfolio'].includes(route.name) ? 'progress'
         : 'study';
