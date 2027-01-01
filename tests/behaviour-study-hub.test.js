@@ -60,6 +60,18 @@ test('новичок без выбранной базы: «Выбрать баз
   } finally { app.close(); }
 });
 
+test('выбор базы из «Учёбы» возвращает в хаб, а не запускает тесты', async () => {
+  const app = await bootApp({ hash: '#/tests?next=study', navigation: 'new', storage: { 'anatomy-colloquium-selected': '1' } });
+  try {
+    assert.match(app.text('.banner--onboarding'), /вернётесь в раздел «Учёба»/);
+    app.click('[data-test-base="1"]');
+    await app.waitFor(() => app.window.location.hash === '#/study', { message: 'возврат в Учёбу' });
+    assert.ok(app.$('[data-hub-card="tests"]'), 'открыт хаб, а не настройка теста');
+    assert.equal(app.$('[data-primary-route][aria-current="page"]').dataset.primaryRoute, 'study');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
 test('переключатель предмета: гистология — свои разделы, анатомия не смешивается', async () => {
   const app = await bootApp({ hash: '#/study', navigation: 'new' });
   try {
