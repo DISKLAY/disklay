@@ -662,7 +662,7 @@
     lastRenderedHash = location.hash;
     const route = parseHash();
     currentRoute = route;
-    if (newNavigation() && route.name === 'stats' && route.params.rating === '1') {
+    if (newNavigation() && (route.name === 'stats' && route.params.rating === '1' || route.name === 'histology' && route.params.section === 'stats' && route.params.rating === '1')) {
       location.replace('#/rating');
       return false;
     }
