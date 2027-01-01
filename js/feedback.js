@@ -247,7 +247,7 @@
     }
     async function load() {
       state = 'loading'; note = ''; render();
-      try { items = ((await devCall({ action: 'list', status }, fetchFn)) || {}).items || []; state = 'ready'; }
+      try { items = ((await devCall({ action: 'list', status }, fetchFn)) || {}).items || []; state = 'ready'; if (status === 'new') publishUnread(items.length > 0); }
       catch (error) { items = []; state = 'error'; note = error.status === 403 ? 'Нет прав разработчика.' : error.status === 401 ? 'Войдите заново, чтобы видеть сообщения.' : 'Не удалось загрузить сообщения.'; }
       render();
     }
@@ -266,12 +266,50 @@
         await devCall({ action: 'resolve', id: Number(resolve.dataset.inboxResolve), status: resolve.dataset.next }, fetchFn);
         items = status === 'all' ? items.map((i) => (i.id === Number(resolve.dataset.inboxResolve) ? { ...i, status: resolve.dataset.next } : i)) : items.filter((i) => i.id !== Number(resolve.dataset.inboxResolve));
         note = '';
+        refreshUnread(fetchFn);
       } catch (_) { note = 'Не удалось изменить статус.'; resolve.disabled = false; }
       render();
     });
     load();
     return { reload: load };
   }
+
+  // Keep the profile indicator in sync without exposing feedback data to clients.
+  let unreadRefresh = null, unreadTimer = null;
+  function publishUnread(unread) {
+    try { root.dispatchEvent(new root.CustomEvent('medzo-feedback-unread', { detail: { unread: !!unread } })); } catch (_) { /* старый браузер */ }
+  }
+  async function refreshUnread(fetchFn) {
+    const sync = root.MedzoStudySync;
+    if (!sync || !sync.isDev || !sync.isDev()) { publishUnread(false); return false; }
+    if (unreadRefresh) return unreadRefresh;
+    unreadRefresh = devCall({ action: 'list', status: 'new' }, fetchFn)
+      .then((data) => {
+        const unread = !!(data && Array.isArray(data.items) && data.items.length);
+        publishUnread(unread);
+        return unread;
+      })
+      .catch(() => null)
+      .finally(() => { unreadRefresh = null; });
+    return unreadRefresh;
+  }
+  function scheduleUnreadCheck() {
+    if (unreadTimer) clearTimeout(unreadTimer);
+    unreadTimer = setTimeout(() => { unreadTimer = null; refreshUnread(); }, 900);
+  }
+  if (root.MedzoStudySync && root.MedzoStudySync.isDev && root.MedzoStudySync.isDev()) scheduleUnreadCheck();
+  if (root.addEventListener) root.addEventListener('medzo-admin-access', () => {
+    if (root.MedzoStudySync && root.MedzoStudySync.isDev && root.MedzoStudySync.isDev()) scheduleUnreadCheck();
+    else publishUnread(false);
+  });
+  if (root.document && root.document.addEventListener) {
+    root.document.addEventListener('visibilitychange', () => {
+      if (!root.document.hidden) scheduleUnreadCheck();
+    });
+  }
+  const unreadPoll = setInterval(() => {
+    if (!root.document || !root.document.hidden) refreshUnread();
+  }, 120000);
 
   if (root.document && root.addEventListener) {
     root.document.addEventListener('click', (e) => {
@@ -285,7 +323,7 @@
     if (outbox().length) setTimeout(() => { if (root.navigator && root.navigator.onLine !== false) flushOutbox(); }, 3000);
   }
 
-  const api = { open, send, buildContext, flushOutbox, outbox, mountInbox, ENDPOINT, OUTBOX };
+  const api = { open, send, buildContext, flushOutbox, outbox, mountInbox, refreshUnread, ENDPOINT, OUTBOX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MedzoFeedback = api;
 })(typeof window !== 'undefined' ? window : globalThis);
