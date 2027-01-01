@@ -39,7 +39,6 @@
   }
 
   const saved = read();
-  const firstTime = !saved;
   const stamp = now();
   const state = saved || {
     mode: hasPreviousInstallation() ? 'legacy' : 'new',
@@ -155,6 +154,7 @@
     const host = root.document && root.document.getElementById('navigationRolloutPrompt');
     if (!host || host.dataset.bound) return;
     host.dataset.bound = '1';
+    root.document.addEventListener('medzo-feedback-sent', feedbackDone);
     host.addEventListener('click', function (event) {
       const button = event.target.closest('[data-nav-rollout]');
       if (!button) return;
@@ -164,9 +164,11 @@
       else if (action === 'intro-ok') dismissIntro();
       else if (action === 'feedback-later') snoozeFeedback();
       else if (action === 'feedback') {
-        feedbackDone();
+        state.feedbackSnoozedUntil = now() + 7 * DAY;
+        write();
         const trigger = root.document.querySelector('[data-feedback="general"]');
         if (trigger) trigger.click();
+        renderPrompt();
       }
     });
   }
