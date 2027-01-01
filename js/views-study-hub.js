@@ -2,7 +2,8 @@
 (function () {
   'use strict';
   const AT = window.AT;
-  const { icon, esc } = AT.ui;
+  const { icon } = AT.ui;
+  const esc = AT.utils.esc;
   const views = AT.views = AT.views || {};
 
   function card(item) {
