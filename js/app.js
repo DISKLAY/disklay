@@ -13,6 +13,7 @@
   const profileMenuToggle = document.getElementById('topbarProfileMenuToggle');
   const profileUnread = document.getElementById('topbarProfileUnread');
   const profileAdminLink = profileMenu && profileMenu.querySelector('[data-profile-admin]');
+  const profileAdminFeedbackLink = profileMenu && profileMenu.querySelector('[data-profile-admin-feedback]');
   const desktopProfileMenu = () => window.innerWidth > 700 &&
     !(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
   function closeProfileMenu() {
@@ -50,7 +51,9 @@
     if (profileUnread) profileUnread.hidden = !(event.detail && event.detail.unread);
   });
   const updateProfileAdminLink = () => {
-    if (profileAdminLink) profileAdminLink.hidden = !(window.MedzoStudySync && window.MedzoStudySync.isDev && window.MedzoStudySync.isDev());
+    const isAdmin = !!(window.MedzoStudySync && window.MedzoStudySync.isDev && window.MedzoStudySync.isDev());
+    if (profileAdminLink) profileAdminLink.hidden = !isAdmin;
+    if (profileAdminFeedbackLink) profileAdminFeedbackLink.hidden = !isAdmin;
   };
   window.addEventListener('medzo-admin-access', updateProfileAdminLink);
   updateProfileAdminLink();
