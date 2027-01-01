@@ -36,6 +36,19 @@ test('новая установка: знакомство ждёт оконча�
   } finally { (next || app).close(); }
 });
 
+test('плашку знакомства можно закрыть крестиком; она не занимает место повторно', async () => {
+  const app = await bootApp(FIRST_INSTALL);
+  try {
+    await app.waitFor(() => app.$('dialog.tour[open]'), { message: 'экскурсия' });
+    app.click('[data-tour-skip]');
+    await app.waitFor(() => prompt(app) === 'notice', { message: 'знакомство' });
+    app.click('#navigationPrompt .nav-prompt__close');
+    assert.equal(prompt(app), '');
+    assert.equal(state(app).notice, 'seen');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
 test('знакомство: «Написать отзыв» открывает существующую форму обратной связи', async () => {
   const app = await bootApp({ ...FIRST_INSTALL, hash: '#/study' });
   try {
