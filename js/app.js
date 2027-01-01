@@ -311,7 +311,7 @@
     anatomy: [
       { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
       { key: 'study', label: 'Учёба', icon: 'book', href: '#/tests' },
-      { key: 'progress', label: 'Прогресс', icon: 'stats', href: '#/stats' },
+      { key: 'progress', label: 'Прогресс', icon: 'stats', href: '#/histology?section=stats' },
       { key: 'profile', label: 'Профиль', icon: 'profile', href: '#/profile' },
     ],
     histology: [
@@ -341,7 +341,7 @@
       : route.name === 'dashboard' ? 'home'
       : route.name === 'teachers' ? null
       : ['profile', 'settings'].includes(route.name) ? 'profile'
-      : ['stats', 'rewards', 'portfolio'].includes(route.name) ? 'progress'
+      : (histology && route.params.section === 'stats') || ['stats', 'rewards', 'portfolio'].includes(route.name) ? 'progress'
       : 'study';
     const links = document.querySelectorAll('[data-mobile-nav]');
     links.forEach((link, i) => { link.hidden = i >= items.length; });
@@ -795,6 +795,10 @@
       : ['stats', 'rewards', 'portfolio'].includes(hash.name) ? 'progress'
       : hash.name === 'teachers' ? 'community'
       : ['profile', 'settings'].includes(hash.name) ? 'profile' : 'study';
+    const studyLink = nav.querySelector('[data-route="study"]');
+    const progressLink = nav.querySelector('[data-route="progress"]');
+    if (studyLink) studyLink.href = hash.name === 'histology' ? '#/histology?section=setup' : '#/tests';
+    if (progressLink) progressLink.href = hash.name === 'histology' ? '#/histology?section=stats' : '#/stats';
     nav.querySelectorAll('[data-route]').forEach((link) => {
       const isActive = link.getAttribute('data-route') === mainActive;
       link.classList.toggle('is-active', isActive);
