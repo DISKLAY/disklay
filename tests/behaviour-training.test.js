@@ -81,6 +81,17 @@ test('избранное — независимый фильтр для любо
   } finally { app.close(); }
 });
 
+test('старые ссылки на избранные переводятся на независимый фильтр', async () => {
+  const app = await bootApp({ hash: '#/train?scope=favorites' });
+  try {
+    assert.equal(app.$('[data-scope="all"].is-active') !== null, true, 'выбран обычный режим «Все подряд»');
+    assert.equal(app.$('[data-scope="favorites"]'), null, 'отдельного режима больше нет');
+    assert.equal(app.$('[data-favorites-only]').checked, true, 'фильтр избранного включён');
+    assert.equal(app.window.localStorage.getItem('medzo-train-favorites-only-v1'), '1');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
 test('ошибочный ответ подсвечивает пропущенные варианты, отрабатывается по старой ссылке «Ошибки» и разбирается из статистики', async () => {
   const app = await bootApp({ hash: '#/train' });
   try {
