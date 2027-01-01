@@ -3246,3 +3246,27 @@ body { container: viewport-shell / inline-size; }
   .nav-rollout__actions { display: grid; grid-template-columns: 1fr 1fr; }
   .nav-rollout__actions .btn { white-space: normal; }
 }
+
+
+/* Хаб «Учёба»: выбор предмета и формата занятий. */
+.study-hub__subjects { display:flex; flex-wrap:wrap; gap:8px; margin:22px 0 28px; }
+.study-hub__subject { min-height:44px; display:inline-flex; align-items:center; gap:9px; padding:9px 16px; border:1px solid var(--border); border-radius:var(--r-full); background:var(--surface); color:var(--text-2); font-weight:650; }
+.study-hub__subject .icon { width:18px; height:18px; }
+.study-hub__subject:hover { border-color:var(--primary-border); color:var(--primary); }
+.study-hub__subject.is-active { border-color:var(--primary); background:var(--primary); color:var(--on-primary); }
+.study-hub__section { margin-top:24px; }
+.study-hub__section-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:14px; }
+.study-hub__section-head p { margin-top:5px; color:var(--muted); font-size:.88rem; }
+.study-hub__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; }
+.study-hub__card { min-width:0; min-height:88px; display:flex; align-items:center; gap:14px; padding:16px; border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--shadow-xs); transition:border-color .16s,transform .16s,box-shadow .16s; }
+.study-hub__card:hover { border-color:var(--primary-border); transform:translateY(-1px); box-shadow:var(--shadow-sm); }
+.study-hub__card-icon { width:42px; height:42px; flex:none; display:grid; place-items:center; border-radius:13px; background:var(--primary-soft); color:var(--primary); }
+.study-hub__card-icon .icon { width:21px; height:21px; }
+.study-hub__card-copy { min-width:0; display:flex; flex:1; flex-direction:column; gap:3px; }
+.study-hub__card-copy strong { font-size:.98rem; }
+.study-hub__card-copy span { color:var(--muted); font-size:.82rem; line-height:1.4; }
+.study-hub__card-arrow { color:var(--muted); flex:none; }
+@media(max-width:520px) {
+  .study-hub__section-head { align-items:flex-start; flex-direction:column; gap:8px; }
+  .study-hub__card { min-height:78px; padding:13px; }
+}
