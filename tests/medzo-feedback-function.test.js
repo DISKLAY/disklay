@@ -155,7 +155,7 @@ test('текст сообщения нормализуется: пробелы �
 
 test('list и resolve доступны только разработчику и не раскрывают Telegram ID', async () => {
   const rows = [{ id: 3, created_at: '2026-12-05T10:00:00Z', kind: 'bug', message: 'Не грузится', context: {}, user_id: '5550001', status: 'new', notified_at: null, resolved_at: null, read_at: null },
-    { id: 2, created_at: '2026-12-05T09:00:00Z', kind: 'idea', message: 'Идея', context: {}, user_id: null, status: 'new', notified_at: null, resolved_at: null }];
+    { id: 2, created_at: '2026-12-05T09:00:00Z', kind: 'idea', message: 'Идея', context: {}, user_id: null, status: 'new', notified_at: null, resolved_at: null, read_at: '2026-12-05T09:30:00Z' }];
   const b = backend({ rows });
   const handler = Feedback.createHandler(env(), b.fetchFn);
   assert.equal((await handler(request({ action: 'list' }))).status, 401);
