@@ -251,7 +251,7 @@
       catch (error) { items = []; state = 'error'; note = error.status === 403 ? 'Нет прав разработчика.' : error.status === 401 ? 'Войдите заново, чтобы видеть сообщения.' : 'Не удалось загрузить сообщения.'; }
       render();
       if (state === 'ready' && status === 'new') {
-        publishUnread(items.some((item) => item && item.status === 'new'));
+        publishInboxUnread(items.some((item) => item && item.status === 'new'));
       }
     }
     node.addEventListener('click', async (e) => {
@@ -269,7 +269,7 @@
         await devCall({ action: 'resolve', id: Number(resolve.dataset.inboxResolve), status: resolve.dataset.next }, fetchFn);
         items = status === 'all' ? items.map((i) => (i.id === Number(resolve.dataset.inboxResolve) ? { ...i, status: resolve.dataset.next } : i)) : items.filter((i) => i.id !== Number(resolve.dataset.inboxResolve));
         note = '';
-        if (resolve.dataset.next === 'new') publishUnread(true);
+        if (resolve.dataset.next === 'new') publishInboxUnread(true);
         else if (status === 'new') publishUnread(items.some((item) => item && item.status === 'new'));
         else if (status === 'all') refreshUnread(fetchFn, true);
       } catch (_) { note = 'Не удалось изменить статус.'; resolve.disabled = false; }
@@ -283,6 +283,12 @@
   let unreadRefresh = null, unreadRequest = 0;
   function publishUnread(unread) {
     try { root.dispatchEvent(new root.CustomEvent('medzo-feedback-unread', { detail: { unread: !!unread } })); } catch (_) { /* старый браузер */ }
+  }
+  // Inbox results supersede any older startup check that may still be in flight.
+  function publishInboxUnread(unread) {
+    unreadRequest++;
+    unreadRefresh = null;
+    publishUnread(unread);
   }
   async function refreshUnread(fetchFn, force) {
     const sync = root.MedzoStudySync;
