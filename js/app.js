@@ -282,6 +282,7 @@
   }
 
   // Раздел приложения: anatomy, histology или admin — от него зависят меню и шапка.
+  // section — раздел гистологии на её экране (null на остальных экранах).
   function syncSubject(histology, section, admin) {
     const subject = admin ? 'admin' : histology ? 'histology' : 'anatomy';
     document.body.dataset.subject = subject;
@@ -294,7 +295,7 @@
     if (brandLabel) brandLabel.textContent = label;
     if (sidebarLabel) sidebarLabel.textContent = label;
     document.querySelectorAll('[data-histo-sidebar]').forEach(link => {
-      const active = histology && link.getAttribute('data-histo-sidebar') === (section || 'setup');
+      const active = histology && !!section && link.getAttribute('data-histo-sidebar') === section;
       link.classList.toggle('is-active', active);
       if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
     });
@@ -325,6 +326,46 @@
     ],
   };
 
+  /* Новая навигация (js/navigation-rollout.js, window.MedzoNav) — второй
+     вариант интерфейса поверх тех же данных и маршрутов. Пять основных
+     разделов в боковой панели, четыре — в нижней панели телефона;
+     «Сообщество» на телефоне открывается с «Главной» и из «Профиля».
+     «Учёба» и «Мой прогресс» ведут в предмет, с которым работали последним. */
+  const newNavigation = () => !!(window.MedzoNav && window.MedzoNav.isNew());
+  let lastSubject = 'anatomy';
+  // Экраны вне предмета: предмет для ссылок остаётся прежним.
+  const NEUTRAL_ROUTES = ['profile', 'settings', 'community', 'teachers', 'rewards', 'key', 'admin'];
+  function routeSubject(route, viewName) {
+    if (viewName === 'histology') return 'histology';
+    if (!ROUTES[route.name] || NEUTRAL_ROUTES.includes(route.name)) return null;
+    return 'anatomy';
+  }
+  function primaryHref(section, subject) {
+    const histology = subject === 'histology';
+    if (section === 'study') return histology ? '#/histology?section=setup' : '#/tests';
+    if (section === 'progress') return histology ? '#/histology?section=stats' : '#/stats';
+    if (section === 'community') return '#/teachers';
+    if (section === 'profile') return '#/profile';
+    return '#/';
+  }
+  // Какой из пяти разделов подсвечен на этом экране (null — ни один).
+  function primarySection(route) {
+    const name = route.name;
+    if (name === 'dashboard') return 'dashboard';
+    if (name === 'histology') return ['stats', 'errors'].includes(route.params.section) ? 'progress' : 'study';
+    if (['stats', 'rewards', 'portfolio'].includes(name)) return 'progress';
+    if (name === 'teachers') return 'community';
+    if (['profile', 'settings', 'key'].includes(name)) return 'profile';
+    if (isTheoryRoute(route) || trainingRoute(route)) return 'study';
+    return null;
+  }
+  const NEW_MOBILE_NAV_ITEMS = [
+    { key: 'home', section: 'dashboard', label: 'Главная', icon: 'home' },
+    { key: 'study', section: 'study', label: 'Учёба', icon: 'book' },
+    { key: 'progress', section: 'progress', label: 'Прогресс', icon: 'stats' },
+    { key: 'profile', section: 'profile', label: 'Профиль', icon: 'profile' },
+  ];
+
   /* «Теория» — справочник, не зависящий от базы: конспекты и карточки, а
      также навыки, открытые из теории (?from=theory). Те же навыки из ленты
      тренировки остаются тренировкой: лента не пропадает, подсвечена
@@ -338,13 +379,20 @@
   function updateMobileNav(route, histology) {
     const admin = route.name === 'admin';
     const adminItems = admin && AT.admin && AT.admin.isAdmin() ? AT.admin.navItems() : null;
-    const items = adminItems || (histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy);
+    const fresh = !adminItems && newNavigation();
+    const items = adminItems || (fresh
+      ? NEW_MOBILE_NAV_ITEMS.map(item => Object.assign({}, item, { href: primaryHref(item.section, lastSubject) }))
+      : histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy);
     // «Теория» — самостоятельный раздел: в нём живут оба конспекта, навыки,
     // карточки и билеты, поэтому он не подсвечивает «Тренировку».
     const theoryRoute = isTheoryRoute(route);
-    const active = adminItems ? (route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview') : histology
-      ? (route.params.section || 'setup')
-      : (theoryRoute ? 'theory' : trainingRoute(route) ? 'tests' : route.name);
+    let active;
+    if (adminItems) active = route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview';
+    else if (fresh) {
+      const section = primarySection(route);
+      const item = NEW_MOBILE_NAV_ITEMS.find(entry => entry.section === (section === 'community' ? 'profile' : section));
+      active = item ? item.key : null;
+    } else active = histology ? (route.params.section || 'setup') : (theoryRoute ? 'theory' : trainingRoute(route) ? 'tests' : route.name);
     const links = document.querySelectorAll('[data-mobile-nav]');
     links.forEach((link, i) => { link.hidden = i >= items.length; });
     const bar = links[0] && links[0].parentElement;
@@ -373,7 +421,7 @@
   AT.baseShortLabel = baseShortLabel;
 
   // Бейдж с выбранной базой после пути: только в анатомии, ведёт в «Базы».
-  function updateContextBase(route, histology) {
+  function updateContextBase(route, histology) {  // histology — предмет гистология
     const badge = document.getElementById('contextBase');
     if (!badge) return;
     const label = histology || route.name === 'admin' ? '' : baseShortLabel(AT.colloquium);
@@ -384,10 +432,13 @@
     badge.setAttribute('aria-label', 'Выбранная база: ' + label + '. Открыть «Базы»');
   }
 
-  function updateContext(route, histology) {
+  // histology — экран гистологии; subjectName — предмет в пути (на общих
+  // экранах новой навигации — последний выбранный).
+  function updateContext(route, histology, subjectName) {
     const subject = document.getElementById('contextSubject');
     const page = document.getElementById('contextPage');
-    updateContextBase(route, histology);
+    const histologySubject = subjectName ? subjectName === 'histology' : histology;
+    updateContextBase(route, histologySubject);
     const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель'};
     const histologyLabels = {setup:'Препараты', atlas:'Атлас', structures:'Структуры', theory:'Тесты по теории', errors:'Ошибки', stats:'Статистика'};
     if (route.name === 'admin') {
@@ -398,10 +449,10 @@
       page.textContent = section ? section.label : 'Обзор';
       return;
     }
-    subject.textContent = histology ? 'Гистология' : 'Анатомия';
-    subject.href = histology ? '#/histology' : '#/';
+    subject.textContent = histologySubject ? 'Гистология' : 'Анатомия';
+    subject.href = histologySubject ? '#/histology' : '#/';
     // База выбирается в разделе «Базы»; здесь — путь и бейдж-ссылка на «Базы».
-    subject.title = histology ? 'Гистология' : 'Анатомия';
+    subject.title = histologySubject ? 'Гистология' : 'Анатомия';
     const oralLabels = {cards:'Карточки · 1 коллоквиум'};
     const theorySkills = route.name === 'anatomy-skills' && route.params.from === 'theory'
       ? 'Теория · Навыки · ' + (['2', '3', '4'].includes(route.params.colloquium) ? route.params.colloquium : '1') + ' коллоквиум' : '';
@@ -584,6 +635,9 @@
         // «Назад» из билетов или конспекта вёл бы на тот же адрес.
         if (shown && !focus.isRequested()) lastPlainHash = location.hash || '#/';
       }
+      // Плашки навигации (предложение, знакомство, отзыв) — после фокус-режима:
+      // внутри упражнения их нет.
+      if (window.MedzoNav) window.MedzoNav.renderPrompt(currentRoute.name);
     }
   }
 
@@ -609,10 +663,16 @@
 
     const viewName = ROUTES[route.name] || 'notFound';
     if (viewName !== 'histology' && AT.views.histology && AT.views.histology.onLeave) AT.views.histology.onLeave();
-    syncSubject(viewName === 'histology', route.params.section, viewName === 'admin');
+    const histologyView = viewName === 'histology';
+    const subject = routeSubject(route, viewName);
+    if (subject) lastSubject = subject;
+    // В новой навигации общие экраны (профиль, сообщество…) остаются в предмете,
+    // с которым работали; в прежней всё, кроме гистологии, — анатомия.
+    const shownSubject = newNavigation() && viewName !== 'admin' ? (subject || lastSubject) : (histologyView ? 'histology' : 'anatomy');
+    syncSubject(shownSubject === 'histology', histologyView ? (route.params.section || 'setup') : null, viewName === 'admin');
     syncAdminAccess();
-    updateMobileNav(route, viewName === 'histology');
-    updateContext(route, viewName === 'histology');
+    updateMobileNav(route, histologyView);
+    updateContext(route, histologyView, shownSubject);
 
     const guard = materialGuard(route);
     if (guard) {
@@ -778,14 +838,18 @@
       window.scrollTo(0, 0);
       lastRouteKey = routeKey;
     }
-    if (route.name === 'settings' && /[?&]section=key/.test(location.hash)) {
-      const sec = root.querySelector('#keySection');
+    // Ссылки на блок настроек: ?section=key|data|feedback|navigation.
+    const settingsSection = route.name === 'settings' && SETTINGS_SECTIONS[route.params.section];
+    if (settingsSection) {
+      const sec = root.querySelector('#' + settingsSection);
       if (sec) requestAnimationFrame(() => sec.scrollIntoView({ block: 'start' }));
     }
 
     const viewEl = root.querySelector('.view');
     if (viewEl) viewEl.classList.add('is-entering');
   }
+
+  const SETTINGS_SECTIONS = { key: 'keySection', data: 'dataSection', feedback: 'feedbackSection', navigation: 'navigationSection' };
 
   function updateNav(name) {
     if (!nav) return;
@@ -801,6 +865,16 @@
     });
     document.querySelectorAll('[data-sidebar-route]').forEach((link) => {
       const isActive = link.getAttribute('data-sidebar-route') === active;
+      link.classList.toggle('is-active', isActive);
+      if (isActive) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    // Пять разделов новой навигации: ссылки зависят от предмета.
+    const section = primarySection(hash);
+    document.querySelectorAll('[data-primary-route]').forEach((link) => {
+      const key = link.getAttribute('data-primary-route');
+      link.setAttribute('href', primaryHref(key, lastSubject));
+      const isActive = key === section;
       link.classList.toggle('is-active', isActive);
       if (isActive) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -848,6 +922,10 @@
     const next = ui.toggleTheme();
     ui.toast(next === 'dark' ? 'Тёмная тема' : 'Светлая тема');
   });
+
+  // Версию навигации меняет сам человек (плашка, настройки): перерисовываем
+  // меню и текущий экран на месте, без перезагрузки и без потери состояния.
+  window.addEventListener('medzo-navigation-change', () => render());
 
   window.addEventListener('hashchange', () => {
     if (location.hash === lastRenderedHash) return;

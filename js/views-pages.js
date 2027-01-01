@@ -584,6 +584,19 @@
     }};
   };
 
+  /* Версия навигации: две версии интерфейса поверх одних данных. Выбор
+     хранится на устройстве (js/navigation-rollout.js) и применяется сразу. */
+  function navigationSettings() {
+    if (!window.MedzoNav) return '';
+    const mode = window.MedzoNav.mode();
+    const option = (id, label) => '<button type="button" class="segmented__btn' + (mode === id ? ' is-active' : '') +
+      '" role="radio" aria-checked="' + (mode === id) + '" data-action="set-navigation" data-navigation="' + id + '">' + label + '</button>';
+    return '<section class="card card--pad" id="navigationSection"><h2 class="card__title">Навигация</h2>' +
+      '<p class="muted small">Новая навигация собирает разделы в «Учёбу», «Мой прогресс», «Сообщество» и «Профиль». ' +
+      'Прежняя — меню с тренировкой, теорией, портфелем и статистикой. Прогресс, избранное, история и синхронизация у обеих общие: переключение ничего не удаляет.</p>' +
+      '<div class="segmented" role="radiogroup" aria-label="Версия навигации">' + option('new', 'Новая') + option('legacy', 'Прежняя') + '</div></section>';
+  }
+
   views.settings = function () {
     const settings = AT.getState().settings;
     const theme = AT.ui.getThemePref();
@@ -605,6 +618,8 @@
         : '') +
       '<p class="settings-appearance-link"><a href="#/rewards">Цветовые оформления в магазине →</a></p></section>';
 
+    html += navigationSettings();
+
     html += '<section class="card card--pad"><h2 class="card__title">Проверка</h2>' +
       switchRow('strict', 'Строгая проверка',
         'Верно только при точном совпадении набора вариантов. Выключите — ответ засчитается, если выбрано не менее 60% верных и нет лишних.',
@@ -623,7 +638,7 @@
     const key = keySection();
     html += '<section class="card card--pad" id="keySection"><h2 class="card__title">Ключ ответов</h2>' + key.html + '</section>';
 
-    html += '<section class="card card--pad"><h2 class="card__title">Данные</h2>' +
+    html += '<section class="card card--pad" id="dataSection"><h2 class="card__title">Данные</h2>' +
       '<p class="muted small">Сброс относится к текущей базе; избранное, комментарии, общий кошелёк, достижения и оформления сохраняются.</p>' +
       '<div class="card__actions card__actions--col">' +
       '<button class="btn btn--ghost" data-action="export-progress" data-if-signed-out>' + icon('download') + 'Скачать прогресс</button>' +
@@ -658,7 +673,12 @@
         const btn = e.target.closest('[data-action]');
         if (!btn) return;
         const action = btn.getAttribute('data-action');
-        if (action === 'open-tour') {
+        if (action === 'set-navigation') {
+          const mode = btn.getAttribute('data-navigation');
+          if (window.MedzoNav && window.MedzoNav.mode() !== mode && window.MedzoNav.setMode(mode, 'settings')) {
+            toast(mode === 'new' ? 'Включена новая навигация' : 'Включена прежняя навигация');
+          }
+        } else if (action === 'open-tour') {
           if (window.MedzoTour) window.MedzoTour.open();
         } else if (action === 'set-theme') {
           AT.ui.applyTheme(btn.getAttribute('data-theme'));

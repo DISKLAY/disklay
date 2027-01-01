@@ -47,7 +47,13 @@ test('в верхней строке только основные раздел�
   assert.doesNotMatch(html, /href="#\/key"/);
   assert.match(settings, /id="keySection"/, 'ключ встроен в настройки');
   assert.match(sidebar, /data-sidebar-route="theory"/, 'теория — отдельный раздел меню');
-  assert.doesNotMatch(html, /id="coursePicker"|class="course-more"|>Учёба<|>Мой прогресс</);
+  assert.doesNotMatch(html, /id="coursePicker"|class="course-more"/);
+  assert.doesNotMatch(sidebar, />Учёба<|>Мой прогресс</, 'прежнее меню не меняется');
+  // Новая навигация — отдельный вариант меню (data-nav-variant): ровно пять разделов.
+  const primary = html.match(/<nav class="course-sidebar__pages course-sidebar__primary" id="primarySidebar" data-nav-variant="new"[\s\S]*?<\/nav>/)[0];
+  assert.deepEqual([...primary.matchAll(/data-primary-route="([a-z]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]),
+    [['dashboard', 'Главная'], ['study', 'Учёба'], ['progress', 'Мой прогресс'], ['community', 'Сообщество'], ['profile', 'Профиль']]);
+  assert.match(html, /<div id="anatomySidebar" data-nav-variant="legacy">/);
   assert.match(html, /class="icon-btn topbar-settings" href="#\/settings"/);
   assert.doesNotMatch(html, /id="courseRail"/);
   assert.match(html, /id="courseSidebarContents"/);

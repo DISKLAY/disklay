@@ -19,7 +19,7 @@ function staticResponse(url) {
   if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return new Response('not found', { status: 404 });
   // Images, fonts and media are irrelevant for DOM behaviour: skip decoding them.
   const type = TYPES[path.extname(file)];
-  if (!type) return new Response('', { status: 204 });
+  if (!type) return new Response(null, { status: 204 });
   return new Response(fs.readFileSync(file), { headers: { 'Content-Type': type } });
 }
 
@@ -42,6 +42,12 @@ function functionsFetch(handlers, calls) {
   };
 }
 
+// Seeded states of js/navigation-rollout.js (schema 1) for bootApp({ navigation }).
+const NAVIGATION_SEEDS = {
+  legacy: { schema: 1, mode: 'legacy', cohort: 'returning', createdAt: 1, changedAt: 0, offer: 'declined', notice: 'none', restore: 'none', feedback: { status: 'waiting', shown: 0, snoozeUntil: 0 }, visits: { count: 0, lastAt: 0 }, newSince: 0 },
+  new: { schema: 1, mode: 'new', cohort: 'new', createdAt: 1, changedAt: 0, offer: 'none', notice: 'seen', restore: 'none', feedback: { status: 'dismissed', shown: 0, snoozeUntil: 0 }, visits: { count: 0, lastAt: 0 }, newSince: 1 },
+};
+
 /**
  * @param {object} [options]
  * @param {string} [options.hash]      start address, e.g. '#/tests'
@@ -55,9 +61,14 @@ function functionsFetch(handlers, calls) {
  * @param {object} [options.functions] { 'medzo-study-sync': body => response, ... }
  * @param {boolean} [options.reducedMotion] matchMedia reports prefers-reduced-motion: reduce
  * @param {boolean} [options.offline] navigator.onLine is false at start (app.setOnline() changes it)
+ * @param {'legacy'|'new'|'auto'} [options.navigation] navigation version (js/navigation-rollout.js):
+ *   'legacy' (default) — an existing installation that already declined the offer, i.e. the
+ *   interface most tests describe; 'new' — the new navigation, intro already seen;
+ *   'auto' — nothing is seeded, detection runs on `storage` as on a real device.
+ *   An explicit `storage['medzo-navigation-v1']` always wins.
  */
 async function bootApp(options = {}) {
-  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, seenGift = true, seenNewAppearance = true, now, functions = {}, offline = false, reducedMotion = false } = options;
+  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, seenGift = true, seenNewAppearance = true, now, functions = {}, offline = false, reducedMotion = false, navigation = 'legacy' } = options;
   let onLine = !offline;
   const errors = [], calls = [];
   let reloadRequested = false;
@@ -75,13 +86,15 @@ async function bootApp(options = {}) {
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     virtualConsole,
-    resources: { interceptors: [requestInterceptor((request) => (request.url.startsWith(ORIGIN) ? staticResponse(request.url) : new Response('', { status: 204 })))] },
+    resources: { interceptors: [requestInterceptor((request) => (request.url.startsWith(ORIGIN) ? staticResponse(request.url) : new Response(null, { status: 204 })))] },
     beforeParse(window) {
       if (seenTour) window.localStorage.setItem('medzo-tour-seen-v1', '1');
       if (seenSettingsHint) window.localStorage.setItem('medzo-settings-tip-v1', 'hint');
       if (seenGift) window.localStorage.setItem('medzo-newyear-gift-v1', 'seen');
       if (seenNewAppearance) window.localStorage.setItem('medzo-new-appearance-v1', 'chess');
       if (now !== undefined) window.Date.now = () => now;
+      const navState = NAVIGATION_SEEDS[navigation];
+      if (navState) window.localStorage.setItem('medzo-navigation-v1', JSON.stringify(navState));
       for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
       const small = /max-width:\s*(\d+)px/;
       window.matchMedia = (query) => {

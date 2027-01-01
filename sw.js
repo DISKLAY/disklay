@@ -20,6 +20,7 @@ const PRECACHE = [
   './index.html',
   './manifest.webmanifest',
   './assets/favicon.svg',
+  './js/navigation-rollout.js?v=20270101-1',
   './js/telegram-boot.js?v=20270101-1',
   './js/bank-loader.js?v=20270101-1',
   './js/offline-mode.js?v=20270101-1',

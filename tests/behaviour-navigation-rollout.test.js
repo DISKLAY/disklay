@@ -1,0 +1,201 @@
+/* Две версии навигации в настоящем приложении (jsdom): кто какую видит,
+   предложение для существующих установок, переключение, активные пункты и
+   сохранность данных. Модуль без DOM — tests/navigation-rollout.test.js. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { bootApp } = require('./helpers/app-dom.cjs');
+
+const KEY = 'medzo-navigation-v1';
+const visible = (app, sel) => app.$$(sel).filter((el) => !el.hidden && !el.closest('[hidden]'));
+const mobile = (app) => app.$$('[data-mobile-nav]').filter((a) => !a.hidden).map((a) => a.dataset.mobileNav);
+const mobileActive = (app) => app.$('[data-mobile-nav][aria-current="page"]')?.dataset.mobileNav || null;
+const primaryActive = (app) => app.$('[data-primary-route][aria-current="page"]')?.dataset.primaryRoute || null;
+const state = (app) => JSON.parse(app.window.localStorage.getItem(KEY));
+// Существующая установка: прогресс, избранное и история прежней версии.
+const progress = { q1: { attempts: 2, correct: 1, wrong: 1, streak: 0, last: 'wrong', lastAt: 1700000000000 } };
+const legacyData = () => ({
+  'anatomy-colloquium-selected': '1',
+  'anatomy-colloquium-v1': JSON.stringify({ progress, favorites: { q1: true, q2: true }, sessions: [{ id: 's1', mode: 'train', scope: 'smart', label: 'Все темы', date: 1700000000000, total: 2, correct: 1, accuracy: 50 }] }),
+});
+const userData = (app) => {
+  const saved = JSON.parse(app.window.localStorage.getItem('anatomy-colloquium-v1'));
+  return JSON.stringify({ progress: saved.progress, favorites: saved.favorites, sessions: saved.sessions, selected: app.window.localStorage.getItem('anatomy-colloquium-selected') });
+};
+
+test('существующая установка видит прежнюю навигацию и ненавязчивое предложение', async () => {
+  const app = await bootApp({ navigation: 'auto', storage: legacyData() });
+  try {
+    assert.equal(app.document.documentElement.dataset.navigation, 'legacy');
+    assert.ok(visible(app, '#anatomySidebar [data-sidebar-route="portfolio"]').length, 'прежнее меню на месте');
+    assert.equal(app.$('#primarySidebar').hidden, true);
+    assert.deepEqual(mobile(app), ['home', 'tests', 'theory', 'stats']);
+    const prompt = app.$('#navigationPrompt');
+    assert.equal(prompt.hidden, false);
+    assert.match(prompt.textContent, /Попробуйте новую навигацию/);
+    assert.deepEqual(app.$$('#navigationPrompt button').map((b) => b.textContent), ['Попробовать', 'Оставить прежнюю']);
+    assert.equal(app.$('[role="dialog"], dialog[open]'), null, 'не модальное окно');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('отказ сохраняется: после перезагрузки прежняя навигация и без предложения', async () => {
+  let app = await bootApp({ navigation: 'auto', storage: legacyData() });
+  try {
+    app.click('[data-nav-action="decline"]');
+    assert.equal(app.$('#navigationPrompt').hidden, true);
+    assert.equal(state(app).offer, 'declined');
+    app = await app.reloaded();
+    await app.settle();
+    assert.equal(app.document.documentElement.dataset.navigation, 'legacy');
+    assert.equal(app.$('#navigationPrompt').hidden, true);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('«Попробовать» сразу включает новую навигацию, без перезагрузки; выбор переживает перезагрузку, данные целы', async () => {
+  let app = await bootApp({ hash: '#/stats', navigation: 'auto', storage: legacyData() });
+  try {
+    const before = userData(app);
+    app.click('[data-nav-action="try"]');
+    await app.settle();
+    assert.equal(app.reloadRequested, false);
+    assert.equal(app.document.documentElement.dataset.navigation, 'new');
+    assert.equal(app.$('#anatomySidebar').hidden, true);
+    assert.deepEqual(visible(app, '#primarySidebar a').map((a) => a.dataset.primaryRoute), ['dashboard', 'study', 'progress', 'community', 'profile']);
+    assert.deepEqual(mobile(app), ['home', 'study', 'progress', 'profile']);
+    assert.equal(primaryActive(app), 'progress', 'статистика — в «Моём прогрессе»');
+    assert.equal(app.$('#navigationPrompt').hidden, true);
+    assert.equal(userData(app), before, 'прогресс, избранное, история и база не изменились');
+    app = await app.reloaded();
+    await app.settle();
+    assert.equal(app.document.documentElement.dataset.navigation, 'new');
+    assert.equal(userData(app), before);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('новая установка сразу получает новую навигацию, без предложения', async () => {
+  const app = await bootApp({ navigation: 'auto', seenTour: false, seenSettingsHint: false, seenGift: false, seenNewAppearance: false });
+  try {
+    assert.equal(app.document.documentElement.dataset.navigation, 'new');
+    assert.equal(state(app).cohort, 'new');
+    assert.deepEqual(mobile(app), ['home', 'study', 'progress', 'profile']);
+    assert.ok(!/Попробуйте новую навигацию/.test(app.text('#navigationPrompt')));
+  } finally { app.close(); }
+});
+
+test('новая навигация: активный раздел на каждом экране, на телефоне «Сообщество» — в «Профиле»', async () => {
+  const app = await bootApp({ navigation: 'new' });
+  try {
+    const cases = [
+      ['#/', 'dashboard', 'home'],
+      ['#/tests', 'study', 'study'],
+      ['#/train', 'study', 'study'],
+      ['#/theory', 'study', 'study'],
+      ['#/anatomy-tickets', 'study', 'study'],
+      ['#/stats', 'progress', 'progress'],
+      ['#/rewards', 'progress', 'progress'],
+      ['#/portfolio', 'progress', 'progress'],
+      ['#/teachers', 'community', 'profile'],
+      ['#/profile', 'profile', 'profile'],
+      ['#/settings', 'profile', 'profile'],
+    ];
+    for (const [hash, primary, phone] of cases) {
+      await app.go(hash);
+      assert.equal(primaryActive(app), primary, hash);
+      assert.equal(mobileActive(app), phone, hash);
+      assert.equal(app.$$('[data-primary-route][aria-current="page"]').length, 1, hash + ': один активный пункт');
+    }
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('новая навигация учитывает предмет: из гистологии «Учёба» и «Прогресс» ведут в гистологию, в том числе с общих экранов', async () => {
+  const app = await bootApp({ hash: '#/histology?section=atlas', navigation: 'new' });
+  try {
+    await app.waitFor(() => app.window.AT.views.histology && app.$('.histo-view'), { message: 'гистология' });
+    const href = (key) => app.$(`[data-primary-route="${key}"]`).getAttribute('href');
+    assert.equal(primaryActive(app), 'study');
+    assert.equal(mobileActive(app), 'study');
+    assert.match(href('study'), /histology/);
+    assert.match(href('progress'), /histology\?section=stats/);
+    assert.equal(app.$('[data-histo-sidebar="atlas"]').getAttribute('aria-current'), 'page', 'разделы гистологии на месте');
+    await app.go('#/histology?section=errors');
+    assert.equal(primaryActive(app), 'progress');
+    await app.go('#/profile');
+    assert.match(href('study'), /histology/, 'общий экран — предмет прежний');
+    assert.equal(app.document.body.dataset.subject, 'histology');
+    assert.equal(app.$('[data-histo-sidebar][aria-current="page"]'), null, 'на профиле раздел гистологии не отмечен');
+    await app.go('#/');
+    assert.doesNotMatch(href('study'), /histology/, 'главная — анатомия');
+    assert.equal(app.document.body.dataset.subject, 'anatomy');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('прежняя навигация не изменилась: разделы гистологии внизу, «Тренировка» и «Статистика»', async () => {
+  const app = await bootApp({ hash: '#/histology?section=atlas' });
+  try {
+    await app.waitFor(() => app.$('.histo-view'), { message: 'гистология' });
+    assert.deepEqual(mobile(app), ['setup', 'atlas', 'structures', 'theory']);
+    await app.go('#/teachers');
+    assert.deepEqual(mobile(app), ['home', 'tests', 'theory', 'stats']);
+    assert.equal(app.document.body.dataset.subject, 'anatomy', 'в прежней навигации общие экраны — анатомия');
+  } finally { app.close(); }
+});
+
+test('настройки: переключатель версии навигации, туда и обратно, без потери данных', async () => {
+  const app = await bootApp({ hash: '#/settings', navigation: 'legacy', storage: legacyData() });
+  try {
+    const before = userData(app);
+    const radio = (mode) => app.$(`[data-action="set-navigation"][data-navigation="${mode}"]`);
+    assert.equal(radio('legacy').getAttribute('aria-checked'), 'true');
+    app.click(radio('new'));
+    await app.settle();
+    assert.equal(app.document.documentElement.dataset.navigation, 'new');
+    assert.equal(radio('new').getAttribute('aria-checked'), 'true');
+    assert.equal(primaryActive(app), 'profile');
+    app.click(radio('legacy'));
+    await app.settle();
+    assert.equal(app.document.documentElement.dataset.navigation, 'legacy');
+    assert.equal(state(app).mode, 'legacy');
+    assert.equal(userData(app), before);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('ссылки на блоки настроек прокручивают к нужному блоку', async () => {
+  const app = await bootApp({ hash: '#/settings?section=navigation', navigation: 'new' });
+  try {
+    for (const id of ['navigationSection', 'dataSection', 'feedbackSection', 'keySection']) assert.ok(app.$('#' + id), id);
+  } finally { app.close(); }
+});
+
+test('старые адреса и закладки работают в новой навигации', async () => {
+  const app = await bootApp({ navigation: 'new' });
+  try {
+    const routes = ['#/tests', '#/train?scope=due', '#/exam', '#/portfolio', '#/stats?rating=1', '#/rewards', '#/settings?section=key', '#/profile',
+      '#/theory?section=cards', '#/teachers', '#/anatomy-skills', '#/anatomy-tickets', '#/myology?section=questions', '#/cns-theory', '#/histology?section=structures'];
+    for (const hash of routes) {
+      await app.go(hash);
+      await app.waitFor(() => !/Загружаем/.test(app.text('#app')), { message: hash });
+      assert.ok(!/Такой страницы нет/.test(app.text('#app')), hash);
+    }
+    for (const [from, to] of [['#/mistakes', '#/train?scope=smart'], ['#/key', '#/settings?section=key'], ['#/dev', '#/admin'], ['#/anatomy-oral?section=tickets', '#/anatomy-tickets']]) {
+      app.window.location.hash = from;
+      await app.waitFor(() => app.window.location.hash === to, { message: from + ' → ' + to });
+    }
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('внутри упражнения плашки нет', async () => {
+  const app = await bootApp({ hash: '#/train', navigation: 'auto', storage: legacyData() });
+  try {
+    assert.equal(app.$('#navigationPrompt').hidden, false);
+    app.click('[data-action="start-train"]');
+    await app.waitFor(() => app.window.location.hash === '#/run', { message: 'тренировка' });
+    await app.settle();
+    assert.equal(app.$('#navigationPrompt').hidden, true);
+  } finally { app.close(); }
+});

@@ -33,6 +33,7 @@
   <meta name="twitter:description" content="Medzo — тренажёры по анатомии и гистологии: подготовка к коллоквиумам, практика и работа над ошибками.">
   <meta name="twitter:image" content="https://disklay.github.io/disklay/assets/og-cover.jpg">
   <script src="js/boot.js?v=20270101-1"></script>
+  <script src="js/navigation-rollout.js?v=20270101-1"></script>
   <!-- Заставка загрузки: стили здесь, чтобы не зависеть от styles.css. Видна только
        при html.medzo-booting (ставит js/boot.js), без JavaScript её нет. -->
   <style>
@@ -164,6 +165,7 @@
   </header>
   <a href="#/profile" id="syncAlert" class="sync-alert" aria-live="polite" hidden></a>
   <div id="offlineBanner" class="offline-banner" role="status" aria-live="polite" hidden><strong id="offlineBannerTitle">Офлайн-режим.</strong><span id="offlineBannerText"> Прогресс этой сессии не сохраняется и пропадёт после перезагрузки.</span> <button type="button" id="offlineReload" class="offline-banner__btn" hidden>Обновить</button></div>
+  <section id="navigationPrompt" class="nav-prompt" aria-live="polite" hidden></section>
 
   <div class="app-layout">
     <button type="button" class="course-backdrop" id="courseBackdrop" aria-label="Закрыть навигацию" tabindex="-1" hidden></button>
@@ -176,7 +178,14 @@
         <a href="#/histology" data-subject-link="histology" data-nav-icon="microscope">Гистология</a>
         <a href="#/admin" data-subject-link="admin" data-nav-icon="shield" data-admin-only hidden>Админ-панель</a>
       </nav>
-      <div id="anatomySidebar">
+      <nav class="course-sidebar__pages course-sidebar__primary" id="primarySidebar" data-nav-variant="new" aria-label="Основные разделы" hidden>
+        <a href="#/" data-primary-route="dashboard" data-nav-icon="home">Главная</a>
+        <a href="#/tests" data-primary-route="study" data-nav-icon="book">Учёба</a>
+        <a href="#/stats" data-primary-route="progress" data-nav-icon="stats">Мой прогресс</a>
+        <a href="#/teachers" data-primary-route="community" data-nav-icon="users">Сообщество</a>
+        <a href="#/profile" data-primary-route="profile" data-nav-icon="profile">Профиль</a>
+      </nav>
+      <div id="anatomySidebar" data-nav-variant="legacy">
         <nav class="course-sidebar__pages" aria-label="Разделы приложения">
           <a href="#/" data-sidebar-route="dashboard" data-nav-icon="home">Главная</a>
           <a href="#/tests" data-sidebar-route="tests" data-nav-icon="train">Тренировка</a>
