@@ -68,10 +68,10 @@
       '<div class="hub-base__body"><span class="hub-base__label">' + (chosen ? 'Выбранная база' : 'База ещё не выбрана') + '</span>' +
       '<strong>' + esc(label) + '</strong>' +
       '<span class="muted small">Тесты, экзамен, навыки и билеты — по этой базе.</span></div>' +
-      '<a class="btn ' + (chosen ? 'btn--ghost' : 'btn--primary') + '" href="' + (chosen ? '#/tests' : '#/tests?next=train') + '">' + (chosen ? 'Сменить базу' : 'Выбрать базу') + '</a>' +
+      '<a class="btn ' + (chosen ? 'btn--ghost' : 'btn--primary') + '" href="#/tests?next=study">' + (chosen ? 'Сменить базу' : 'Выбрать базу') + '</a>' +
       '</section>';
 
-    const train = [{ id: 'tests', title: 'Тесты', text: 'Темы, режимы повторения, избранное.', icon: 'tests', href: chosen ? '#/train' : '#/tests?next=train' }];
+    const train = [{ id: 'tests', title: 'Тесты', text: 'Темы, режимы повторения, избранное.', icon: 'tests', href: chosen ? '#/train' : '#/tests?next=study' }];
     if (m.exam) train.push({ id: 'exam', title: credit ? 'Пробный зачёт' : 'Пробный экзамен', text: 'По плану и с таймером, проверка после завершения.', icon: 'exam', tone: 'violet', href: '#/exam' });
     if (m.skills.length) train.push({ id: 'skills', title: 'Практические навыки', text: 'Навыки выбранной базы: латынь, фото, самооценка.', icon: 'anatomy', tone: 'teal', href: chosen ? '#/anatomy-skills' : '#/tests?next=skills' });
     const both = m.ticketSets.length > 1;
@@ -110,19 +110,16 @@
     const favorites = count({ scope: 'all', favoritesOnly: true });
     const sessions = AT.getState().sessions.length;
     const label = AT.baseShortLabel ? AT.baseShortLabel(AT.colloquium) : AT.colloquium.name;
-    return hubSection('Повторение', [
-      { id: 'due', title: 'На сегодня', text: 'Интервальное повторение: вопросы, которые пора вспомнить по расписанию.', icon: 'clock', href: '#/train?scope=due',
-        meta: due ? plural(due, 'вопрос', 'вопроса', 'вопросов') + ' на сегодня' : 'На сегодня всё повторено' },
-      { id: 'smart', title: 'Умная очередь', text: 'Учитывает ошибки: сначала вопросы, где вы ошиблись, затем те, что пора повторить, и новые.', icon: 'sparkles', tone: 'violet', href: '#/train?scope=smart',
-        meta: mistakes ? 'Ошибок в работе: ' + mistakes : 'Ошибок в работе нет' },
-      { id: 'favorites', title: 'Избранные', text: 'Тренировка только по отмеченным вопросам — фильтр «Только избранные» работает с любым режимом.', icon: 'star', tone: 'rose', href: '#/train?topic=all&scope=all&favorites=1',
-        meta: favorites ? plural(favorites, 'вопрос', 'вопроса', 'вопросов') + ' в избранном' : 'Пока нет отмеченных вопросов' }
-    ], 'По базе «' + esc(label) + '». Ошибки отрабатываются в «Умной очереди» — отдельной страницы ошибок нет.') +
-    hubSection('Итоги', [
-      { id: 'stats', title: 'Статистика и история', text: 'Прогресс по темам, последние прохождения и общий рейтинг.', icon: 'stats', tone: 'teal', href: '#/stats',
-        meta: sessions ? plural(sessions, 'тренировка', 'тренировки', 'тренировок') + ' в истории' : '' },
+    const overview = '<div class="progress-overview" aria-label="Краткая сводка">' +
+      '<div class="progress-overview__item"><strong>' + due + '</strong><span>к повторению сегодня</span></div>' +
+      '<div class="progress-overview__item"><strong>' + mistakes + '</strong><span>вопросов с ошибками</span></div>' +
+      '<div class="progress-overview__item"><strong>' + favorites + '</strong><span>в избранном</span></div>' +
+      '</div>';
+    return overview + hubSection('Результаты', [
+      { id: 'stats', title: 'Статистика и история', text: 'Прогресс по темам, точность ответов и последние прохождения.', icon: 'stats', tone: 'teal', href: '#/stats',
+        meta: sessions ? plural(sessions, 'тренировка', 'тренировки', 'тренировок') + ' в истории' : 'История пока пуста' },
       rewardsCard()
-    ]);
+    ], 'Сводка по базе «' + esc(label) + '». Режимы повторения запускаются из раздела «Учёба».');
   }
   function rewardsCard() {
     return { id: 'rewards', title: 'Награды и оформление', text: 'Достижения, общий кошелёк и оформления.', icon: 'sparkles', tone: 'primary', href: '#/rewards',
@@ -151,12 +148,24 @@
   /* Только то, что уже есть: отзывы о преподавателях, общий рейтинг и
      обычная форма обратной связи (js/feedback.js). Анонимность не
      обещается сверх того, что действительно делает система. */
+  views.ratingHub = function () {
+    const html = '<div class="view view--hub">' +
+      hubHead('Общий рейтинг', 'Добровольное участие в рейтинге Medzo.') +
+      (AT.leaderboardMarkup ? AT.leaderboardMarkup() : '<section class="card card--pad"><p>Рейтинг временно недоступен.</p></section>') +
+      '</div>';
+    return { title: 'Общий рейтинг', html, mount(root) {
+      const board = root.querySelector('[data-leaderboard]');
+      if (board && window.MedzoStudySync) window.MedzoStudySync.mountLeaderboard(board);
+      if (AT.focusLeaderboard) AT.focusLeaderboard(root);
+    }};
+  };
+
   views.communityHub = function () {
     const html = '<div class="view view--hub">' +
       hubHead('Сообщество', 'Опыт других студентов, общий рейтинг и связь с автором Medzo.') +
       hubSection('Разделы', [
         { id: 'teachers', title: 'Отзывы о преподавателях', text: 'Отзывы студентов из открытых источников — у каждого указан источник и год.', icon: 'users', href: '#/teachers' },
-        { id: 'rating', title: 'Общий рейтинг', text: 'Таблица по очкам анатомии. Участие добровольное, нужен вход в аккаунт.', icon: 'stats', tone: 'teal', href: '#/stats?rating=1' },
+        { id: 'rating', title: 'Общий рейтинг', text: 'Таблица по очкам анатомии. Участие добровольное, нужен вход в аккаунт.', icon: 'stats', tone: 'teal', href: '#/rating' },
         { id: 'feedback', title: 'Обратная связь', text: 'Ошибка в вопросе, идея или замечание — сообщение получит автор Medzo.', icon: 'flag', tone: 'rose', feedback: 'general' }
       ]) +
       '<section class="card card--pad hub-privacy" aria-labelledby="communityPrivacy"><h2 class="card__title" id="communityPrivacy">' + icon('shield') + 'Что видят другие</h2>' +
