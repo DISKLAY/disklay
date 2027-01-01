@@ -201,6 +201,16 @@
   let state = loadState();
   let saveTimer = null;
 
+  function saveSettings() {
+    try {
+      localStorage.setItem(GLOBAL_SETTINGS_KEY, JSON.stringify(state.settings || DEFAULT_STATE.settings));
+      return true;
+    } catch (e) {
+      console.warn('Не удалось сохранить настройки', e);
+      return false;
+    }
+  }
+
   function save(immediate) {
     if (saveTimer) {
       clearTimeout(saveTimer);
@@ -211,10 +221,8 @@
         // Учитываем покупки из других вкладок, прежде чем сохранить локальный кошелёк.
         if (window.AT && window.AT.game) window.AT.game.ensure();
         const bankState = utils.clone(state);
-        const globalSettings = bankState.settings || utils.clone(DEFAULT_STATE.settings);
         delete bankState.settings;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(bankState));
-        localStorage.setItem(GLOBAL_SETTINGS_KEY, JSON.stringify(globalSettings));
         if (window.MedzoStudySync) window.MedzoStudySync.changed();
         return true;
       } catch (e) {
@@ -1033,6 +1041,7 @@
     resetProgress,
     getState: () => state,
     save,
+    saveSettings,
     flushPending,
     normalizeAnswers,
     lookupQuestion,
