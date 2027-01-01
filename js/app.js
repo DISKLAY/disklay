@@ -307,6 +307,20 @@
   // Пункты нижней мобильной панели. Элементы в index.html статичны (четыре ссылки),
   // а их содержимое и семантический ключ data-mobile-nav подставляются здесь,
   // поэтому разметка до запуска скриптов и после смены предмета остаётся честной.
+  const LEGACY_MOBILE_NAV_ITEMS = {
+    anatomy: [
+      { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
+      { key: 'tests', label: 'Тренировка', icon: 'train', href: '#/tests' },
+      { key: 'theory', label: 'Теория', icon: 'book', href: '#/theory' },
+      { key: 'stats', label: 'Статистика', icon: 'stats', href: '#/stats' },
+    ],
+    histology: [
+      { key: 'setup', label: 'Препараты', icon: 'slide', href: '#/histology?section=setup' },
+      { key: 'atlas', label: 'Атлас', icon: 'atlas', href: '#/histology?section=atlas' },
+      { key: 'structures', label: 'Структуры', icon: 'structures', href: '#/histology?section=structures' },
+      { key: 'theory', label: 'Тесты', icon: 'book', href: '#/histology?section=theory' },
+    ],
+  };
   const MOBILE_NAV_ITEMS = {
     anatomy: [
       { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
@@ -335,7 +349,9 @@
   function updateMobileNav(route, histology) {
     const admin = route.name === 'admin';
     const adminItems = admin && AT.admin && AT.admin.isAdmin() ? AT.admin.navItems() : null;
-    const items = adminItems || (histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy);
+    const rollout = window.MedzoNavigationRollout;
+    const legacy = !!(rollout && !rollout.isNew());
+    const items = adminItems || (legacy ? (histology ? LEGACY_MOBILE_NAV_ITEMS.histology : LEGACY_MOBILE_NAV_ITEMS.anatomy) : (histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy));
     const active = adminItems
       ? (route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview')
       : route.name === 'dashboard' ? 'home'
@@ -794,6 +810,16 @@
 
   function updateNav(name) {
     if (!nav) return;
+    const rollout = window.MedzoNavigationRollout;
+    const legacy = !!(rollout && !rollout.isNew());
+    if (legacy && !nav.querySelector('[data-legacy-nav]')) {
+      nav.innerHTML =
+        '<a href="#/" data-route="dashboard" data-legacy-nav>Главная</a>' +
+        '<a href="#/tests" data-route="study" data-legacy-nav>Тренировка</a>' +
+        '<a href="#/portfolio" data-route="portfolio" data-legacy-nav>Портфель</a>';
+    } else if (!legacy && rollout) {
+      rollout.apply();
+    }
     const hash = parseHash();
     const theoryRoute = isTheoryRoute(hash);
     const study = trainingRoute(hash) || theoryRoute || hash.name === 'histology';
@@ -804,17 +830,19 @@
       : ['stats', 'rewards', 'portfolio'].includes(hash.name) ? 'progress'
       : hash.name === 'teachers' ? 'community'
       : ['profile', 'settings'].includes(hash.name) ? 'profile' : 'study';
+    const legacyActive = hash.name === 'dashboard' ? 'dashboard' : hash.name === 'portfolio' ? 'portfolio' : 'study';
     const studyLink = nav.querySelector('[data-route="study"]');
     const progressLink = nav.querySelector('[data-route="progress"]');
     if (studyLink) studyLink.href = hash.name === 'histology' ? '#/histology?section=setup' : '#/tests';
     if (progressLink) progressLink.href = hash.name === 'histology' ? '#/histology?section=stats' : '#/stats';
     nav.querySelectorAll('[data-route]').forEach((link) => {
-      const isActive = link.getAttribute('data-route') === mainActive;
+      const isActive = link.getAttribute('data-route') === (legacy ? legacyActive : mainActive);
       link.classList.toggle('is-active', isActive);
       if (isActive) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
     const sidebarActive = theoryRoute ? 'theory' : trainingRoute(hash) ? 'tests' : name;
+    document.querySelectorAll('[data-legacy-sidebar]').forEach(link => { link.hidden = !legacy; });
     document.querySelectorAll('[data-sidebar-route]').forEach((link) => {
       const isActive = link.getAttribute('data-sidebar-route') === sidebarActive;
       link.classList.toggle('is-active', isActive);
