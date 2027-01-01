@@ -3435,3 +3435,10 @@ html[data-navigation="new"] .nav-prompt__copy span { font-size: .78rem; }
 }
 
 html[data-navigation="new"].focus-mode .mobile-nav { display: none !important; }
+
+/* Компактный раскрывающийся блок ключа в настройках. */
+.key-settings > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.key-settings > summary::-webkit-details-marker { display: none; }
+.key-settings > summary::after { content: '⌄'; flex: 0 0 auto; color: var(--text-2); font-size: 1.15em; transition: transform .18s ease; }
+.key-settings[open] > summary::after { transform: rotate(180deg); }
+.key-settings:not([open]) > :not(summary) { display: none; }
