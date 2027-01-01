@@ -100,7 +100,7 @@
     if (nav && isNew() && !nav.querySelector('[data-new-nav]')) {
       nav.innerHTML =
         '<a href="#/" data-route="dashboard" data-new-nav>Главная</a>' +
-        '<a href="#/tests" data-route="study">Учёба</a>' +
+        '<a href="#/study" data-route="study">Учёба</a>' +
         '<a href="#/stats" data-route="progress">Мой прогресс</a>' +
         '<a href="#/teachers" data-route="community">Сообщество</a>' +
         '<a href="#/profile" data-route="profile">Профиль</a>';
