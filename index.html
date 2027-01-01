@@ -107,6 +107,14 @@
         </span>
       </a>
 
+      <nav class="primary-nav" id="primaryNav" data-nav-variant="new" aria-label="Основные разделы">
+        <a href="#/" data-primary-route="dashboard" data-nav-icon="home">Главная</a>
+        <a href="#/study" data-primary-route="study" data-nav-icon="book">Учёба</a>
+        <a href="#/progress" data-primary-route="progress" data-nav-icon="stats">Мой прогресс</a>
+        <a href="#/community" data-primary-route="community" data-nav-icon="users">Сообщество</a>
+        <a href="#/profile" data-primary-route="profile" data-nav-icon="profile">Профиль</a>
+      </nav>
+
       <select id="colloquiumSelect" hidden aria-label="Выберите раздел курса">
           <optgroup label="1 семестр">
             <option value="1">1 · Остеология</option>
@@ -129,7 +137,7 @@
           </optgroup>
       </select>
 
-      <nav class="nav" id="mainNav" aria-label="Основная навигация">
+      <nav class="nav" id="mainNav" data-nav-variant="legacy" aria-label="Основная навигация">
         <a href="#/" data-route="dashboard">Главная</a>
         <a href="#/tests" data-route="tests">Тренировка</a>
         <a href="#/portfolio" data-route="portfolio">Портфель</a>
@@ -177,13 +185,6 @@
         <a href="#/" data-subject-link="anatomy" data-nav-icon="anatomy">Анатомия</a>
         <a href="#/histology" data-subject-link="histology" data-nav-icon="microscope">Гистология</a>
         <a href="#/admin" data-subject-link="admin" data-nav-icon="shield" data-admin-only hidden>Админ-панель</a>
-      </nav>
-      <nav class="course-sidebar__pages course-sidebar__primary" id="primarySidebar" data-nav-variant="new" aria-label="Основные разделы" hidden>
-        <a href="#/" data-primary-route="dashboard" data-nav-icon="home">Главная</a>
-        <a href="#/study" data-primary-route="study" data-nav-icon="book">Учёба</a>
-        <a href="#/progress" data-primary-route="progress" data-nav-icon="stats">Мой прогресс</a>
-        <a href="#/community" data-primary-route="community" data-nav-icon="users">Сообщество</a>
-        <a href="#/profile" data-primary-route="profile" data-nav-icon="profile">Профиль</a>
       </nav>
       <div id="anatomySidebar" data-nav-variant="legacy">
         <nav class="course-sidebar__pages" aria-label="Разделы приложения">
