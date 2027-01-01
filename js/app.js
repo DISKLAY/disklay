@@ -311,13 +311,13 @@
     anatomy: [
       { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
       { key: 'study', label: 'Учёба', icon: 'book', href: '#/tests' },
-      { key: 'progress', label: 'Прогресс', icon: 'stats', href: '#/histology?section=stats' },
+      { key: 'progress', label: 'Прогресс', icon: 'stats', href: '#/stats' },
       { key: 'profile', label: 'Профиль', icon: 'profile', href: '#/profile' },
     ],
     histology: [
       { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
       { key: 'study', label: 'Учёба', icon: 'microscope', href: '#/histology?section=setup' },
-      { key: 'progress', label: 'Прогресс', icon: 'stats', href: '#/stats' },
+      { key: 'progress', label: 'Прогресс', icon: 'stats', href: '#/histology?section=stats' },
       { key: 'profile', label: 'Профиль', icon: 'profile', href: '#/profile' },
     ],
   };
