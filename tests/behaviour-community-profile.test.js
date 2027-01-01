@@ -52,6 +52,37 @@ test('«Профиль» в новой навигации: вход и синх�
   } finally { app.close(); }
 });
 
+test('стрелка профиля: меню на компьютере, визуальная подсказка без выпадающего списка на телефоне', async () => {
+  const desktop = await bootApp({ hash: '#/', navigation: 'new' });
+  try {
+    const wrap = desktop.$('#topbarProfileWrap');
+    const toggle = desktop.$('#topbarProfileMenuToggle');
+    const menu = desktop.$('#topbarProfileMenu');
+    assert.ok(wrap.classList.contains('is-new-nav'));
+    assert.equal(menu.hidden, true);
+    desktop.click(toggle);
+    assert.equal(menu.hidden, false, 'стрелка раскрывает меню на широком экране');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(Array.from(menu.querySelectorAll('a')).filter(a => !a.hidden).map(a => a.getAttribute('href')),
+      ['#/profile', '#/settings', '#/settings?section=data', '#/community']);
+    desktop.click(menu.querySelector('a[href="#/settings"]'));
+    await desktop.waitFor(() => desktop.window.location.hash === '#/settings');
+    assert.equal(menu.hidden, true, 'переход закрывает меню');
+    assert.deepEqual(desktop.errors, []);
+  } finally { desktop.close(); }
+
+  const phone = await bootApp({ hash: '#/', navigation: 'new', phone: true });
+  try {
+    assert.ok(phone.$('#topbarProfileWrap').classList.contains('is-new-nav'));
+    assert.ok(phone.$('#topbarProfileMenuToggle'), 'стрелка остаётся видимой подсказкой');
+    phone.click('#topbarProfileMenuToggle');
+    assert.equal(phone.$('#topbarProfileMenu').hidden, true, 'на телефоне стрелка не открывает выпадающий список');
+    phone.click('#topbarProfile');
+    await phone.waitFor(() => phone.window.location.hash === '#/profile');
+    assert.deepEqual(phone.errors, []);
+  } finally { phone.close(); }
+});
+
 test('в прежней навигации профиль не меняется', async () => {
   const app = await bootApp({ hash: '#/profile' });
   try {
