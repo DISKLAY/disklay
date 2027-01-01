@@ -134,7 +134,7 @@ test('проверка по одному пункту: «Знаю/Повтори
 
 test('лента тренировки 2 коллоквиума ведёт в билеты миологии, у зачёта — двое билетов', () => {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
-  assert.match(app, /'2': \{ notes: \['2'\], skills: \['2'\], cards: false, tickets: \['2'\] \}/);
+  assert.match(app, /'2': \{ notes: \['2'\], skills: \['2'\], tickets: \['2'\] \}/);
   assert.match(app, /'credit-1': \{[^}]*tickets: \['1', '2'\] \}/);
   assert.match(app, /href: '#\/myology-tickets'/);
   assert.match(app, /href: '#\/anatomy-tickets'/);

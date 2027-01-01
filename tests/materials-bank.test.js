@@ -38,20 +38,21 @@ function fakeAT(materials, extra) {
 
 test('база определяет материалы: 1 → остеология, 2 → миология, зачёт → оба, остальные — ничего', () => {
   const one = baseMaterialsFor({ id: '1', examAvailable: true });
-  assert.deepEqual([one.notes, one.skills, one.cards, one.tickets, one.exam, one.theory], [['1'], ['1'], true, true, true, true]);
+  assert.deepEqual([one.notes, one.skills, one.tickets, one.exam, one.theory], [['1'], ['1'], true, true, true]);
+  assert.equal('cards' in one, false, 'карточек 1 коллоквиума больше нет');
   const two = baseMaterialsFor({ id: '2', examAvailable: true });
-  assert.deepEqual([two.notes, two.skills, two.cards, two.tickets, two.ticketSets], [['2'], ['2'], false, true, ['2']]);
+  assert.deepEqual([two.notes, two.skills, two.tickets, two.ticketSets], [['2'], ['2'], true, ['2']]);
   assert.deepEqual(baseMaterialsFor({ id: 'credit-1', kind: 'credit' }).ticketSets, ['1', '2']);
   const credit = baseMaterialsFor({ id: 'credit-1', kind: 'credit', examAvailable: false });
-  assert.deepEqual([credit.notes, credit.skills, credit.cards, credit.tickets, credit.exam], [['1', '2'], ['1', '2'], true, true, false]);
+  assert.deepEqual([credit.notes, credit.skills, credit.tickets, credit.exam], [['1', '2'], ['1', '2'], true, false]);
   const three = baseMaterialsFor({ id: '3', examAvailable: false });
-  assert.deepEqual([three.notes, three.skills, three.cards, three.tickets, three.theory], [['3'], ['3'], false, false, true]);
+  assert.deepEqual([three.notes, three.skills, three.tickets, three.theory], [['3'], ['3'], false, true]);
   const credit2 = baseMaterialsFor({ id: 'credit-2', kind: 'credit', examAvailable: false });
   assert.deepEqual([credit2.notes, credit2.skills], [['3', '4'], ['3', '4']]);
   const four = baseMaterialsFor({ id: '4', examAvailable: false });
-  assert.deepEqual([four.notes, four.skills, four.cards, four.tickets, four.theory], [['4'], ['4'], false, false, true]);
+  assert.deepEqual([four.notes, four.skills, four.tickets, four.theory], [['4'], ['4'], false, true]);
   const other = baseMaterialsFor({ id: '7', examAvailable: false });
-  assert.deepEqual([other.notes, other.skills, other.cards, other.tickets, other.theory], [[], [], false, false, false]);
+  assert.deepEqual([other.notes, other.skills, other.tickets, other.theory], [[], [], false, false]);
 });
 
 test('навыки базы «2 коллоквиум» — только миология: ни ?colloquium=1, ни память части не открывают 1-й', () => {
@@ -82,25 +83,27 @@ test('переключатель частей навыков есть тольк
   assert.match(empty, /href="#\/tests"/);
 });
 
-test('«Теория» не зависит от базы: всегда все конспекты, навыки и карточки (билеты — в тренировке)', () => {
+test('«Теория» не зависит от базы: всегда все конспекты и навыки (билеты — в тренировке, карточек больше нет)', () => {
   const src = read('js/views-theory.js');
   assert.doesNotMatch(src, /baseMaterials|colloquiumSelect/, 'теория не читает базу');
-  const AT = fakeAT({ notes: [], skills: [], cards: false, tickets: false, theory: false });
+  const AT = fakeAT({ notes: [], skills: [], tickets: false, theory: false });
   vm.runInNewContext(src, { window: { AT }, console });
   const notes = AT.views.theory({}).html;
   assert.match(notes, /#\/anatomy-oral\?section=notes/);
   assert.match(notes, /#\/myology\?section=questions/);
   assert.match(notes, /#\/cns-theory/, 'конспект ЦНС');
   assert.match(notes, /#\/splanch-theory/, 'конспект спланхнологии');
-  assert.match(notes, /section=skills[\s\S]*section=cards/, 'все три вкладки на месте');
+  assert.match(notes, /section=notes[\s\S]*section=skills/, 'обе вкладки на месте');
+  assert.doesNotMatch(notes, /section=cards|Карточки/, 'вкладки «Карточки» нет');
   const skills = AT.views.theory({ section: 'skills' }).html;
   assert.match(skills, /#\/anatomy-skills\?colloquium=1&from=theory/);
   assert.match(skills, /#\/anatomy-skills\?colloquium=2&from=theory/);
   assert.match(skills, /#\/anatomy-skills\?colloquium=3&from=theory/);
   assert.match(skills, /#\/anatomy-skills\?colloquium=4&from=theory/);
+  // Старая ссылка на вкладку карточек открывает конспекты.
   const cards = AT.views.theory({ section: 'cards' }).html;
-  assert.match(cards, /#\/anatomy-oral\?section=cards/);
-  assert.doesNotMatch(cards, /tickets/, 'билеты — только в тренировке');
+  assert.match(cards, /#\/anatomy-oral\?section=notes/);
+  assert.doesNotMatch(cards, /section=cards|tickets/, 'ни карточек, ни билетов');
 });
 
 test('навыки из теории открывают запрошенный коллоквиум при любой базе', () => {

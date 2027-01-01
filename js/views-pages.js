@@ -15,6 +15,7 @@
     keyFilter: 'all',
     lastImport: '',
     keyByPosition: false,
+    keySectionOpen: false,
   });
 
   /* Портфель — обзор избранного из всех локальных баз. */
@@ -29,7 +30,7 @@
       groups.forEach(({module, questions}) => {
         const title = (module.faculty ? module.faculty + ' · ' : '') + (module.kind === 'credit' ? 'Зачёт' : 'Коллоквиум ' + (module.number || module.id)) + ' · ' + module.name;
         html += '<section class="portfolio-group"><div class="section__head"><h2>' + esc(title) + '</h2><span class="badge badge--soft">' + questions.length + '</span></div>';
-        if (module.id === AT.colloquium.id) html += '<p class="muted small">Текущая база · <a class="link" href="#/train?scope=favorites">Тренировать избранное по темам</a></p>';
+        if (module.id === AT.colloquium.id) html += '<p class="muted small">Текущая база · <a class="link" href="#/train?scope=all&amp;favorites=1">Тренировать избранное по темам</a></p>';
         // База меняется только в разделе «Базы» — здесь лишь подсказка, где это сделать.
         else html += '<p class="muted small">Другая база · тренировать можно после выбора в <a class="link" href="#/tests">«Базах»</a></p>';
         html += '<div class="portfolio-list">';
@@ -62,7 +63,7 @@
 
   // Shared invitation on each subject's main screen. Participation remains opt-in.
   AT.leaderboardInviteMarkup = function (subject) {
-    const ratingHref = subject === 'histology' ? '#/histology?section=stats&rating=1' : '#/stats?rating=1';
+    const ratingHref = window.MedzoNav && window.MedzoNav.isNew() ? '#/rating' : subject === 'histology' ? '#/histology?section=stats&rating=1' : '#/stats?rating=1';
     return '<section class="rating-invite" data-rating-invite aria-label="Общий рейтинг">' +
       '<span class="rating-invite__icon" aria-hidden="true">' + icon('stats') + '</span>' +
       '<div class="rating-invite__body">' +
@@ -112,7 +113,7 @@
       card('Ключ', utils.pct(keyed, overall.total) + '%', keyed + ' из ' + overall.total + ' вопросов', 'key') +
       '</div>';
 
-    html += AT.leaderboardMarkup();
+    if (!window.MedzoNav || !window.MedzoNav.isNew()) html += AT.leaderboardMarkup();
     html += '<div class="split">';
     // Ошибки по темам — для кнопок «Разобрать ошибки» у каждой темы.
     const mistakesByTopic = new Map();
@@ -166,7 +167,8 @@
       icon('trash') + 'Сбросить весь прогресс</button></div></div>';
 
     const mount = (root) => {
-      if (window.MedzoStudySync) window.MedzoStudySync.mountLeaderboard(root.querySelector('[data-leaderboard]'));
+      const leaderboard = root.querySelector('[data-leaderboard]');
+      if (leaderboard && window.MedzoStudySync) window.MedzoStudySync.mountLeaderboard(leaderboard);
       if (params && params.rating === '1') AT.focusLeaderboard(root);
       // Слушатель на самой странице, а не на общем #app: иначе он копится при каждом заходе.
       root.querySelector('.view').addEventListener('click', (e) => {
@@ -526,6 +528,7 @@
       '</span></div></div>';
     toast('Ключ импортирован: ' + applied);
     uiState.keyAdvancedOpen = true;
+    uiState.keySectionOpen = true;
     AT.rerender();
   }
 
@@ -561,6 +564,19 @@
 
   /* -------------------------------------------------------------- настройки */
 
+  /* Новая навигация: «Профиль» — вход в аккаунт и всё личное: настройки и
+     тема, данные и копии, обратная связь, «Сообщество» (на телефоне нижняя
+     панель ведёт сюда). В прежней навигации профиль не меняется. */
+  function profileLinks() {
+    if (!window.MedzoNav || !window.MedzoNav.isNew() || !AT.hubs) return '';
+    return AT.hubs.section('Настройки и данные', [
+      { id: 'settings', title: 'Настройки', text: 'Тема, правила проверки, ключ ответов, промокод, версия навигации.', icon: 'settings', href: '#/settings' },
+      { id: 'data', title: 'Данные', text: 'Выгрузка прогресса и сброс статистики выбранной базы.', icon: 'download', tone: 'teal', href: '#/settings?section=data' },
+      { id: 'community', title: 'Сообщество', text: 'Отзывы о преподавателях и общий рейтинг.', icon: 'users', tone: 'violet', href: '#/community' },
+      { id: 'feedback', title: 'Обратная связь', text: 'Сообщить об ошибке или предложить идею.', icon: 'flag', tone: 'rose', feedback: 'general' }
+    ], 'Учебная копия и синхронизация — в блоке «Вход и синхронизация» выше. Прежнюю навигацию можно вернуть в <a class="link" href="#/settings?section=navigation">настройках</a>.');
+  }
+
   views.profile = function () {
     let html = '<div class="view view--narrow"><div class="page-head"><h1>Профиль</h1></div>';
     html += '<section class="card card--pad" id="studySync"><h2 class="card__title">Вход и синхронизация</h2>' +
@@ -577,6 +593,7 @@
       '<p class="profile-account" data-sync-account hidden></p><p class="muted small" data-sync-status role="status" aria-live="polite"></p><div class="card__actions card__actions--col" data-sync-actions></div>' +
       '<div class="card__actions card__actions--col" data-if-signed-out><button type="button" class="btn btn--ghost" data-sync="backup">Скачать учебную копию</button>' +
       '<label class="btn btn--ghost btn--file">Восстановить учебную копию<input type="file" accept=".json,application/json" data-sync-file></label></div></section>';
+    html += profileLinks();
     html += '</div>';
     return {title:'Профиль',html,mount(root){
       const node=root.querySelector('#studySync');
@@ -584,7 +601,21 @@
     }};
   };
 
+  /* Версия навигации: две версии интерфейса поверх одних данных. Выбор
+     хранится на устройстве (js/navigation-rollout.js) и применяется сразу. */
+  function navigationSettings() {
+    if (!window.MedzoNav) return '';
+    const mode = window.MedzoNav.mode();
+    const option = (id, label) => '<button type="button" class="segmented__btn' + (mode === id ? ' is-active' : '') +
+      '" role="radio" aria-checked="' + (mode === id) + '" data-action="set-navigation" data-navigation="' + id + '">' + label + '</button>';
+    return '<section class="card card--pad" id="navigationSection"><h2 class="card__title">Навигация</h2>' +
+      '<p class="muted small">Новая навигация собирает разделы в «Учёбу», «Мой прогресс», «Сообщество» и «Профиль». ' +
+      'Прежняя — меню с тренировкой, теорией, портфелем и статистикой. Прогресс, избранное, история и синхронизация у обеих общие: переключение ничего не удаляет.</p>' +
+      '<div class="segmented" role="radiogroup" aria-label="Версия навигации">' + option('new', 'Новая') + option('legacy', 'Прежняя') + '</div></section>';
+  }
+
   views.settings = function () {
+    if (typeof window !== 'undefined' && /[?&]section=key(?:&|$)/.test((window.location && window.location.hash) || '')) uiState.keySectionOpen = true;
     const settings = AT.getState().settings;
     const theme = AT.ui.getThemePref();
 
@@ -605,6 +636,8 @@
         : '') +
       '<p class="settings-appearance-link"><a href="#/rewards">Цветовые оформления в магазине →</a></p></section>';
 
+    html += navigationSettings();
+
     html += '<section class="card card--pad"><h2 class="card__title">Проверка</h2>' +
       switchRow('strict', 'Строгая проверка',
         'Верно только при точном совпадении набора вариантов. Выключите — ответ засчитается, если выбрано не менее 60% верных и нет лишних.',
@@ -621,9 +654,9 @@
       '<button class="btn btn--primary" type="submit">Применить</button></div><p class="muted small" role="status" aria-live="polite" id="promoStatus"></p></form></section>';
 
     const key = keySection();
-    html += '<section class="card card--pad" id="keySection"><h2 class="card__title">Ключ ответов</h2>' + key.html + '</section>';
+    html += '<details class="card card--pad key-settings" id="keySection"' + (uiState.keySectionOpen ? ' open' : '') + '><summary class="card__title">Ключ ответов</summary>' + key.html + '</details>';
 
-    html += '<section class="card card--pad"><h2 class="card__title">Данные</h2>' +
+    html += '<section class="card card--pad" id="dataSection"><h2 class="card__title">Данные</h2>' +
       '<p class="muted small">Сброс относится к текущей базе; избранное, комментарии, общий кошелёк, достижения и оформления сохраняются.</p>' +
       '<div class="card__actions card__actions--col">' +
       '<button class="btn btn--ghost" data-action="export-progress" data-if-signed-out>' + icon('download') + 'Скачать прогресс</button>' +
@@ -649,6 +682,8 @@
     const mount = (root) => {
       const view = root.querySelector('.view--narrow') || root;
       if (window.MedzoStudySync) window.MedzoStudySync.mountVisibility(view);
+      const keyPanel = view.querySelector('#keySection');
+      if (keyPanel) keyPanel.addEventListener('toggle', () => { uiState.keySectionOpen = keyPanel.open; });
       key.mount(root);
       if (/[?&]section=key/.test(location.hash)) {
         const section = view.querySelector('#keySection');
@@ -658,7 +693,12 @@
         const btn = e.target.closest('[data-action]');
         if (!btn) return;
         const action = btn.getAttribute('data-action');
-        if (action === 'open-tour') {
+        if (action === 'set-navigation') {
+          const mode = btn.getAttribute('data-navigation');
+          if (window.MedzoNav && window.MedzoNav.mode() !== mode && window.MedzoNav.setMode(mode, 'settings')) {
+            toast(mode === 'new' ? 'Включена новая навигация' : 'Включена прежняя навигация');
+          }
+        } else if (action === 'open-tour') {
           if (window.MedzoTour) window.MedzoTour.open();
         } else if (action === 'set-theme') {
           AT.ui.applyTheme(btn.getAttribute('data-theme'));

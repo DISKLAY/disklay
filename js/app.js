@@ -72,6 +72,11 @@
     teachers: 'teacherReviews',
     theory: 'theory',
     admin: 'admin',
+    // Разделы новой навигации (js/views-hubs.js) — оглавления существующих экранов.
+    study: 'studyHub',
+    progress: 'progressHub',
+    community: 'communityHub',
+    rating: 'ratingHub',
   };
 
   // Тяжёлые разделы подключают свои скрипты и стили по требованию.
@@ -88,36 +93,36 @@
   let histologyLoad = null, histologyCss = null, histologyReady = false;
   function loadHistology() {
     if (histologyLoad) return histologyLoad;
-    if (!histologyCss) histologyCss = resource('link', 'css/histology.css?v=20270101-1').catch(err => { histologyCss = null; throw err; });
-    const script = (window.HistologyOverrides ? Promise.resolve() : resource('script', 'js/histology-overrides.js?v=20270101-1'))
-      .then(() => window.HistologyPracticePhotos ? undefined : resource('script', 'js/histology-practice-data.js?v=20270101-1'))
-      .then(() => window.HistologyFirstData ? undefined : resource('script', 'js/histology-first-data.js?v=20270101-1'))
-      .then(() => window.HistologyTissueData ? undefined : resource('script', 'js/histology-tissues-data.js?v=20270101-1'))
-      .then(() => window.HistologyElectronPages ? undefined : resource('script', 'js/histology-electron-data.js?v=20270101-1'))
-      .then(() => window.HistologyElectronIndividual ? undefined : resource('script', 'js/histology-electron-individual-data.js?v=20270101-1'))
-      .then(() => window.HistologyAdditionalPhotos ? undefined : resource('script', 'js/histology-additional-data.js?v=20270101-1'))
-      .then(() => window.HistologyBloodFields ? undefined : resource('script', 'js/histology-blood-data.js?v=20270101-1'))
-      .then(() => window.HistologyRecoveryTheory ? undefined : resource('script', 'js/histology-theory-recovery.js?v=20270101-1'))
-      .then(() => window.HistologyExpandedTheory ? undefined : resource('script', 'js/histology-theory-expanded.js?v=20270101-1'))
-      .then(() => window.HistologyStructureExtra ? undefined : resource('script', 'js/histology-structure-extra.js?v=20270101-1'))
-      .then(() => window.HistologyTheoryHard ? undefined : resource('script', 'js/histology-theory-hard.js?v=20270101-1'))
-      .then(() => window.HistologyFifthAnswer ? undefined : resource('script', 'js/histology-fifth-answer.js?v=20270101-1'))
-      .then(() => window.HistologyPrototype ? undefined : resource('script', 'js/histology.js?v=20270101-1'))
-      .then(() => window.HistologyAtlasPhotos ? undefined : resource('script', 'js/histology-atlas-data.js?v=20270101-1'))
-      .then(() => AT.views.histology ? undefined : resource('script', 'js/views-histology.js?v=20270101-1'));
+    if (!histologyCss) histologyCss = resource('link', 'css/histology.css?v=20270101-5').catch(err => { histologyCss = null; throw err; });
+    const script = (window.HistologyOverrides ? Promise.resolve() : resource('script', 'js/histology-overrides.js?v=20270101-5'))
+      .then(() => window.HistologyPracticePhotos ? undefined : resource('script', 'js/histology-practice-data.js?v=20270101-5'))
+      .then(() => window.HistologyFirstData ? undefined : resource('script', 'js/histology-first-data.js?v=20270101-5'))
+      .then(() => window.HistologyTissueData ? undefined : resource('script', 'js/histology-tissues-data.js?v=20270101-5'))
+      .then(() => window.HistologyElectronPages ? undefined : resource('script', 'js/histology-electron-data.js?v=20270101-5'))
+      .then(() => window.HistologyElectronIndividual ? undefined : resource('script', 'js/histology-electron-individual-data.js?v=20270101-5'))
+      .then(() => window.HistologyAdditionalPhotos ? undefined : resource('script', 'js/histology-additional-data.js?v=20270101-5'))
+      .then(() => window.HistologyBloodFields ? undefined : resource('script', 'js/histology-blood-data.js?v=20270101-5'))
+      .then(() => window.HistologyRecoveryTheory ? undefined : resource('script', 'js/histology-theory-recovery.js?v=20270101-5'))
+      .then(() => window.HistologyExpandedTheory ? undefined : resource('script', 'js/histology-theory-expanded.js?v=20270101-5'))
+      .then(() => window.HistologyStructureExtra ? undefined : resource('script', 'js/histology-structure-extra.js?v=20270101-5'))
+      .then(() => window.HistologyTheoryHard ? undefined : resource('script', 'js/histology-theory-hard.js?v=20270101-5'))
+      .then(() => window.HistologyFifthAnswer ? undefined : resource('script', 'js/histology-fifth-answer.js?v=20270101-5'))
+      .then(() => window.HistologyPrototype ? undefined : resource('script', 'js/histology.js?v=20270101-5'))
+      .then(() => window.HistologyAtlasPhotos ? undefined : resource('script', 'js/histology-atlas-data.js?v=20270101-5'))
+      .then(() => AT.views.histology ? undefined : resource('script', 'js/views-histology.js?v=20270101-5'));
     histologyLoad = Promise.all([histologyCss, script]).then(() => { histologyReady = true; }).catch(err => { histologyLoad = null; throw err; });
     return histologyLoad;
   }
   let anatomySkillsLoad = null, anatomySkillsCss = null;
   function loadAnatomySkills() {
     if (anatomySkillsLoad) return anatomySkillsLoad;
-    if (!anatomySkillsCss) anatomySkillsCss = resource('link', 'css/anatomy-skills.css?v=20270101-1').catch(err => { anatomySkillsCss = null; throw err; });
-    const script = (window.AnatomySkillsData ? Promise.resolve() : resource('script', 'js/anatomy-skills-data.js?v=20270101-1'))
-      .then(() => window.AnatomySkills ? undefined : resource('script', 'js/anatomy-skills.js?v=20270101-1'))
-      .then(() => window.MedzoSkillsRu ? undefined : resource('script', 'js/skills-ru.js?v=20270101-1'))
-      .then(() => window.AnatomySkillsPhotos ? undefined : resource('script', 'js/anatomy-skills-photos-data.js?v=20270101-1'))
-      .then(() => window.MedzoSkillsPhotoView ? undefined : resource('script', 'js/anatomy-skills-photos-view.js?v=20270101-1'))
-      .then(() => AT.views.anatomySkills ? undefined : resource('script', 'js/views-anatomy-skills.js?v=20270101-1'));
+    if (!anatomySkillsCss) anatomySkillsCss = resource('link', 'css/anatomy-skills.css?v=20270101-5').catch(err => { anatomySkillsCss = null; throw err; });
+    const script = (window.AnatomySkillsData ? Promise.resolve() : resource('script', 'js/anatomy-skills-data.js?v=20270101-5'))
+      .then(() => window.AnatomySkills ? undefined : resource('script', 'js/anatomy-skills.js?v=20270101-5'))
+      .then(() => window.MedzoSkillsRu ? undefined : resource('script', 'js/skills-ru.js?v=20270101-5'))
+      .then(() => window.AnatomySkillsPhotos ? undefined : resource('script', 'js/anatomy-skills-photos-data.js?v=20270101-5'))
+      .then(() => window.MedzoSkillsPhotoView ? undefined : resource('script', 'js/anatomy-skills-photos-view.js?v=20270101-5'))
+      .then(() => AT.views.anatomySkills ? undefined : resource('script', 'js/views-anatomy-skills.js?v=20270101-5'));
     anatomySkillsLoad = Promise.all([anatomySkillsCss, script]).catch(err => { anatomySkillsLoad = null; throw err; });
     return anatomySkillsLoad;
   }
@@ -129,7 +134,7 @@
   function loadSplanchnologySkills() {
     if (splanchnologySkillsLoad) return splanchnologySkillsLoad;
     splanchnologySkillsLoad = loadAnatomySkills()
-      .then(() => window.SplanchnologySkillsData ? undefined : resource('script', 'js/splanchnology-skills-data.js?v=20270101-1'))
+      .then(() => window.SplanchnologySkillsData ? undefined : resource('script', 'js/splanchnology-skills-data.js?v=20270101-5'))
       .then(() => {
         if (!window.SplanchnologySkills) window.SplanchnologySkills = window.MedzoSkillsEngine(window.SplanchnologySkillsData, 'anatomy-practical-skills-3-v1');
         if (!AT.views.splanchnologySkills) AT.views.splanchnologySkills = AT.views.buildPracticalSkills(window.SplanchnologySkills, { colloquium: '3', local: true });
@@ -144,7 +149,7 @@
   function loadCnsSkills() {
     if (cnsSkillsLoad) return cnsSkillsLoad;
     cnsSkillsLoad = loadAnatomySkills()
-      .then(() => window.CnsSkillsData ? undefined : resource('script', 'js/cns-skills-data.js?v=20270101-1'))
+      .then(() => window.CnsSkillsData ? undefined : resource('script', 'js/cns-skills-data.js?v=20270101-5'))
       .then(() => {
         if (!window.CnsSkills) window.CnsSkills = window.MedzoSkillsEngine(window.CnsSkillsData, 'anatomy-practical-skills-4-v1');
         if (!AT.views.cnsSkills) AT.views.cnsSkills = AT.views.buildPracticalSkills(window.CnsSkills, { colloquium: '4', local: true });
@@ -159,14 +164,14 @@
   function loadAdmin() {
     if (adminLoad) return adminLoad;
     adminLoad = Promise.all([
-      resource('link', 'css/admin.css?v=20270101-1'),
-      AT.views.admin ? Promise.resolve() : resource('script', 'js/views-admin.js?v=20270101-1')
+      resource('link', 'css/admin.css?v=20270101-5'),
+      AT.views.admin ? Promise.resolve() : resource('script', 'js/views-admin.js?v=20270101-5')
     ]).catch(err => { adminLoad = null; throw err; });
     return adminLoad;
   }
   AT.loadAdminStructures = function () {
     if (adminStructuresLoad) return adminStructuresLoad;
-    adminStructuresLoad = (window.MedzoAdminStructures ? Promise.resolve() : resource('script', 'js/admin-structures.js?v=20270101-1'))
+    adminStructuresLoad = (window.MedzoAdminStructures ? Promise.resolve() : resource('script', 'js/admin-structures.js?v=20270101-5'))
       .catch(err => { adminStructuresLoad = null; throw err; });
     return adminStructuresLoad;
   };
@@ -186,30 +191,30 @@
   function loadAnatomyOral() {
     if (anatomyOralLoad) return anatomyOralLoad;
     // Общий вид конспектов 1–4 (css/notes.css + js/notes-kit.js) — после стилей экрана.
-    if (!anatomyOralCss) anatomyOralCss=resource('link','css/anatomy-oral.css?v=20270101-1').then(()=>resource('link','css/notes.css?v=20270101-1')).catch(err=>{anatomyOralCss=null;throw err;});
-    const script=(window.AnatomyOralData?Promise.resolve():resource('script','js/anatomy-oral-data.js?v=20270101-1'))
-      .then(()=>window.AnatomyOralSource?undefined:resource('script','js/anatomy-oral-source.js?v=20270101-1'))
-      .then(()=>window.AnatomyOral?undefined:resource('script','js/anatomy-oral.js?v=20270101-1'))
+    if (!anatomyOralCss) anatomyOralCss=resource('link','css/anatomy-oral.css?v=20270101-5').then(()=>resource('link','css/notes.css?v=20270101-5')).catch(err=>{anatomyOralCss=null;throw err;});
+    const script=(window.AnatomyOralData?Promise.resolve():resource('script','js/anatomy-oral-data.js?v=20270101-5'))
+      .then(()=>window.AnatomyOralSource?undefined:resource('script','js/anatomy-oral-source.js?v=20270101-5'))
+      .then(()=>window.AnatomyOral?undefined:resource('script','js/anatomy-oral.js?v=20270101-5'))
       // Плашка «← К билету» в конспекте, открытом из билета.
-      .then(()=>window.MedzoTicketsView?undefined:resource('script','js/tickets-view.js?v=20270101-1'))
-      .then(()=>window.MedzoNotes?undefined:resource('script','js/notes-kit.js?v=20270101-1'))
-      .then(()=>AT.views.anatomyOral?undefined:resource('script','js/views-anatomy-oral.js?v=20270101-1'));
+      .then(()=>window.MedzoTicketsView?undefined:resource('script','js/tickets-view.js?v=20270101-5'))
+      .then(()=>window.MedzoNotes?undefined:resource('script','js/notes-kit.js?v=20270101-5'))
+      .then(()=>AT.views.anatomyOral?undefined:resource('script','js/views-anatomy-oral.js?v=20270101-5'));
     anatomyOralLoad=Promise.all([anatomyOralCss,script]).then(()=>{anatomyOralReady=true;}).catch(err=>{anatomyOralLoad=null;throw err;});
     return anatomyOralLoad;
   }
   // Конспекты 4 (ЦНС + слайды презентаций) и 3 (спланхнология) коллоквиумов: данные + общий экран
   // (js/views-cns-theory.js), стили — общие с конспектом 1.
   const NOTES_SETS = {
-    cnsTheory: { route: 'cns-theory', title: 'Конспект · ЦНС', data: [['CnsTheoryData', 'js/cns-theory-data.js?v=20270101-1'], ['CnsSlidesData', 'js/cns-slides-data.js?v=20270101-1']] },
-    splanchTheory: { route: 'splanch-theory', title: 'Конспект · спланхнология', data: [['SplanchTheoryData', 'js/splanch-theory-data.js?v=20270101-1']] }
+    cnsTheory: { route: 'cns-theory', title: 'Конспект · ЦНС', data: [['CnsTheoryData', 'js/cns-theory-data.js?v=20270101-5'], ['CnsSlidesData', 'js/cns-slides-data.js?v=20270101-5']] },
+    splanchTheory: { route: 'splanch-theory', title: 'Конспект · спланхнология', data: [['SplanchTheoryData', 'js/splanch-theory-data.js?v=20270101-5']] }
   };
   const notesLoad = {}, notesReady = {};
   function loadNotes(viewName) {
     if (notesLoad[viewName]) return notesLoad[viewName];
-    const css = resource('link', 'css/anatomy-oral.css?v=20270101-1').then(() => resource('link', 'css/notes.css?v=20270101-1'));
+    const css = resource('link', 'css/anatomy-oral.css?v=20270101-5').then(() => resource('link', 'css/notes.css?v=20270101-5'));
     const data = Promise.all(NOTES_SETS[viewName].data.map(([key, src]) => window[key] ? undefined : resource('script', src)));
-    const script = data.then(() => window.MedzoNotes ? undefined : resource('script', 'js/notes-kit.js?v=20270101-1'))
-      .then(() => AT.views[viewName] ? undefined : resource('script', 'js/views-cns-theory.js?v=20270101-1'));
+    const script = data.then(() => window.MedzoNotes ? undefined : resource('script', 'js/notes-kit.js?v=20270101-5'))
+      .then(() => AT.views[viewName] ? undefined : resource('script', 'js/views-cns-theory.js?v=20270101-5'));
     notesLoad[viewName] = Promise.all([css, script]).then(() => { notesReady[viewName] = true; }).catch(err => { notesLoad[viewName] = null; throw err; });
     return notesLoad[viewName];
   }
@@ -218,15 +223,15 @@
   let anatomyTicketsLoad = null, anatomyTicketsReady = false;
   function loadAnatomyTickets() {
     if (anatomyTicketsLoad) return anatomyTicketsLoad;
-    const css = resource('link', 'css/myology.css?v=20270101-1').then(() => resource('link', 'css/anatomy-skills.css?v=20270101-1'));
+    const css = resource('link', 'css/myology.css?v=20270101-5').then(() => resource('link', 'css/anatomy-skills.css?v=20270101-5'));
     const script = loadAnatomyOral()
-      .then(() => window.AnatomySkillsData ? undefined : resource('script', 'js/anatomy-skills-data.js?v=20270101-1'))
-      .then(() => window.AnatomyTicketSkills ? undefined : resource('script', 'js/anatomy-ticket-skills.js?v=20270101-1'))
-      .then(() => window.MedzoSkillsRu ? undefined : resource('script', 'js/skills-ru.js?v=20270101-1'))
-      .then(() => window.AnatomyTicketsTheory ? undefined : resource('script', 'js/anatomy-tickets-data.js?v=20270101-1'))
-      .then(() => window.AnatomySkillsPhotos ? undefined : resource('script', 'js/anatomy-skills-photos-data.js?v=20270101-1'))
-      .then(() => window.MedzoSkillsPhotoView ? undefined : resource('script', 'js/anatomy-skills-photos-view.js?v=20270101-1'))
-      .then(() => AT.views.anatomyTickets ? undefined : resource('script', 'js/views-anatomy-tickets.js?v=20270101-1'));
+      .then(() => window.AnatomySkillsData ? undefined : resource('script', 'js/anatomy-skills-data.js?v=20270101-5'))
+      .then(() => window.AnatomyTicketSkills ? undefined : resource('script', 'js/anatomy-ticket-skills.js?v=20270101-5'))
+      .then(() => window.MedzoSkillsRu ? undefined : resource('script', 'js/skills-ru.js?v=20270101-5'))
+      .then(() => window.AnatomyTicketsTheory ? undefined : resource('script', 'js/anatomy-tickets-data.js?v=20270101-5'))
+      .then(() => window.AnatomySkillsPhotos ? undefined : resource('script', 'js/anatomy-skills-photos-data.js?v=20270101-5'))
+      .then(() => window.MedzoSkillsPhotoView ? undefined : resource('script', 'js/anatomy-skills-photos-view.js?v=20270101-5'))
+      .then(() => AT.views.anatomyTickets ? undefined : resource('script', 'js/views-anatomy-tickets.js?v=20270101-5'));
     anatomyTicketsLoad = Promise.all([css, script]).then(() => { anatomyTicketsReady = true; }).catch(err => { anatomyTicketsLoad = null; throw err; });
     return anatomyTicketsLoad;
   }
@@ -234,22 +239,22 @@
   let myologyLoad = null, myologyCss = null, myologyReady = false;
   function loadMyology() {
     if (myologyLoad) return myologyLoad;
-    if (!myologyCss) myologyCss = resource('link', 'css/myology.css?v=20270101-1').then(() => resource('link', 'css/anatomy-skills.css?v=20270101-1')).then(() => resource('link', 'css/notes.css?v=20270101-1')).catch(err => { myologyCss = null; throw err; });
+    if (!myologyCss) myologyCss = resource('link', 'css/myology.css?v=20270101-5').then(() => resource('link', 'css/anatomy-skills.css?v=20270101-5')).then(() => resource('link', 'css/notes.css?v=20270101-5')).catch(err => { myologyCss = null; throw err; });
     const css = myologyCss;
-    const script = (window.MedzoMyologyData ? Promise.resolve() : resource('script', 'js/myology-data.js?v=20270101-1'))
-      .then(() => window.MedzoMyologySource ? undefined : resource('script', 'js/myology-source.js?v=20270101-1'))
-      .then(() => window.MedzoMyologySupplement ? undefined : resource('script', 'js/myology-supplement.js?v=20270101-1'))
-      .then(() => window.MedzoMyologySkills ? undefined : resource('script', 'js/myology-skills.js?v=20270101-1'))
-      .then(() => window.MedzoMyologyAtlas ? undefined : resource('script', 'js/myology-atlas-data.js?v=20270101-1'))
-      .then(() => window.MedzoMyologyAtlasView ? undefined : resource('script', 'js/myology-atlas-view.js?v=20270101-1'))
-      .then(() => window.MedzoSkillsRu ? undefined : resource('script', 'js/skills-ru.js?v=20270101-1'))
-      .then(() => window.AnatomySkillsPhotos ? undefined : resource('script', 'js/anatomy-skills-photos-data.js?v=20270101-1'))
-      .then(() => window.MedzoSkillsPhotoView ? undefined : resource('script', 'js/anatomy-skills-photos-view.js?v=20270101-1'))
-      .then(() => window.MedzoNotes ? undefined : resource('script', 'js/notes-kit.js?v=20270101-1'))
-      .then(() => AT.views.myology ? undefined : resource('script', 'js/views-myology.js?v=20270101-1'))
-      .then(() => window.MedzoTicketsView ? undefined : resource('script', 'js/tickets-view.js?v=20270101-1'))
-      .then(() => window.MedzoMyologyTickets ? undefined : resource('script', 'js/myology-tickets-data.js?v=20270101-1'))
-      .then(() => AT.views.myologyTickets ? undefined : resource('script', 'js/views-myology-tickets.js?v=20270101-1'));
+    const script = (window.MedzoMyologyData ? Promise.resolve() : resource('script', 'js/myology-data.js?v=20270101-5'))
+      .then(() => window.MedzoMyologySource ? undefined : resource('script', 'js/myology-source.js?v=20270101-5'))
+      .then(() => window.MedzoMyologySupplement ? undefined : resource('script', 'js/myology-supplement.js?v=20270101-5'))
+      .then(() => window.MedzoMyologySkills ? undefined : resource('script', 'js/myology-skills.js?v=20270101-5'))
+      .then(() => window.MedzoMyologyAtlas ? undefined : resource('script', 'js/myology-atlas-data.js?v=20270101-5'))
+      .then(() => window.MedzoMyologyAtlasView ? undefined : resource('script', 'js/myology-atlas-view.js?v=20270101-5'))
+      .then(() => window.MedzoSkillsRu ? undefined : resource('script', 'js/skills-ru.js?v=20270101-5'))
+      .then(() => window.AnatomySkillsPhotos ? undefined : resource('script', 'js/anatomy-skills-photos-data.js?v=20270101-5'))
+      .then(() => window.MedzoSkillsPhotoView ? undefined : resource('script', 'js/anatomy-skills-photos-view.js?v=20270101-5'))
+      .then(() => window.MedzoNotes ? undefined : resource('script', 'js/notes-kit.js?v=20270101-5'))
+      .then(() => AT.views.myology ? undefined : resource('script', 'js/views-myology.js?v=20270101-5'))
+      .then(() => window.MedzoTicketsView ? undefined : resource('script', 'js/tickets-view.js?v=20270101-5'))
+      .then(() => window.MedzoMyologyTickets ? undefined : resource('script', 'js/myology-tickets-data.js?v=20270101-5'))
+      .then(() => AT.views.myologyTickets ? undefined : resource('script', 'js/views-myology-tickets.js?v=20270101-5'));
     myologyLoad = Promise.all([css, script]).then(() => { myologyReady = true; }).catch(err => { myologyLoad = null; throw err; });
     return myologyLoad;
   }
@@ -259,14 +264,14 @@
   let theoryLoad = null;
   function loadTheory() {
     if (theoryLoad) return theoryLoad;
-    theoryLoad = (AT.views.theory ? Promise.resolve() : resource('script', 'js/views-theory.js?v=20270101-1'))
+    theoryLoad = (AT.views.theory ? Promise.resolve() : resource('script', 'js/views-theory.js?v=20270101-5'))
       .catch(err => { theoryLoad = null; throw err; });
     return theoryLoad;
   }
   let skillsHubLoad = null;
   function loadSkillsHub() {
     if (skillsHubLoad) return skillsHubLoad;
-    skillsHubLoad = (AT.views.anatomySkillsAll ? Promise.resolve() : resource('script', 'js/views-skills-hub.js?v=20270101-1'))
+    skillsHubLoad = (AT.views.anatomySkillsAll ? Promise.resolve() : resource('script', 'js/views-skills-hub.js?v=20270101-5'))
       .catch(err => { skillsHubLoad = null; throw err; });
     return skillsHubLoad;
   }
@@ -275,13 +280,14 @@
   let teacherReviewsLoad = null;
   function loadTeacherReviews() {
     if (teacherReviewsLoad) return teacherReviewsLoad;
-    teacherReviewsLoad = resource('script', 'js/teacher-reviews-data.js?v=20270101-1')
-      .then(() => AT.views.teacherReviews ? undefined : resource('script', 'js/views-teacher-reviews.js?v=20270101-1'))
+    teacherReviewsLoad = resource('script', 'js/teacher-reviews-data.js?v=20270101-5')
+      .then(() => AT.views.teacherReviews ? undefined : resource('script', 'js/views-teacher-reviews.js?v=20270101-5'))
       .catch(err => { teacherReviewsLoad = null; throw err; });
     return teacherReviewsLoad;
   }
 
   // Раздел приложения: anatomy, histology или admin — от него зависят меню и шапка.
+  // section — раздел гистологии на её экране (null на остальных экранах).
   function syncSubject(histology, section, admin) {
     const subject = admin ? 'admin' : histology ? 'histology' : 'anatomy';
     document.body.dataset.subject = subject;
@@ -290,11 +296,13 @@
     const sidebarLabel = document.getElementById('subjectSidebarLabel');
     const label = admin ? 'Админ-панель' : histology ? 'Гистология' : 'Анатомия';
     // Логотип и «MEDZO» из любого раздела (гистология, админка) ведут на главную анатомии.
-    if (brand) { brand.setAttribute('href', '#/'); brand.setAttribute('aria-label', 'Medzo — на главную'); }
+    // В новой навигации — на главную текущего предмета (главная гистологии есть только в ней).
+    const home = newNavigation() && histology && !admin ? '#/histology' : '#/';
+    if (brand) { brand.setAttribute('href', home); brand.setAttribute('aria-label', 'Medzo — на главную'); }
     if (brandLabel) brandLabel.textContent = label;
     if (sidebarLabel) sidebarLabel.textContent = label;
     document.querySelectorAll('[data-histo-sidebar]').forEach(link => {
-      const active = histology && link.getAttribute('data-histo-sidebar') === (section || 'setup');
+      const active = histology && !!section && link.getAttribute('data-histo-sidebar') === section;
       link.classList.toggle('is-active', active);
       if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
     });
@@ -325,7 +333,52 @@
     ],
   };
 
-  /* «Теория» — справочник, не зависящий от базы: конспекты и карточки, а
+  /* Новая навигация (js/navigation-rollout.js, window.MedzoNav) — отдельная
+     модель интерфейса поверх тех же данных и маршрутов. Четыре раздела —
+     Главная, Учёба, Мой прогресс, Сообщество: на широком экране с мышью — в
+     шапке, на телефоне, планшете и узком окне — в нижней панели (одно
+     медиаусловие в css/styles.css, панели никогда не видны вместе). Профиль —
+     значок в правом верхнем углу. Боковое меню — только выбор предмета.
+     Все разделы сохраняют последний выбранный предмет. */
+  const newNavigation = () => !!(window.MedzoNav && window.MedzoNav.isNew());
+  let lastSubject = 'anatomy';
+  // Экраны вне предмета: предмет для ссылок остаётся прежним.
+  const NEUTRAL_ROUTES = ['profile', 'settings', 'community', 'rating', 'teachers', 'rewards', 'key', 'admin'];
+  function routeSubject(route, viewName) {
+    if (viewName === 'histology' || route.name === 'histology') return 'histology';
+    if (route.name === 'study' || route.name === 'progress') return route.params.subject === 'histology' ? 'histology' : 'anatomy';
+    if (!ROUTES[route.name] || NEUTRAL_ROUTES.includes(route.name)) return null;
+    return 'anatomy';
+  }
+  function primaryHref(section, subject) {
+    const histology = subject === 'histology';
+    if (section === 'dashboard') return histology ? '#/histology' : '#/';
+    if (section === 'study') return histology ? '#/study?subject=histology' : '#/study';
+    if (section === 'progress') return histology ? '#/progress?subject=histology' : '#/progress';
+    if (section === 'community') return '#/community';
+    if (section === 'profile') return '#/profile';
+    return '#/';
+  }
+  // Какой из пяти разделов подсвечен на этом экране (null — ни один).
+  function primarySection(route) {
+    const name = route.name;
+    if (name === 'dashboard') return 'dashboard';
+    if (name === 'study') return 'study';
+    if (name === 'histology') return !route.params.section ? 'dashboard' : ['stats', 'errors'].includes(route.params.section) ? 'progress' : 'study';
+    if (['progress', 'stats', 'rewards', 'portfolio'].includes(name)) return 'progress';
+    if (name === 'community' || name === 'teachers' || name === 'rating') return 'community';
+    if (['profile', 'settings', 'key'].includes(name)) return 'profile';
+    if (isTheoryRoute(route) || trainingRoute(route)) return 'study';
+    return null;
+  }
+  const NEW_MOBILE_NAV_ITEMS = [
+    { key: 'home', section: 'dashboard', label: 'Главная', icon: 'home' },
+    { key: 'study', section: 'study', label: 'Учёба', icon: 'book' },
+    { key: 'progress', section: 'progress', label: 'Прогресс', icon: 'stats' },
+    { key: 'community', section: 'community', label: 'Сообщество', icon: 'users' },
+  ];
+
+  /* «Теория» — справочник, не зависящий от базы: конспекты, а
      также навыки, открытые из теории (?from=theory). Те же навыки из ленты
      тренировки остаются тренировкой: лента не пропадает, подсвечена
      «Тренировка». Билеты — только тренировка (лента «Билеты»), в теории их нет. */
@@ -338,13 +391,20 @@
   function updateMobileNav(route, histology) {
     const admin = route.name === 'admin';
     const adminItems = admin && AT.admin && AT.admin.isAdmin() ? AT.admin.navItems() : null;
-    const items = adminItems || (histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy);
+    const fresh = !adminItems && newNavigation();
+    const items = adminItems || (fresh
+      ? NEW_MOBILE_NAV_ITEMS.map(item => Object.assign({}, item, { href: primaryHref(item.section, lastSubject) }))
+      : histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy);
     // «Теория» — самостоятельный раздел: в нём живут оба конспекта, навыки,
-    // карточки и билеты, поэтому он не подсвечивает «Тренировку».
+    // билеты, поэтому он не подсвечивает «Тренировку».
     const theoryRoute = isTheoryRoute(route);
-    const active = adminItems ? (route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview') : histology
-      ? (route.params.section || 'setup')
-      : (theoryRoute ? 'theory' : trainingRoute(route) ? 'tests' : route.name);
+    let active;
+    if (adminItems) active = route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview';
+    else if (fresh) {
+      const section = primarySection(route);
+      const item = NEW_MOBILE_NAV_ITEMS.find(entry => entry.section === section);
+      active = item ? item.key : null;
+    } else active = histology ? (route.params.section || 'setup') : (theoryRoute ? 'theory' : trainingRoute(route) ? 'tests' : route.name);
     const links = document.querySelectorAll('[data-mobile-nav]');
     links.forEach((link, i) => { link.hidden = i >= items.length; });
     const bar = links[0] && links[0].parentElement;
@@ -373,7 +433,7 @@
   AT.baseShortLabel = baseShortLabel;
 
   // Бейдж с выбранной базой после пути: только в анатомии, ведёт в «Базы».
-  function updateContextBase(route, histology) {
+  function updateContextBase(route, histology) {  // histology — предмет гистология
     const badge = document.getElementById('contextBase');
     if (!badge) return;
     const label = histology || route.name === 'admin' ? '' : baseShortLabel(AT.colloquium);
@@ -384,11 +444,18 @@
     badge.setAttribute('aria-label', 'Выбранная база: ' + label + '. Открыть «Базы»');
   }
 
-  function updateContext(route, histology) {
+  // histology — экран гистологии; subjectName — предмет в пути (на общих
+  // экранах новой навигации — последний выбранный).
+  function updateContext(route, histology, subjectName) {
     const subject = document.getElementById('contextSubject');
     const page = document.getElementById('contextPage');
-    updateContextBase(route, histology);
-    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель'};
+    const histologySubject = subjectName ? subjectName === 'histology' : histology;
+    updateContextBase(route, histologySubject);
+    // Новая навигация: под шапкой — только выбранная база (путь не нужен:
+    // раздел подсвечен в панели). Без базы (гистология) строка пустая.
+    const bar = subject && subject.parentElement;
+    if (bar) bar.classList.toggle('is-empty', newNavigation() && document.getElementById('contextBase').hidden);
+    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rating:'Общий рейтинг', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель', study:'Учёба', progress:'Мой прогресс', community:'Сообщество'};
     const histologyLabels = {setup:'Препараты', atlas:'Атлас', structures:'Структуры', theory:'Тесты по теории', errors:'Ошибки', stats:'Статистика'};
     if (route.name === 'admin') {
       const section = AT.admin && (AT.admin.get(route.params.section) || AT.admin.list()[0]);
@@ -398,21 +465,20 @@
       page.textContent = section ? section.label : 'Обзор';
       return;
     }
-    subject.textContent = histology ? 'Гистология' : 'Анатомия';
-    subject.href = histology ? '#/histology' : '#/';
+    subject.textContent = histologySubject ? 'Гистология' : 'Анатомия';
+    subject.href = histologySubject ? '#/histology' : '#/';
     // База выбирается в разделе «Базы»; здесь — путь и бейдж-ссылка на «Базы».
-    subject.title = histology ? 'Гистология' : 'Анатомия';
-    const oralLabels = {cards:'Карточки · 1 коллоквиум'};
+    subject.title = histologySubject ? 'Гистология' : 'Анатомия';
     const theorySkills = route.name === 'anatomy-skills' && route.params.from === 'theory'
       ? 'Теория · Навыки · ' + (['2', '3', '4'].includes(route.params.colloquium) ? route.params.colloquium : '1') + ' коллоквиум' : '';
     const myologyTickets = route.name === 'myology-tickets' ? 'Тренировка · Билеты · 2 коллоквиум' : route.name === 'anatomy-tickets' ? 'Тренировка · Билеты · 1 коллоквиум' : '';
-    page.textContent = histology ? (histologyLabels[route.params.section] || 'Препараты') : (theorySkills || myologyTickets || route.name === 'anatomy-oral' && oralLabels[route.params.section] || labels[route.name] || 'Страница');
+    page.textContent = histology ? (histologyLabels[route.params.section] || 'Препараты') : (theorySkills || myologyTickets || labels[route.name] || 'Страница');
   }
 
   /* Что есть у выбранной базы для ТРЕНИРОВКИ, кроме тестов: лента
      «Тесты · Экзамен · Навыки · Билеты», навыки тренировки и главная.
      «Теория» от базы не зависит и показывает всё (см. views-theory.js):
-       1 коллоквиум      → конспект, навыки, карточки и билеты 1-го коллоквиума;
+       1 коллоквиум      → конспект, навыки и билеты 1-го коллоквиума;
        2 коллоквиум      → конспект и навыки 2-го коллоквиума;
        3 коллоквиум      → конспект и навыки спланхнологии;
        4 коллоквиум      → конспект и навыки ЦНС;
@@ -421,19 +487,19 @@
        остальные базы    → только тесты (и экзамен, если он есть).
      Навыки другой базы в тренировке не открываются даже по прямой ссылке. */
   const MATERIALS = {
-    '1': { notes: ['1'], skills: ['1'], cards: true, tickets: ['1'] },
-    '2': { notes: ['2'], skills: ['2'], cards: false, tickets: ['2'] },
-    '3': { notes: ['3'], skills: ['3'], cards: false, tickets: [] },
-    '4': { notes: ['4'], skills: ['4'], cards: false, tickets: [] },
-    'credit-1': { notes: ['1', '2'], skills: ['1', '2'], cards: true, tickets: ['1', '2'] },
-    'credit-2': { notes: ['3', '4'], skills: ['3', '4'], cards: false, tickets: [] }
+    '1': { notes: ['1'], skills: ['1'], tickets: ['1'] },
+    '2': { notes: ['2'], skills: ['2'], tickets: ['2'] },
+    '3': { notes: ['3'], skills: ['3'], tickets: [] },
+    '4': { notes: ['4'], skills: ['4'], tickets: [] },
+    'credit-1': { notes: ['1', '2'], skills: ['1', '2'], tickets: ['1', '2'] },
+    'credit-2': { notes: ['3', '4'], skills: ['3', '4'], tickets: [] }
   };
   function baseMaterials() {
-    const m = MATERIALS[AT.colloquium.id] || { notes: [], skills: [], cards: false, tickets: [] };
+    const m = MATERIALS[AT.colloquium.id] || { notes: [], skills: [], tickets: [] };
     return {
-      notes: m.notes.slice(), skills: m.skills.slice(), cards: m.cards, tickets: m.tickets.length > 0, ticketSets: m.tickets.slice(),
+      notes: m.notes.slice(), skills: m.skills.slice(), tickets: m.tickets.length > 0, ticketSets: m.tickets.slice(),
       exam: !!AT.colloquium.examAvailable,
-      theory: m.notes.length > 0 || m.skills.length > 0 || m.cards || m.tickets.length > 0
+      theory: m.notes.length > 0 || m.skills.length > 0 || m.tickets.length > 0
     };
   }
   AT.baseMaterials = baseMaterials;
@@ -445,10 +511,10 @@
 
   /* Онбординг: базу выбрал сам человек или ещё нет. Новичок (нет сохранённого
      выбора и ни одного прохождения) с главной попадает сначала в «Базы», а
-     после выбора — туда, куда шёл (#/tests?next=train|skills). Тот, кто уже
+     после выбора — туда, куда шёл (#/tests?next=train|skills|study|home). Тот, кто уже
      занимался на базе по умолчанию, считается выбравшим её. */
   const BASE_KEY = 'anatomy-colloquium-selected';
-  const NEXT_ROUTES = { train: '#/train', skills: '#/anatomy-skills' };
+  const NEXT_ROUTES = { train: '#/train', skills: '#/anatomy-skills', study: '#/study', home: '#/' };
   AT.nextRoute = key => NEXT_ROUTES[key] || null;
   AT.baseChosen = function () {
     try { if (localStorage.getItem(BASE_KEY)) return true; } catch (e) { return true; }
@@ -460,7 +526,7 @@
   };
 
   // Тренировочные навыки — строго по базе: прямая ссылка на навыки, которых
-  // у базы нет, объясняет, где они есть. Теория (конспекты, карточки, билеты,
+  // у базы нет, объясняет, где они есть. Теория (конспекты, билеты,
   // навыки из теории) открывается всегда.
   function materialGuard(route) {
     if (isTheoryRoute(route)) return null;
@@ -522,6 +588,12 @@
   }
   function trainingNav(route) {
     const nav = document.createElement('nav');
+    if (newNavigation()) {
+      nav.className = 'training-back-nav';
+      nav.setAttribute('aria-label', 'Вернуться к разделу Учёба');
+      nav.innerHTML = '<a href="#/study"><span aria-hidden="true">←</span> Назад к учёбе</a>';
+      return nav;
+    }
     nav.className = 'anatomy-training-nav';
     nav.setAttribute('aria-label', 'Разделы тренировки по анатомии');
     nav.innerHTML = trainingSections().map(section => {
@@ -584,6 +656,9 @@
         // «Назад» из билетов или конспекта вёл бы на тот же адрес.
         if (shown && !focus.isRequested()) lastPlainHash = location.hash || '#/';
       }
+      // Плашки навигации (предложение, знакомство, отзыв) — после фокус-режима:
+      // внутри упражнения их нет.
+      if (window.MedzoNav) window.MedzoNav.renderPrompt(currentRoute.name);
     }
   }
 
@@ -595,6 +670,10 @@
     lastRenderedHash = location.hash;
     const route = parseHash();
     currentRoute = route;
+    if (newNavigation() && (route.name === 'stats' && route.params.rating === '1' || route.name === 'histology' && route.params.section === 'stats' && route.params.rating === '1')) {
+      location.replace('#/rating');
+      return false;
+    }
     // Отдельной страницы «Ошибки» больше нет: старые ссылки и закладки ведут
     // в «Тесты» с «Умной очередью» — ошибки в ней идут первыми.
     if (route.name === 'mistakes') {
@@ -606,13 +685,28 @@
       location.replace('#/anatomy-tickets');
       return false;
     }
+    // Карточек 1 коллоквиума больше нет (в обеих навигациях): старые ссылки —
+    // в конспект. Сохранённые самооценки карточек не удаляются и синхронизируются.
+    if (route.name === 'anatomy-oral' && route.params.section === 'cards') {
+      location.replace('#/anatomy-oral?section=notes');
+      return false;
+    }
 
-    const viewName = ROUTES[route.name] || 'notFound';
+    // В новой навигации корень гистологии (#/histology) — её главная:
+    // её рисует сам экран гистологии (js/views-histology.js).
+    let viewName = ROUTES[route.name] || 'notFound';
     if (viewName !== 'histology' && AT.views.histology && AT.views.histology.onLeave) AT.views.histology.onLeave();
-    syncSubject(viewName === 'histology', route.params.section, viewName === 'admin');
+    const histologyView = viewName === 'histology';
+    const subject = routeSubject(route, viewName);
+    const histologySubject = subject === 'histology';
+    if (subject) lastSubject = subject;
+    // В новой навигации общие экраны (профиль, сообщество…) остаются в предмете,
+    // с которым работали; в прежней всё, кроме гистологии, — анатомия.
+    const shownSubject = newNavigation() && viewName !== 'admin' ? (subject || lastSubject) : (histologySubject ? 'histology' : 'anatomy');
+    syncSubject(shownSubject === 'histology', histologyView ? (route.params.section || 'setup') : null, viewName === 'admin');
     syncAdminAccess();
-    updateMobileNav(route, viewName === 'histology');
-    updateContext(route, viewName === 'histology');
+    updateMobileNav(route, shownSubject === 'histology');
+    updateContext(route, shownSubject === 'histology', shownSubject);
 
     const guard = materialGuard(route);
     if (guard) {
@@ -625,10 +719,16 @@
 
     // Параметры тренировки остаются в адресе: ссылками с темой и избранным
     // можно делиться, и они переживают перезагрузку страницы.
-    const urlScope = ['favorites', 'due', 'smart'].includes(route.params.scope) ? route.params.scope : '';
-    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || urlScope)) {
+    // «Избранные» теперь фильтр, а не режим: старая ссылка ?scope=favorites
+    // открывает то же, что раньше, — все избранные выбранных тем вперемешку.
+    const urlScope = ['favorites', 'due', 'smart', 'unseen', 'all'].includes(route.params.scope) ? route.params.scope : '';
+    const urlFavorites = route.params.favorites === '1' || urlScope === 'favorites';
+    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || urlScope || route.params.favorites)) {
       if (route.params.topic) AT.setup.train.topics = route.params.topic === 'all' ? ['all'] : [route.params.topic];
-      if (urlScope) AT.setup.train.scope = urlScope;
+      if (urlScope) AT.setup.train.scope = urlScope === 'favorites' ? 'all' : urlScope;
+      // Ссылка с параметрами тренировки задаёт фильтр явно: «На сегодня» из
+      // «Моего прогресса» — по всем вопросам, «Избранные» — только по отмеченным.
+      AT.setup.train.favoritesOnly = urlFavorites;
       // Повторение на сегодня и работа над ошибками — по всем темам базы.
       if ((urlScope === 'due' || urlScope === 'smart') && !route.params.topic) AT.setup.train.topics = ['all'];
       // «Ещё порция» сверх дневной (#/train?scope=due&more=1).
@@ -768,7 +868,7 @@
         console.error(err);
       }
     }
-    document.title = viewName === 'histology' ? 'Гистология · Medzo' : viewName === 'admin' ? (result.title || 'Админ-панель') + ' · Medzo' : (result.title || 'Тренажёр') + ' · Анатомия — ' + (AT.colloquium.kind === 'credit' ? 'зачёт' : 'коллоквиум') + ' · Medzo';
+    document.title = subject === 'histology' ? (result.title || 'Гистология') + ' · Medzo' : viewName === 'admin' ? (result.title || 'Админ-панель') + ' · Medzo' : (result.title || 'Тренажёр') + ' · Анатомия — ' + (AT.colloquium.kind === 'credit' ? 'зачёт' : 'коллоквиум') + ' · Medzo';
     compactButtons(root);
     updateNav(route.name);
     ui.newYearGift(route.name);
@@ -778,14 +878,18 @@
       window.scrollTo(0, 0);
       lastRouteKey = routeKey;
     }
-    if (route.name === 'settings' && /[?&]section=key/.test(location.hash)) {
-      const sec = root.querySelector('#keySection');
+    // Ссылки на блок настроек: ?section=key|data|feedback|navigation.
+    const settingsSection = route.name === 'settings' && SETTINGS_SECTIONS[route.params.section];
+    if (settingsSection) {
+      const sec = root.querySelector('#' + settingsSection);
       if (sec) requestAnimationFrame(() => sec.scrollIntoView({ block: 'start' }));
     }
 
     const viewEl = root.querySelector('.view');
     if (viewEl) viewEl.classList.add('is-entering');
   }
+
+  const SETTINGS_SECTIONS = { key: 'keySection', data: 'dataSection', feedback: 'feedbackSection', navigation: 'navigationSection' };
 
   function updateNav(name) {
     if (!nav) return;
@@ -801,6 +905,23 @@
     });
     document.querySelectorAll('[data-sidebar-route]').forEach((link) => {
       const isActive = link.getAttribute('data-sidebar-route') === active;
+      link.classList.toggle('is-active', isActive);
+      if (isActive) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    // Четыре раздела новой навигации: ссылки зависят от предмета.
+    const section = primarySection(hash);
+    // Профиль в новой навигации — значок в шапке: он и подсвечивается.
+    const profile = document.getElementById('topbarProfile');
+    if (profile) {
+      const onProfile = newNavigation() && section === 'profile';
+      profile.classList.toggle('is-active', onProfile);
+      if (onProfile) profile.setAttribute('aria-current', 'page'); else profile.removeAttribute('aria-current');
+    }
+    document.querySelectorAll('[data-primary-route]').forEach((link) => {
+      const key = link.getAttribute('data-primary-route');
+      link.setAttribute('href', primaryHref(key, lastSubject));
+      const isActive = key === section;
       link.classList.toggle('is-active', isActive);
       if (isActive) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -849,6 +970,10 @@
     ui.toast(next === 'dark' ? 'Тёмная тема' : 'Светлая тема');
   });
 
+  // Версию навигации меняет сам человек (плашка, настройки): перерисовываем
+  // меню и текущий экран на месте, без перезагрузки и без потери состояния.
+  window.addEventListener('medzo-navigation-change', () => render());
+
   window.addEventListener('hashchange', () => {
     if (location.hash === lastRenderedHash) return;
     render();
@@ -877,6 +1002,12 @@
         moduleSelect.value = AT.colloquium.id;
         ui.toast('Не удалось переключить раздел: проверьте доступ к хранилищу браузера', 'warn');
       }
+    });
+    // Разделы новой навигации в шапке: значок и подпись.
+    document.querySelectorAll('#primaryNav [data-nav-icon]').forEach(link => {
+      const label = link.textContent.trim();
+      link.innerHTML = ui.icon(link.dataset.navIcon) + '<span class="primary-nav__label"></span>';
+      link.querySelector('.primary-nav__label').textContent = label;
     });
     const sidebar = document.getElementById('courseSidebar');
     sidebar.querySelectorAll('[data-nav-icon]').forEach(link => {

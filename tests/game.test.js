@@ -607,8 +607,36 @@ test('режим избранного выбирает только отмече
     assert.equal(AT.pickQuestions({scope:'favorites', topicIds:[first.topic]}).length, 0);
     assert.equal(AT.annotations.toggleFavorite('unknown'), false);
     assert.equal(AT.annotations.setComment('unknown', 'no'), false);
-    assert.match(AT.views.trainSetup().html, /data-scope="favorites"/);
+    assert.match(AT.views.trainSetup().html, /data-favorites-only/);
+    assert.doesNotMatch(AT.views.trainSetup().html, /data-scope="favorites"/, "избранное — фильтр, а не режим");
   }
+});
+
+test('фильтр «Только избранные» сочетается с каждым режимом, учитывает лимит и не трогает расписание повторения', () => {
+  const AT = app({}, '1');
+  const qs = AT.dataset.questions;
+  const now = Date.now();
+  // Часть вопросов с ошибками и «пора повторить», часть новых; половина — в избранном.
+  qs.slice(0, 40).forEach((q, i) => {
+    AT.getState().progress[q.id] = { attempts: 1, correct: i % 2, wrong: 1 - (i % 2), streak: i % 2, last: i % 2 ? 'correct' : 'wrong', lastAt: now - 9 * 86400000 };
+  });
+  qs.filter((_, i) => i % 3 === 0).slice(0, 30).forEach((q) => AT.annotations.toggleFavorite(q.id));
+  const progressBefore = JSON.stringify(AT.getState().progress);
+  const fav = new Set(Object.keys(AT.getState().favorites));
+  for (const scope of ['due', 'smart', 'unseen', 'all']) {
+    const plain = AT.pickQuestions({ scope, topicIds: ['all'], limit: 0 });
+    const only = AT.pickQuestions({ scope, topicIds: ['all'], limit: 0, favoritesOnly: true });
+    assert.ok(only.every((id) => fav.has(id)), scope + ': только избранные');
+    assert.deepEqual(new Set(only), new Set(plain.filter((id) => fav.has(id))), scope + ': те же вопросы, что режим без фильтра');
+    if (scope === 'due') assert.deepEqual(only, plain.filter((id) => fav.has(id)), 'порядок порции повторения сохраняется');
+    if (only.length > 3) assert.equal(AT.pickQuestions({ scope, topicIds: ['all'], limit: 3, favoritesOnly: true }).length, 3, scope + ': лимит');
+  }
+  const smart = AT.pickQuestions({ scope: 'smart', topicIds: ['all'], limit: 0, favoritesOnly: true });
+  const firstOk = smart.findIndex((id) => AT.getState().progress[id]?.last !== 'wrong');
+  assert.ok(smart.slice(firstOk).every((id) => AT.getState().progress[id]?.last !== 'wrong'), 'умная очередь среди избранных: ошибки первыми');
+  assert.equal(JSON.stringify(AT.getState().progress), progressBefore, 'расписание и прогресс не меняются');
+  const topic = qs[0].topic;
+  assert.ok(AT.pickQuestions({ scope: 'all', topicIds: [topic], limit: 0, favoritesOnly: true }).every((id) => AT.dataset.questions.find((q) => q.id === id).topic === topic), 'темы учитываются');
 });
 
 test('общий портфель собирает избранные вопросы и заметки всех баз без смешения одинаковых ID', () => {

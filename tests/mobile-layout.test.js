@@ -47,7 +47,25 @@ test('в верхней строке только основные раздел�
   assert.doesNotMatch(html, /href="#\/key"/);
   assert.match(settings, /id="keySection"/, 'ключ встроен в настройки');
   assert.match(sidebar, /data-sidebar-route="theory"/, 'теория — отдельный раздел меню');
-  assert.doesNotMatch(html, /id="coursePicker"|class="course-more"|>Учёба<|>Мой прогресс</);
+  assert.doesNotMatch(html, /id="coursePicker"|class="course-more"/);
+  assert.doesNotMatch(sidebar, />Учёба<|>Мой прогресс</, 'прежнее меню не меняется');
+  // Новая навигация — отдельный вариант меню (data-nav-variant): четыре раздела
+  // в шапке; профиль — значок в правом верхнем углу.
+  const primary = html.match(/<nav class="primary-nav" id="primaryNav" data-nav-variant="new"[\s\S]*?<\/nav>/)[0];
+  assert.deepEqual([...primary.matchAll(/data-primary-route="([a-z]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]),
+    [['dashboard', 'Главная'], ['study', 'Учёба'], ['progress', 'Мой прогресс'], ['community', 'Сообщество']]);
+  assert.match(html.match(/<header[\s\S]*?<\/header>/)[0], /id="topbarProfile" href="#\/profile"/);
+  assert.match(html, /<div id="anatomySidebar" data-nav-variant="legacy">/);
+  assert.doesNotMatch(html, /id="primarySidebar"/, 'дублирующая боковая копия новой навигации удалена');
+  // Верхняя и нижняя панели сменяют друг друга по одному условию: телефон,
+  // планшет (сенсорный экран) или узкое окно — нижняя, иначе — верхняя.
+  const swap = css.match(/@media \(max-width: 960px\), \(hover: none\) and \(pointer: coarse\) \{[\s\S]*?\n\}/);
+  assert.ok(swap, 'общее условие смены панелей');
+  assert.match(swap[0], /html\[data-navigation="new"\] \.primary-nav \{ display: none !important; \}/);
+  assert.match(swap[0], /html\[data-navigation="new"\] \.mobile-nav \{[^}]*position: fixed;[^}]*display: grid !important/);
+  assert.match(css, /html\[data-navigation="new"\] \.topbar__inner \{ flex-wrap: nowrap !important;/, 'шапка в одну строку');
+  // Боковое меню новой навигации — только выбор предмета.
+  assert.match(css, /html\[data-navigation="new"\] body:not\(\[data-subject="admin"\]\) #histologySidebar/);
   assert.match(html, /class="icon-btn topbar-settings" href="#\/settings"/);
   assert.doesNotMatch(html, /id="courseRail"/);
   assert.match(html, /id="courseSidebarContents"/);

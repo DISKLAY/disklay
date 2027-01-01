@@ -39,6 +39,12 @@ test('билеты — только тренировка: лента «Биле�
     await app.go('#/theory?section=cards');
     assert.ok(!app.$$('.theory-card').some((a) => /Билеты/.test(a.textContent)), 'в теории нет билетов');
     assert.ok(!app.$$('.theory-tabs a').some((a) => /билеты/i.test(a.textContent)));
+    // Карточек 1 коллоквиума нет и в прежней навигации: ни вкладки, ни экрана.
+    assert.ok(!app.$$('.theory-tabs a').some((a) => /Карточки/.test(a.textContent)), 'вкладки «Карточки» нет');
+    app.window.location.hash = '#/anatomy-oral?section=cards';
+    await app.waitFor(() => app.window.location.hash === '#/anatomy-oral?section=notes', { message: 'карточки → конспект' });
+    await app.waitFor(() => app.$('.oral-view'), { message: 'конспект 1 коллоквиума' });
+    assert.equal(app.$('.oral-card, [data-card-rate]'), null, 'экрана карточек нет');
     // Старые адреса билетов 1 коллоквиума — в новый раздел тренировки.
     await app.go('#/anatomy-oral?section=tickets&from=theory');
     await app.waitFor(() => app.window.location.hash === '#/anatomy-tickets' && app.$('.mt-grid'), { message: 'редирект' });
@@ -64,7 +70,7 @@ test('«Теория» показывает все материалы при л�
     const app = await bootApp({ hash: '#/theory', storage: { 'anatomy-colloquium-selected': base } });
     try {
       seen[base] = {};
-      for (const tab of ['notes', 'skills', 'cards']) {
+      for (const tab of ['notes', 'skills']) {
         await app.go('#/theory?section=' + tab);
         seen[base][tab] = app.$$('.theory-card').map((a) => a.getAttribute('href'));
       }
@@ -75,7 +81,6 @@ test('«Теория» показывает все материалы при л�
   assert.ok(seen['1'].notes.includes('#/splanch-theory'), 'конспект спланхнологии (3 коллоквиум)');
   assert.ok(seen['1'].notes.includes('#/cns-theory'), 'конспект ЦНС (4 коллоквиум)');
   assert.equal(seen['1'].skills.length, 4);
-  assert.equal(seen['1'].cards.length, 1, 'только карточки: билеты — в тренировке');
   for (const base of ['2', 'credit-1', '7']) assert.deepEqual(seen[base], seen['1'], 'база ' + base);
 });
 
@@ -269,4 +274,41 @@ test('гистология: верхней ленты разделов нет; �
       assert.deepEqual(app.errors, []);
     } finally { app.close(); }
   }
+});
+
+
+test('новая главная: база показана только в строке под шапкой, без дублирующей ссылки в hero', async () => {
+  const app = await bootApp({ hash: '#/', navigation: 'new', storage: { 'anatomy-colloquium-selected': '1' } });
+  try {
+    await app.waitFor(() => app.$('.view--dashboard'), { message: 'главная' });
+    assert.equal(app.$('.hero__base'), null, 'дублирующая строка базы в главном блоке удалена');
+    assert.match(app.text('#contextBase'), /Коллоквиум 1/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('заголовки разделов новой навигации не дублируются поясняющими подписями', async () => {
+  const app = await bootApp({ hash: '#/study', navigation: 'new' });
+  try {
+    for (const hash of ['#/study', '#/progress', '#/community']) {
+      await app.go(hash);
+      await app.waitFor(() => app.$('.view--hub'), { message: hash });
+      assert.equal(app.$('.view--hub > .page-head p'), null, hash + ': подпись под заголовком убрана');
+    }
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('ключ ответов в настройках свёрнут, открывается вручную и по прямой ссылке', async () => {
+  const app = await bootApp({ hash: '#/settings', navigation: 'new' });
+  try {
+    await app.waitFor(() => app.$('#keySection'), { message: 'настройки' });
+    assert.equal(app.$('#keySection').open, false, 'по умолчанию блок ключа свёрнут');
+    app.click('#keySection > summary');
+    assert.equal(app.$('#keySection').open, true, 'заголовок раскрывает ключ');
+    await app.go('#/settings?section=key');
+    await app.waitFor(() => app.$('#keySection')?.open, { message: 'прямая ссылка открывает блок ключа' });
+    assert.ok(app.$('#keyInput'), 'внутренний интерфейс импорта доступен');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
 });

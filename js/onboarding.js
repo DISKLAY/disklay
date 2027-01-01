@@ -13,7 +13,7 @@
       eyebrow: 'АНАТОМИЯ', icon: 'tests', title: 'Тесты и устная подготовка',
       text: 'Сначала выберите базу в разделе «Базы»: тесты, экзамен и навыки тренировки следуют ей. Темы, ошибки и пробный экзамен — в «Тестах».',
       tags: ['Базы', 'Тесты', 'Навыки'],
-      tip: 'Конспекты, навыки, карточки и билеты обоих коллоквиумов всегда есть в «Теории».'
+      tip: 'Конспекты и навыки всех коллоквиумов всегда есть в «Теории».'
     },
     {
       eyebrow: 'ГИСТОЛОГИЯ', icon: 'microscope', title: 'Изучайте препараты',
@@ -74,6 +74,8 @@
     if (typeof dialog.close === 'function' && dialog.open) dialog.close();
     else dialog.removeAttribute('open');
     if (fallbackBackdrop) fallbackBackdrop.hidden = true;
+    // Плашка новой навигации ждала окончания экскурсии.
+    try { window.dispatchEvent(new CustomEvent('medzo-tour-closed')); } catch (_) { /* старый браузер */ }
     if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === 'function') previouslyFocused.focus({preventScroll:true});
   }
   function makeDialog() {
@@ -118,6 +120,7 @@
       }
     }
     catch (_) { return; }
+    try { window.dispatchEvent(new CustomEvent('medzo-tour-opened')); } catch (_) { /* старый браузер */ }
     dialog.querySelector('[data-tour-next]').focus({preventScroll:true});
   }
   // Defer the automatic tour until a home screen is visible. Deep links and
@@ -126,7 +129,8 @@
     if (shownThisPage || hasSeen()) { if (observer) observer.disconnect(); return; }
     const hash = location.hash || '#/';
     const anatomyHome = (hash === '#/' || hash === '#') && root.querySelector('.hero');
-    const histologyHome = /^#\/histology(?:\?|$)/.test(hash) && root.querySelector('.histo-hero');
+    // В новой навигации #/histology — главная гистологии (.histo-home).
+    const histologyHome = /^#\/histology(?:\?|$)/.test(hash) && root.querySelector('.histo-hero, .histo-home');
     if (anatomyHome || histologyHome) { shownThisPage = true; if (observer) observer.disconnect(); open(); }
   }
   // done(): экскурсия пройдена раньше, а не на этой странице — после неё
