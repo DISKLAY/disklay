@@ -166,6 +166,17 @@
   let rickIntroPlayed = false;
   let breakingIntroPlayed = false;
   let patrioticIntroPlayed = false;
+  function dashboardShortcuts(chosen, mistakes) {
+    const due = AT.pickQuestions({ scope: 'due', topicIds: ['all'], limit: 0 }).length;
+    const item = (id, href, ic, title, text) => '<a href="' + href + '" data-shortcut="' + id + '"><span aria-hidden="true">' + icon(ic) + '</span>' +
+      '<strong>' + title + '</strong><small>' + text + '</small></a>';
+    return '<nav class="dashboard-shortcuts" aria-label="Основные разделы">' +
+      item('study', '#/study', 'book', 'Учёба', chosen ? 'Тесты, навыки, билеты и теория' : 'Выбор базы, тесты и теория') +
+      item('progress', '#/progress', 'stats', 'Мой прогресс', due ? 'На сегодня: ' + due + ' ' + utils.plural(due, 'вопрос', 'вопроса', 'вопросов') : (mistakes ? 'Ошибок в работе: ' + mistakes : 'Повторение и статистика')) +
+      item('community', '#/community', 'users', 'Сообщество', 'Отзывы, рейтинг, обратная связь') +
+      '</nav>';
+  }
+
   views.dashboard = function () {
     const overall = analytics.overall();
     const keyed = keyApi.count();
@@ -231,7 +242,10 @@
       statCard('Тренировок', AT.getState().sessions.length, AT.getState().sessions.length ? 'в истории' : 'пока нет', 'stats') +
       '</div>';
 
-    html +=
+    // Новая навигация: вместо сетки режимов — три входа в разделы; сами
+    // режимы собраны в «Учёбе», повторение и статистика — в «Моём прогрессе».
+    if (window.MedzoNav && window.MedzoNav.isNew()) html += dashboardShortcuts(chosen, mistakes);
+    else html +=
       '<section class="section">' +
       '<div class="section__head"><h2>Режимы</h2></div>' +
       '<div class="mode-grid">' +

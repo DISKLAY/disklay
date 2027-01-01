@@ -199,3 +199,31 @@ test('внутри упражнения плашки нет', async () => {
     assert.equal(app.$('#navigationPrompt').hidden, true);
   } finally { app.close(); }
 });
+
+test('«Главная» новой навигации: продолжение, повторение и последние прохождения на месте, вместо сетки режимов — входы в разделы', async () => {
+  const sessions = [{ date: Date.now() - 3600000, mode: 'train', correct: 3, total: 5, accuracy: 60, label: 'Кости' }];
+  const storage = { 'anatomy-colloquium-selected': '1', 'anatomy-colloquium-v1': JSON.stringify({ sessions }) };
+  const app = await bootApp({ hash: '#/', navigation: 'new', storage });
+  try {
+    const links = app.$$('.dashboard-shortcuts a').map((a) => [a.dataset.shortcut, a.getAttribute('href')]);
+    assert.deepEqual(links, [['study', '#/study'], ['progress', '#/progress'], ['community', '#/community']]);
+    assert.equal(app.$('.view--dashboard .mode-grid'), null, 'сетка режимов — в «Учёбе»');
+    assert.ok(app.$('.hero a[href="#/tests"]'), 'кнопка «Тесты» осталась');
+    assert.match(app.text('.session-list'), /Кости/, 'последние прохождения остались');
+    assert.equal(app.$('[data-primary-route][aria-current="page"]').dataset.primaryRoute, 'dashboard');
+    assert.equal(app.$('[data-mobile-nav][aria-current="page"]').dataset.mobileNav, 'home');
+    for (const [, href] of links) {
+      await app.go(href);
+      assert.ok(app.$$('[data-hub-card]').length >= 3, href);
+    }
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('«Главная» прежней навигации не меняется', async () => {
+  const app = await bootApp({ hash: '#/' });
+  try {
+    assert.equal(app.$('.dashboard-shortcuts'), null);
+    assert.ok(app.$('.view--dashboard .mode-grid'));
+  } finally { app.close(); }
+});
