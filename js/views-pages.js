@@ -112,7 +112,7 @@
       card('Ключ', utils.pct(keyed, overall.total) + '%', keyed + ' из ' + overall.total + ' вопросов', 'key') +
       '</div>';
 
-    html += AT.leaderboardMarkup();
+    if (!window.MedzoNav || !window.MedzoNav.isNew()) html += AT.leaderboardMarkup();
     html += '<div class="split">';
     // Ошибки по темам — для кнопок «Разобрать ошибки» у каждой темы.
     const mistakesByTopic = new Map();
@@ -166,7 +166,8 @@
       icon('trash') + 'Сбросить весь прогресс</button></div></div>';
 
     const mount = (root) => {
-      if (window.MedzoStudySync) window.MedzoStudySync.mountLeaderboard(root.querySelector('[data-leaderboard]'));
+      const leaderboard = root.querySelector('[data-leaderboard]');
+      if (leaderboard && window.MedzoStudySync) window.MedzoStudySync.mountLeaderboard(leaderboard);
       if (params && params.rating === '1') AT.focusLeaderboard(root);
       // Слушатель на самой странице, а не на общем #app: иначе он копится при каждом заходе.
       root.querySelector('.view').addEventListener('click', (e) => {
