@@ -354,11 +354,16 @@
     const items = adminItems || (legacy ? (histology ? LEGACY_MOBILE_NAV_ITEMS.histology : LEGACY_MOBILE_NAV_ITEMS.anatomy) : (histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy));
     const active = adminItems
       ? (route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview')
-      : route.name === 'dashboard' ? 'home'
-      : route.name === 'teachers' ? null
-      : ['profile', 'settings'].includes(route.name) ? 'profile'
-      : (histology && route.params.section === 'stats') || ['stats', 'rewards', 'portfolio'].includes(route.name) ? 'progress'
-      : 'study';
+      : legacy
+        ? (histology ? (route.params.section || 'setup')
+          : route.name === 'dashboard' ? 'home'
+          : isTheoryRoute(route) ? 'theory'
+          : ['stats', 'rewards', 'portfolio'].includes(route.name) ? 'stats' : 'tests')
+        : route.name === 'dashboard' ? 'home'
+        : route.name === 'teachers' ? null
+        : ['profile', 'settings'].includes(route.name) ? 'profile'
+        : (histology && route.params.section === 'stats') || ['stats', 'rewards', 'portfolio'].includes(route.name) ? 'progress'
+        : 'study';
     const links = document.querySelectorAll('[data-mobile-nav]');
     links.forEach((link, i) => { link.hidden = i >= items.length; });
     const bar = links[0] && links[0].parentElement;
