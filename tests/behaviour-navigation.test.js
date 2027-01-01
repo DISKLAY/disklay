@@ -118,7 +118,7 @@ test('на телефоне чтение конспекта — фокус-ре�
 test('нижняя панель: Главная, Учёба, Прогресс и Профиль', async () => {
   const app = await bootApp({ hash: '#/', phone: true });
   try {
-    const items = () => app.$('.mobile-nav a').filter((a) => !a.hidden).map((a) => [a.dataset.mobileNav, a.textContent, a.getAttribute('href')]);
+    const items = () => app.$$('.mobile-nav a').filter((a) => !a.hidden).map((a) => [a.dataset.mobileNav, a.textContent, a.getAttribute('href')]);
     assert.deepEqual(items(), [['home', 'Главная', '#/'], ['study', 'Учёба', '#/tests'], ['progress', 'Прогресс', '#/stats'], ['profile', 'Профиль', '#/profile']]);
     app.click('[data-mobile-nav="progress"]');
     await app.waitFor(() => app.window.location.hash === '#/stats' && app.$('.mobile-nav [aria-current="page"]')?.dataset.mobileNav === 'progress', { message: '«Прогресс» открыт и отмечен' });
@@ -232,7 +232,7 @@ test('портфель убран из навигации, старый адре
   const app = await bootApp({ hash: '#/', storage: { 'anatomy-colloquium-selected': '1' } });
   try {
     await app.waitFor(() => app.$('.mode-grid'), { message: 'блок режимов' });
-    const modes = app.$('.mode-grid .mode-card');
+    const modes = app.$$('.mode-grid .mode-card');
     assert.deepEqual(modes.map((a) => a.getAttribute('href')), ['#/train', '#/theory', '#/anatomy-skills', '#/stats']);
     assert.equal(app.$('.mode-grid a[href="#/portfolio"]'), null, 'карточки портфеля нет');
     assert.equal(app.$('#anatomySidebar [data-sidebar-route="portfolio"]'), null, 'портфеля нет в боковом меню');
