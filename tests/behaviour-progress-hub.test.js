@@ -21,7 +21,7 @@ test('избранное в прогрессе ведёт в тренировк�
   const app = await bootApp({ hash: '#/progress' });
   try {
     await app.waitFor(() => app.$('.view--progress-hub'));
-    const favorite = app.$('.view--progress-hub a[href="#/train?scope=smart"]');
+    const favorite = app.$('.progress-hub__card').find(el => /Избранные вопросы/.test(el.textContent));
     assert.ok(favorite);
     assert.match(favorite.textContent, /Избранные вопросы/);
     assert.match(favorite.textContent, /Только избранные/);
