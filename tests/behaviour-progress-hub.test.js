@@ -10,14 +10,14 @@ const favorites = { q1: true, q2: true, q3: true, q4: true, q5: true };
 const storage = () => ({ 'anatomy-colloquium-selected': '1', 'anatomy-colloquium-v1': JSON.stringify({ favorites }) });
 const available = (app) => app.text('[data-available]');
 
-test('«Мой прогресс» анатомии: на сегодня, умная очередь с ошибками, статистика, награды, избранные — без страницы ошибок и портфеля', async () => {
+test('«Мой прогресс» анатомии показывает сводку и реальные разделы, а не ярлыки режимов тренировки', async () => {
   const app = await bootApp({ hash: '#/progress', navigation: 'new', storage: storage() });
   try {
-    assert.deepEqual(cards(app), ['due', 'smart', 'favorites', 'stats', 'rewards']);
-    assert.match(app.text('[data-hub-card="smart"]'), /ошиб/i, 'объяснено, что очередь учитывает ошибки');
-    assert.match(app.text('[data-hub-card="favorites"]'), /5 вопросов в избранном/);
-    assert.equal(app.$('[data-hub-card="favorites"]').getAttribute('href'), '#/train?topic=all&scope=all&favorites=1');
-    assert.ok(!app.$$('a[data-hub-card]').some((a) => /portfolio|mistakes|section=errors/.test(a.getAttribute('href'))));
+    assert.deepEqual(cards(app), ['stats', 'rewards']);
+    assert.match(app.text('.progress-overview'), /к повторению сегодня/);
+    assert.match(app.text('.progress-overview'), /вопросов с ошибками/);
+    assert.match(app.text('.progress-overview'), /в избранном/);
+    assert.ok(!app.$('a[data-hub-card]').some((a) => /train|portfolio|mistakes|section=errors/.test(a.getAttribute('href'))));
     assert.equal(app.$('[data-primary-route][aria-current="page"]').dataset.primaryRoute, 'progress');
     assert.equal(app.$('[data-mobile-nav][aria-current="page"]').dataset.mobileNav, 'progress');
     for (const href of app.$$('a[data-hub-card]').map((a) => a.getAttribute('href'))) {
@@ -29,10 +29,10 @@ test('«Мой прогресс» анатомии: на сегодня, умн�
   } finally { app.close(); }
 });
 
-test('карточка «Избранные» включает фильтр; тренировка — только по отмеченным; звёздочку можно снять в тренировке', async () => {
+test('фильтр избранного работает независимо от хаба; звёздочку можно снять в тренировке', async () => {
   const app = await bootApp({ hash: '#/progress', navigation: 'new', storage: storage() });
   try {
-    app.click('[data-hub-card="favorites"]');
+    await app.go('#/train?topic=all&scope=all&favorites=1');
     await app.waitFor(() => app.$('[data-favorites-only]'), { message: 'настройка тестов' });
     assert.equal(app.$('[data-favorites-only]').checked, true);
     assert.equal(app.$('[data-scope="all"]').classList.contains('is-active'), true);
