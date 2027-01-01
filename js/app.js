@@ -8,6 +8,50 @@
   const ui = AT.ui;
   const root = document.getElementById('app');
   const nav = document.getElementById('mainNav');
+  const profileWrap = document.getElementById('topbarProfileWrap');
+  const profileMenu = document.getElementById('topbarProfileMenu');
+  const profileMenuToggle = document.getElementById('topbarProfileMenuToggle');
+  const profileUnread = document.getElementById('topbarProfileUnread');
+  const profileAdminLink = profileMenu && profileMenu.querySelector('[data-profile-admin]');
+  const desktopProfileMenu = () => window.innerWidth > 700 &&
+    !(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
+  function closeProfileMenu() {
+    if (!profileMenu || !profileMenuToggle || !profileWrap) return;
+    profileMenu.hidden = true;
+    profileMenuToggle.setAttribute('aria-expanded', 'false');
+    profileWrap.classList.remove('is-menu-open');
+  }
+  if (profileMenuToggle && profileMenu && profileWrap) {
+    profileMenuToggle.addEventListener('click', () => {
+      // On phones the chevron is deliberately only a visual cue; tapping the
+      // avatar itself opens the profile page.
+      if (!desktopProfileMenu()) return;
+      const open = profileMenu.hidden;
+      profileMenu.hidden = !open;
+      profileMenuToggle.setAttribute('aria-expanded', String(open));
+      profileWrap.classList.toggle('is-menu-open', open);
+    });
+    profileMenu.addEventListener('click', (event) => {
+      if (event.target.closest('a, button')) closeProfileMenu();
+    });
+    document.addEventListener('click', (event) => {
+      if (!profileWrap.contains(event.target)) closeProfileMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !profileMenu.hidden) {
+        closeProfileMenu();
+        profileMenuToggle.focus();
+      }
+    });
+  }
+  window.addEventListener('medzo-feedback-unread', (event) => {
+    if (profileUnread) profileUnread.hidden = !(event.detail && event.detail.unread);
+  });
+  const updateProfileAdminLink = () => {
+    if (profileAdminLink) profileAdminLink.hidden = !(window.MedzoStudySync && window.MedzoStudySync.isDev && window.MedzoStudySync.isDev());
+  };
+  window.addEventListener('medzo-admin-access', updateProfileAdminLink);
+  updateProfileAdminLink();
 
   let cleanups = [];
   let currentRoute = { name: 'dashboard', params: {} };
@@ -912,6 +956,11 @@
     // Четыре раздела новой навигации: ссылки зависят от предмета.
     const section = primarySection(hash);
     // Профиль в новой навигации — значок в шапке: он и подсвечивается.
+    if (profileWrap) {
+      profileWrap.classList.toggle('is-new-nav', newNavigation());
+      if (!newNavigation()) closeProfileMenu();
+    }
+    updateProfileAdminLink();
     const profile = document.getElementById('topbarProfile');
     if (profile) {
       const onProfile = newNavigation() && section === 'profile';
