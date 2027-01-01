@@ -25,7 +25,10 @@
     profileMenuToggle.addEventListener('click', () => {
       // On phones the chevron is deliberately only a visual cue; tapping the
       // avatar itself opens the profile page.
-      if (!desktopProfileMenu()) return;
+      if (!desktopProfileMenu()) {
+        window.location.hash = '#/profile';
+        return;
+      }
       const open = profileMenu.hidden;
       profileMenu.hidden = !open;
       profileMenuToggle.setAttribute('aria-expanded', String(open));
@@ -960,6 +963,7 @@
       profileWrap.classList.toggle('is-new-nav', newNavigation());
       if (!newNavigation()) closeProfileMenu();
     }
+    if (profileMenuToggle) profileMenuToggle.setAttribute('aria-label', desktopProfileMenu() ? 'Открыть меню профиля' : 'Открыть профиль');
     updateProfileAdminLink();
     const profile = document.getElementById('topbarProfile');
     if (profile) {
