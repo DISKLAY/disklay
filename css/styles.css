@@ -2797,7 +2797,6 @@ html.tg-fullscreen .topbar { padding-top: var(--focus-top); }
 .topbar-profile-menu a:hover, .topbar-profile-menu button:hover { background: var(--surface-2); color: var(--primary); }
 .topbar-profile-menu a:focus-visible, .topbar-profile-menu button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 @media (max-width: 700px) {
-  .topbar-profile__chevron { pointer-events: none; }
   .topbar-profile-menu { display: none !important; }
 }
 @media (max-width: 280px) {
