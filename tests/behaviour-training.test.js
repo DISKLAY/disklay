@@ -65,7 +65,7 @@ test('избранное — независимый фильтр для любо
     assert.match(app.text('[data-scope-note="due"]'), /графику интервального повторения/);
     app.click('[data-action="scope-info"][data-scope-info="smart"]');
     assert.equal(app.$('[data-scope-note="smart"]').hidden, false);
-    assert.match(app.text('[data-scope-note="smart"]'), /неправильно/);
+    assert.match(app.text('[data-scope-note="smart"]'), /ошибками/);
 
     const toggle = app.$('[data-favorites-only]');
     assert.equal(toggle.checked, false);
