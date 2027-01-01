@@ -199,9 +199,6 @@
       heroEyebrow() +
       '<h1>Анатомия</h1>' +
       '<p class="hero__module">' + esc(AT.colloquium.name) + '</p>' +
-      // Новая навигация: база видна и меняется прямо с главной (в боковом меню — только предметы).
-      (window.MedzoNav && window.MedzoNav.isNew() ? '<p class="hero__base"><span>' + (chosen ? 'Выбранная база' : 'База ещё не выбрана') + '</span>' +
-        '<a href="#/tests?next=home" data-hero-base>' + (chosen ? 'Сменить базу' : 'Выбрать базу') + '</a></p>' : '') +
       '<div class="hero__actions">' +
       '<a href="' + (window.MedzoNav && window.MedzoNav.isNew() ? '#/study' : '#/tests') + '" class="btn btn--primary btn--lg' + (AT.colloquium.kind === 'credit' ? ' btn--credit' : '') + '">' + icon('play') + (window.MedzoNav && window.MedzoNav.isNew() ? 'Открыть учёбу' : 'Тесты') + '</a>' +
       (AT.colloquium.examAvailable ? '<a href="#/exam" class="btn btn--ghost btn--lg">' + icon('exam') + (AT.colloquium.kind === 'credit' ? 'Пробный зачёт' : 'Пробный экзамен') + '</a>' : '') +
