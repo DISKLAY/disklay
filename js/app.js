@@ -692,10 +692,10 @@
     // В новой навигации общие экраны (профиль, сообщество…) остаются в предмете,
     // с которым работали; в прежней всё, кроме гистологии, — анатомия.
     const shownSubject = newNavigation() && viewName !== 'admin' ? (subject || lastSubject) : (histologySubject ? 'histology' : 'anatomy');
-    syncSubject(histologySubject, histologyView ? (route.params.section || 'setup') : null, viewName === 'admin');
+    syncSubject(shownSubject === 'histology', histologyView ? (route.params.section || 'setup') : null, viewName === 'admin');
     syncAdminAccess();
-    updateMobileNav(route, histologySubject);
-    updateContext(route, histologySubject, shownSubject);
+    updateMobileNav(route, shownSubject === 'histology');
+    updateContext(route, shownSubject === 'histology', shownSubject);
 
     const guard = materialGuard(route);
     if (guard) {
