@@ -353,7 +353,7 @@
     const adminItems = admin && AT.admin && AT.admin.isAdmin() ? AT.admin.navItems() : null;
     const rollout = window.MedzoNavigationRollout;
     const legacy = !!(rollout && !rollout.isNew());
-    const histologyStudy = histology || (route.name === 'study' && route.params.subject === 'histology');
+    const histologyStudy = histology || (['study', 'progress'].includes(route.name) && route.params.subject === 'histology');
     const items = adminItems || (legacy ? (histology ? LEGACY_MOBILE_NAV_ITEMS.histology : LEGACY_MOBILE_NAV_ITEMS.anatomy) : (histologyStudy ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy));
     const active = adminItems
       ? (route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview')
