@@ -49,6 +49,38 @@ test('тренировка: ответ, проверка, разбор и пер
   } finally { app.close(); }
 });
 
+
+test('избранное — независимый фильтр для любого режима; подсказки объясняют повторение', async () => {
+  const app = await bootApp({ hash: '#/train' });
+  try {
+    const AT = app.window.AT;
+    const favoriteIds = Array.from(AT.dataset.questions.slice(0, 3), q => q.id);
+    favoriteIds.forEach(id => AT.annotations.toggleFavorite(id));
+    assert.deepEqual(Array.from(AT.pickQuestions({ topicIds: ['all'], scope: 'smart', limit: 0, favoritesOnly: true })).sort(),
+      favoriteIds.slice().sort(), 'фильтр применяется после умной очереди');
+    assert.equal(app.$('[data-scope="favorites"]'), null, 'отдельного режима избранного нет');
+
+    app.click('[data-action="scope-info"][data-scope-info="due"]');
+    assert.equal(app.$('[data-scope-note="due"]').hidden, false);
+    assert.match(app.text('[data-scope-note="due"]'), /графику интервального повторения/);
+    app.click('[data-action="scope-info"][data-scope-info="smart"]');
+    assert.equal(app.$('[data-scope-note="smart"]').hidden, false);
+    assert.match(app.text('[data-scope-note="smart"]'), /неправильно/);
+
+    const toggle = app.$('[data-favorites-only]');
+    assert.equal(toggle.checked, false);
+    app.click(toggle);
+    await app.waitFor(() => app.$('[data-favorites-only]').checked, { message: 'фильтр избранного включён' });
+    assert.match(app.text('#app'), /Доступно по текущему фильтру: 3/);
+    app.click('[data-action="start-train"]');
+    await app.waitFor(() => app.$('.runner'), { message: 'тренировка избранных' });
+    assert.deepEqual(Array.from(AT.currentSession().ids).sort(), favoriteIds.slice().sort());
+    assert.match(AT.currentSession().label, /Избранное/);
+    assert.equal(app.window.localStorage.getItem('medzo-train-favorites-only-v1'), '1');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
 test('ошибочный ответ подсвечивает пропущенные варианты, отрабатывается по старой ссылке «Ошибки» и разбирается из статистики', async () => {
   const app = await bootApp({ hash: '#/train' });
   try {
@@ -134,7 +166,7 @@ test('без ошибок старая ссылка «Ошибки» не туп
   const app = await bootApp({ hash: '#/mistakes' });
   try {
     await app.waitFor(() => app.window.location.hash === '#/train?scope=smart' && app.$('[data-scope="smart"].is-active'), { message: '«Умная очередь»' });
-    assert.deepEqual(app.$$('[data-scope]').map((b) => b.dataset.scope), ['due', 'smart', 'favorites', 'unseen', 'all']);
+    assert.deepEqual(app.$$('[data-scope]').map((b) => b.dataset.scope), ['due', 'smart', 'unseen', 'all']);
     assert.equal(app.$('[data-action="start-train"]').disabled, false);
     assert.ok(!app.$$('.anatomy-training-nav a').some((a) => a.textContent === 'Ошибки'), 'вкладки «Ошибки» нет');
     await app.go('#/stats');
