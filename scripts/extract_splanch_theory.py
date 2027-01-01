@@ -574,51 +574,7 @@ def apply_editorial_ocr_fixes(rows):
     replace_in_runs(26, 'Teno, corpus', 'тело, corpus')
     replace_in_runs(26, 'Ha внутренней', 'на внутренней')
     replace_in_runs(26, 'открывается На медиальной', 'открывается на медиальной')
-    replace_in_runs(26, 'ductus — рапсгеайси    if len(sys.argv) < 5:
-        sys.exit(__doc__)
-    ocr_dir, resp_pdf, list_pdf, digest_pdfs = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
-    digest = pymupdf.open()
-    for part in digest_pdfs:
-        digest.insert_pdf(pymupdf.open(part))
-    titles = official_titles(list_pdf)
-    FIGS.mkdir(parents=True, exist_ok=True)
-    for old in FIGS.glob('*.webp'):
-        old.unlink()
-    b = Builder()
-    flow_digest(digest, ocr_dir, titles, b)
-    b.cur = None
-    flow_text_pdf(pymupdf.open(resp_pdf), RESP_ANCHORS, titles, RESP_EXTRA_TITLES, b, 'resp')
-
-    rows = []
-    for qid in range(1, 85):
-        q = b.questions.get(qid) or {'id': qid, 'title': titles[qid], 'source': None, 'pages': [], 'blocks': []}
-        if q['id'] in REFS:
-            q['refs'] = REFS[q['id']]
-        if not q['blocks'] and q['id'] not in REFS and q['id'] != 55:
-            sys.exit('Вопрос %d без текста' % q['id'])
-        rows.append(q)
-    for qid in ('x1', 'x2', 'x3', 'x4', 'x5'):
-        q = b.questions[qid]
-        q['extra'] = True
-        rows.append(q)
-    for q in rows:
-        if not q['source']:
-            q.pop('source')
-        if not q['pages']:
-            q.pop('pages')
-    header = ('/* Сгенерировано scripts/extract_splanch_theory.py — не править вручную.\n'
-              '   Конспект 3 коллоквиума (спланхнология): 84 вопроса официального списка + «Дополнительно».\n'
-              '   Ответы дословно из «Расписанной теории»; вопросы 1–35 распознаны с картинок (OCR);\n'
-              '   рисунки — assets/anatomy/splanch-theory/. */\n')
-    OUT.write_text(header + 'window.SplanchTheoryData = ' + json.dumps(rows, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf8')
-    count = lambda t: sum(1 for q in rows for x in q['blocks'] if x['type'] == t)
-    print('Вопросов %d (+%d доп.), блоков %d, рисунков %d → %s' % (
-        84, len(rows) - 84, sum(len(q['blocks']) for q in rows), count('figure'), OUT.relative_to(ROOT)))
-
-
-if __name__ == '__main__':
-    main()
-, 'ductus pancreaticus')
+    replace_in_runs(26, 'ductus — рапсгеайси$', 'ductus pancreaticus')
     replace_in_runs(32, 'MOYETOYHUKM', 'мочеточники')
 
 

@@ -1,7 +1,7 @@
 /* Конспект 3 коллоквиума (спланхнология): js/splanch-theory-data.js
    (scripts/extract_splanch_theory.py) и экран #/splanch-theory (общий с ЦНС,
    js/views-cns-theory.js). 84 вопроса официального списка + «Дополнительно»;
-   1–35 распознаны с картинок. Плюс фото «тыков» базы 3
+   1–35 распознаны с картинок (одна строка об этом в шапке). Плюс фото «тыков» базы 3
    из «Расписанных практических навыков. Пищеварительная система». */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -87,6 +87,13 @@ test('экран конспекта спланхнологии: карточка
     assert.match(app.text('#contextPage'), /Теория · 3 коллоквиум/);
     const q15 = app.$('[data-topic="15"]');
     assert.equal(q15.open, true, 'вопрос из адреса раскрыт');
+    // Одна строка в шапке вместо пометок у каждого ответа: 1–35 распознаны с картинок.
+    assert.match(app.text('.oral-head'), /Вопросы 1–35 распознаны с картинок исходника — возможны опечатки распознавания/);
+    assert.equal(app.$$('[data-ocr-notice], .cns-notice').length, 0, 'пометок у ответов нет');
+    // Вопрос без ответа и без ссылки не раскрывается пустым.
+    assert.match(app.$('[data-topic="55"] [data-unanswered]').textContent, /этот вопрос не разобран/);
+    assert.deepEqual(app.$$('[data-unanswered]').map(p => p.closest('[data-topic]').dataset.topic), ['55'],
+      'только у 55: у 33, 34, 54, 83, 84 есть ссылки');
     assert.ok(app.$('[data-extra-title]'), 'раздел «Дополнительно»');
     assert.match(app.$('[data-topic="x1"] summary').textContent, /^Селезенка/, 'у дополнительных нет номера');
     assert.ok(!app.$('[data-slides]'), 'слайдов у спланхнологии нет');
