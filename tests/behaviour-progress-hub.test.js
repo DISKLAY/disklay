@@ -17,7 +17,7 @@ test('«Мой прогресс» анатомии показывает свод
     assert.match(app.text('.progress-overview'), /к повторению сегодня/);
     assert.match(app.text('.progress-overview'), /вопросов с ошибками/);
     assert.match(app.text('.progress-overview'), /в избранном/);
-    assert.ok(!app.$('a[data-hub-card]').some((a) => /train|portfolio|mistakes|section=errors/.test(a.getAttribute('href'))));
+    assert.ok(!app.$$('a[data-hub-card]').some((a) => /train|portfolio|mistakes|section=errors/.test(a.getAttribute('href'))));
     assert.equal(app.$('[data-primary-route][aria-current="page"]').dataset.primaryRoute, 'progress');
     assert.equal(app.$('[data-mobile-nav][aria-current="page"]').dataset.mobileNav, 'progress');
     for (const href of app.$$('a[data-hub-card]').map((a) => a.getAttribute('href'))) {
