@@ -615,7 +615,7 @@
   }
 
   views.settings = function () {
-    if (typeof window !== 'undefined' && /[?&]section=key(?:&|$)/.test(window.location.hash || '')) uiState.keySectionOpen = true;
+    if (typeof window !== 'undefined' && /[?&]section=key(?:&|$)/.test((window.location && window.location.hash) || '')) uiState.keySectionOpen = true;
     const settings = AT.getState().settings;
     const theme = AT.ui.getThemePref();
 
