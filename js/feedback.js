@@ -89,6 +89,7 @@
         saveOutbox(outbox().slice(1)); // и отправленное, и отклонённое сервером больше не повторяем
         if (result === 'sent') sent++;
       }
+      if (sent) root.document.dispatchEvent(new root.CustomEvent('medzo-feedback-sent'));
       return sent;
     })().finally(() => { flushing = null; });
     return flushing;
@@ -170,7 +171,7 @@
       const payload = { kind, message, context: buildContext(question) };
       const result = await send(payload);
       busy = false; sendBtn.disabled = false;
-      if (result === 'sent') { close(); toast('Спасибо! Сообщение отправлено.', 'success'); return; }
+      if (result === 'sent') { root.document.dispatchEvent(new root.CustomEvent('medzo-feedback-sent')); close(); toast('Спасибо! Сообщение отправлено.', 'success'); return; }
       if (result === 'limited') { status.textContent = 'Слишком много сообщений подряд. Попробуйте через несколько минут.'; return; }
       if (result === 'invalid') { status.textContent = 'Сообщение не прошло проверку. Сократите текст и попробуйте ещё раз.'; return; }
       if (result === 'forbidden') { status.textContent = 'С этого адреса отправка недоступна. Откройте Medzo на disklay.github.io или напишите в Telegram @D1sklay.'; return; }
