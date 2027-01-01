@@ -164,7 +164,7 @@
     }
 
     html += '<div class="page-actions"><button class="btn btn--ghost btn--danger" data-action="reset-progress">' +
-      icon('trash') + 'Сбросить весь прогресс</button></div></div>';
+      icon('trash') + 'Сбросить статистику</button></div></div>';
 
     const mount = (root) => {
       const leaderboard = root.querySelector('[data-leaderboard]');
@@ -190,14 +190,14 @@
         const el = e.target.closest('[data-action="reset-progress"]');
         if (!el) return;
         confirmDialog({
-          title: 'Сбросить прогресс?',
-          text: 'Обнулятся статистика, история, ошибки и рейтинг этой базы. Общий кошелёк, избранное, комментарии, достижения, оформления и ключ ответов останутся.',
+          title: 'Сбросить статистику?',
+          text: 'Статистика, история, ошибки и рейтинг этой базы будут удалены. Общий кошелёк, избранное, комментарии, достижения, оформления и ключ ответов останутся.',
           confirm: 'Сбросить',
           danger: true,
         }).then((ok) => {
           if (!ok) return;
           AT.resetProgress();
-          toast('Прогресс сброшен');
+          toast('Статистика сброшена');
           AT.rerender();
         });
       });
@@ -660,7 +660,7 @@
       '<p class="muted small">Сброс относится к текущей базе; избранное, комментарии, общий кошелёк, достижения и оформления сохраняются.</p>' +
       '<div class="card__actions card__actions--col">' +
       '<button class="btn btn--ghost" data-action="export-progress" data-if-signed-out>' + icon('download') + 'Скачать прогресс</button>' +
-      '<button class="btn btn--ghost btn--danger" data-action="reset-all">' + icon('trash') + 'Сбросить прогресс</button>' +
+      '<button class="btn btn--ghost btn--danger" data-action="reset-all">' + icon('trash') + 'Сбросить статистику</button>' +
       '</div></section>';
 
     html += '<section class="card card--pad" id="feedbackSection"><h2 class="card__title">Обратная связь</h2>' +
@@ -705,8 +705,8 @@
           AT.rerender();
         } else if (action === 'reset-all') {
           confirmDialog({
-            title: 'Сбросить прогресс?',
-            text: 'История, статистика и рейтинг этой базы будут удалены. Общий кошелёк, избранное, комментарии, достижения, оформления и ключ ответов останутся.',
+            title: 'Сбросить статистику?',
+            text: 'Статистика, история, ошибки и рейтинг этой базы будут удалены. Общий кошелёк, избранное, комментарии, достижения, оформления и ключ ответов останутся.',
             confirm: 'Сбросить',
             danger: true,
           }).then((ok) => {
