@@ -254,7 +254,7 @@
         const visibleUnread = items.filter((item) => item.status === 'new' && !item.read_at).map((item) => item.id);
         try {
           if (visibleUnread.length) await devCall({ action: 'mark-read', ids: visibleUnread }, fetchFn);
-          await refreshUnread(fetchFn);
+          await refreshUnread(fetchFn, true);
         } catch (_) { /* при ошибке оставляем индикатор до следующей проверки */ }
       }
     }
@@ -273,7 +273,7 @@
         await devCall({ action: 'resolve', id: Number(resolve.dataset.inboxResolve), status: resolve.dataset.next }, fetchFn);
         items = status === 'all' ? items.map((i) => (i.id === Number(resolve.dataset.inboxResolve) ? { ...i, status: resolve.dataset.next } : i)) : items.filter((i) => i.id !== Number(resolve.dataset.inboxResolve));
         note = '';
-        refreshUnread(fetchFn);
+        refreshUnread(fetchFn, true);
       } catch (_) { note = 'Не удалось изменить статус.'; resolve.disabled = false; }
       render();
     });
@@ -282,23 +282,30 @@
   }
 
   // Keep the profile indicator in sync without exposing feedback data to clients.
-  let unreadRefresh = null, unreadTimer = null;
+  let unreadRefresh = null, unreadTimer = null, unreadRequest = 0;
   function publishUnread(unread) {
     try { root.dispatchEvent(new root.CustomEvent('medzo-feedback-unread', { detail: { unread: !!unread } })); } catch (_) { /* старый браузер */ }
   }
-  async function refreshUnread(fetchFn) {
+  async function refreshUnread(fetchFn, force) {
     const sync = root.MedzoStudySync;
-    if (!sync || !sync.isDev || !sync.isDev()) { publishUnread(false); return false; }
-    if (unreadRefresh) return unreadRefresh;
-    unreadRefresh = devCall({ action: 'unread' }, fetchFn)
+    if (!sync || !sync.isDev || !sync.isDev()) {
+      unreadRequest++;
+      unreadRefresh = null;
+      publishUnread(false);
+      return false;
+    }
+    if (unreadRefresh && !force) return unreadRefresh;
+    const requestId = ++unreadRequest;
+    const request = devCall({ action: 'unread' }, fetchFn)
       .then((data) => {
         const unread = !!(data && data.unread);
-        publishUnread(unread);
+        if (requestId === unreadRequest) publishUnread(unread);
         return unread;
       })
       .catch(() => null)
-      .finally(() => { unreadRefresh = null; });
-    return unreadRefresh;
+      .finally(() => { if (requestId === unreadRequest) unreadRefresh = null; });
+    unreadRefresh = request;
+    return request;
   }
   function scheduleUnreadCheck() {
     if (unreadTimer) clearTimeout(unreadTimer);
