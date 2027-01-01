@@ -27,7 +27,7 @@ test('формат карточек совпадает с материалами
       assert.deepEqual(cards(app), want, 'база ' + base);
       assert.equal(m.ticketSets.length, want.filter((id) => id.startsWith('tickets-')).length, base + ': все наборы билетов');
       assert.match(app.text('.hub-base'), new RegExp(app.window.AT.colloquium.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-      assert.equal(app.$('.hub-base a').getAttribute('href'), '#/tests', 'смена базы — в «Базах»');
+      assert.equal(app.$('.hub-base a').getAttribute('href'), '#/tests?next=study', 'смена базы — в «Базах» с возвратом в Учёбу');
       if (m.exam && app.window.AT.colloquium.kind === 'credit') assert.match(app.text('[data-hub-card="exam"]'), /Пробный зачёт/);
       assert.ok(app.$('.hub-section__note a[href="#/theory"]'), 'вся теория доступна');
       assert.deepEqual(app.errors, []);
@@ -55,8 +55,8 @@ test('новичок без выбранной базы: «Выбрать баз
   const app = await bootApp({ hash: '#/study', navigation: 'new' });
   try {
     assert.match(app.text('.hub-base'), /База ещё не выбрана/);
-    assert.equal(app.$('.hub-base a').getAttribute('href'), '#/tests?next=train');
-    assert.equal(app.$('[data-hub-card="tests"]').getAttribute('href'), '#/tests?next=train');
+    assert.equal(app.$('.hub-base a').getAttribute('href'), '#/tests?next=study');
+    assert.equal(app.$('[data-hub-card="tests"]').getAttribute('href'), '#/tests?next=study');
   } finally { app.close(); }
 });
 
@@ -72,6 +72,8 @@ test('переключатель предмета: гистология — св
     assert.equal(app.document.body.dataset.subject, 'histology');
     assert.equal(app.$('#contextBase').hidden, true, 'база анатомии не показывается в гистологии');
     assert.equal(app.$('[data-primary-route="study"]').getAttribute('href'), '#/study?subject=histology');
+    await app.go('#/histology');
+    assert.deepEqual(cards(app), ['histo-setup', 'histo-atlas', 'histo-structures', 'histo-theory'], 'корень гистологии — стартовый экран режимов');
     app.click('[data-hub-card="histo-atlas"]');
     await app.waitFor(() => app.$('.histo-view'), { message: 'атлас' });
     assert.equal(app.window.location.hash, '#/histology?section=atlas');
