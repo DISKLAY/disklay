@@ -75,6 +75,7 @@
     // Разделы новой навигации (js/views-hubs.js) — оглавления существующих экранов.
     study: 'studyHub',
     progress: 'progressHub',
+    community: 'communityHub',
   };
 
   // Тяжёлые разделы подключают свои скрипты и стили по требованию.
@@ -348,7 +349,7 @@
     const histology = subject === 'histology';
     if (section === 'study') return histology ? '#/study?subject=histology' : '#/study';
     if (section === 'progress') return histology ? '#/progress?subject=histology' : '#/progress';
-    if (section === 'community') return '#/teachers';
+    if (section === 'community') return '#/community';
     if (section === 'profile') return '#/profile';
     return '#/';
   }
@@ -359,7 +360,7 @@
     if (name === 'study') return 'study';
     if (name === 'histology') return ['stats', 'errors'].includes(route.params.section) ? 'progress' : 'study';
     if (['progress', 'stats', 'rewards', 'portfolio'].includes(name)) return 'progress';
-    if (name === 'teachers') return 'community';
+    if (name === 'community' || name === 'teachers') return 'community';
     if (['profile', 'settings', 'key'].includes(name)) return 'profile';
     if (isTheoryRoute(route) || trainingRoute(route)) return 'study';
     return null;
@@ -444,7 +445,7 @@
     const page = document.getElementById('contextPage');
     const histologySubject = subjectName ? subjectName === 'histology' : histology;
     updateContextBase(route, histologySubject);
-    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель', study:'Учёба', progress:'Мой прогресс'};
+    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель', study:'Учёба', progress:'Мой прогресс', community:'Сообщество'};
     const histologyLabels = {setup:'Препараты', atlas:'Атлас', structures:'Структуры', theory:'Тесты по теории', errors:'Ошибки', stats:'Статистика'};
     if (route.name === 'admin') {
       const section = AT.admin && (AT.admin.get(route.params.section) || AT.admin.list()[0]);

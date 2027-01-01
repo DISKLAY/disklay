@@ -561,6 +561,19 @@
 
   /* -------------------------------------------------------------- настройки */
 
+  /* Новая навигация: «Профиль» — вход в аккаунт и всё личное: настройки и
+     тема, данные и копии, обратная связь, «Сообщество» (на телефоне нижняя
+     панель ведёт сюда). В прежней навигации профиль не меняется. */
+  function profileLinks() {
+    if (!window.MedzoNav || !window.MedzoNav.isNew() || !AT.hubs) return '';
+    return AT.hubs.section('Настройки и данные', [
+      { id: 'settings', title: 'Настройки', text: 'Тема, правила проверки, ключ ответов, промокод, версия навигации.', icon: 'settings', href: '#/settings' },
+      { id: 'data', title: 'Данные', text: 'Выгрузка прогресса и сброс статистики выбранной базы.', icon: 'download', tone: 'teal', href: '#/settings?section=data' },
+      { id: 'community', title: 'Сообщество', text: 'Отзывы о преподавателях и общий рейтинг.', icon: 'users', tone: 'violet', href: '#/community' },
+      { id: 'feedback', title: 'Обратная связь', text: 'Сообщить об ошибке или предложить идею.', icon: 'flag', tone: 'rose', feedback: 'general' }
+    ], 'Учебная копия и синхронизация — в блоке «Вход и синхронизация» выше. Прежнюю навигацию можно вернуть в <a class="link" href="#/settings?section=navigation">настройках</a>.');
+  }
+
   views.profile = function () {
     let html = '<div class="view view--narrow"><div class="page-head"><h1>Профиль</h1></div>';
     html += '<section class="card card--pad" id="studySync"><h2 class="card__title">Вход и синхронизация</h2>' +
@@ -577,6 +590,7 @@
       '<p class="profile-account" data-sync-account hidden></p><p class="muted small" data-sync-status role="status" aria-live="polite"></p><div class="card__actions card__actions--col" data-sync-actions></div>' +
       '<div class="card__actions card__actions--col" data-if-signed-out><button type="button" class="btn btn--ghost" data-sync="backup">Скачать учебную копию</button>' +
       '<label class="btn btn--ghost btn--file">Восстановить учебную копию<input type="file" accept=".json,application/json" data-sync-file></label></div></section>';
+    html += profileLinks();
     html += '</div>';
     return {title:'Профиль',html,mount(root){
       const node=root.querySelector('#studySync');

@@ -146,6 +146,29 @@
     return { title: 'Мой прогресс', html };
   };
 
+  /* ------------------------------------------------------------ Сообщество */
+
+  /* Только то, что уже есть: отзывы о преподавателях, общий рейтинг и
+     обычная форма обратной связи (js/feedback.js). Анонимность не
+     обещается сверх того, что действительно делает система. */
+  views.communityHub = function () {
+    const html = '<div class="view view--hub">' +
+      hubHead('Сообщество', 'Опыт других студентов, общий рейтинг и связь с автором Medzo.') +
+      hubSection('Разделы', [
+        { id: 'teachers', title: 'Отзывы о преподавателях', text: 'Отзывы студентов из открытых источников — у каждого указан источник и год.', icon: 'users', href: '#/teachers' },
+        { id: 'rating', title: 'Общий рейтинг', text: 'Таблица по очкам анатомии. Участие добровольное, нужен вход в аккаунт.', icon: 'stats', tone: 'teal', href: '#/stats?rating=1' },
+        { id: 'feedback', title: 'Обратная связь', text: 'Ошибка в вопросе, идея или замечание — сообщение получит автор Medzo.', icon: 'flag', tone: 'rose', feedback: 'general' }
+      ]) +
+      '<section class="card card--pad hub-privacy" aria-labelledby="communityPrivacy"><h2 class="card__title" id="communityPrivacy">' + icon('shield') + 'Что видят другие</h2>' +
+      '<ul class="hub-privacy__list">' +
+      '<li>В рейтинге — только если вы сами решили участвовать: выбранное вами имя, очки и фото, если вы его включили. Выйти из рейтинга можно в любой момент.</li>' +
+      '<li>Сообщения обратной связи видит только автор Medzo. Если вы вошли в аккаунт, сообщение связано с ним; вместе с текстом отправляются экран, база и номер вопроса.</li>' +
+      '<li>Отзывы о преподавателях перенесены из открытых источников; ваших данных в этом разделе нет.</li>' +
+      '</ul></section>' +
+      '</div>';
+    return { title: 'Сообщество', html };
+  };
+
   views.studyHub = function (params) {
     const subject = subjectOf(params);
     const html = '<div class="view view--hub">' +
