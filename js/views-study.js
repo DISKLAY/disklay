@@ -454,10 +454,10 @@
     const select = document.getElementById('colloquiumSelect');
     const groups = Array.from(select.querySelectorAll('optgroup'));
     // Куда вести после выбора: ?next=skills — в навыки, иначе — в тесты.
-    const next = params && params.next === 'skills' ? 'skills' : 'train';
+    const next = params && params.next === 'skills' ? 'skills' : params && params.next === 'study' ? 'study' : 'train';
     const onboarding = !!(params && AT.nextRoute(params.next));
     const intro = onboarding
-      ? '<div class="banner banner--onboarding" role="status"><span class="banner__icon">' + icon(next === 'skills' ? 'anatomy' : 'tests') + '</span><span class="banner__body"><strong>Сначала выберите базу</strong><span>Тесты, экзамен и навыки привязаны к базе. После выбора сразу откроются ' + (next === 'skills' ? 'практические навыки' : 'тесты') + '.</span></span></div>'
+      ? '<div class="banner banner--onboarding" role="status"><span class="banner__icon">' + icon(next === 'skills' ? 'anatomy' : 'tests') + '</span><span class="banner__body"><strong>Сначала выберите базу</strong><span>Тесты, экзамен и навыки привязаны к базе. После выбора ' + (next === 'skills' ? 'откроются практические навыки' : next === 'study' ? 'вы вернётесь в раздел «Учёба»' : 'откроются тесты') + '.</span></span></div>'
       : '';
     const reviewDue = {};
     if (AT.portfolio && AT.portfolio.reviewByModule) AT.portfolio.reviewByModule().forEach((r) => { if (r.due) reviewDue[r.id] = r.due; });
