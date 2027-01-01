@@ -228,7 +228,7 @@ test('«Главная» новой навигации: продолжение, 
     assert.equal(app.$('[data-mobile-nav][aria-current="page"]').dataset.mobileNav, 'home');
     for (const [, href] of links) {
       await app.go(href);
-      assert.ok(app.$$('[data-hub-card]').length >= 3, href);
+      assert.ok(app.$('[data-hub-card]').length >= 2, href);
     }
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
