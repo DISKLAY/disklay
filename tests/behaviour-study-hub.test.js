@@ -9,11 +9,11 @@ const hrefs = (app) => app.$$('a[data-hub-card]').map((a) => a.getAttribute('hre
 
 test('формат карточек совпадает с материалами каждой базы', async () => {
   const expected = {
-    '1': ['tests', 'exam', 'skills', 'tickets-1', 'notes-1', 'cards'],
+    '1': ['tests', 'exam', 'skills', 'tickets-1', 'notes-1'],
     '2': ['tests', 'exam', 'skills', 'tickets-2', 'notes-2'],
     '3': ['tests', 'skills', 'notes-3'],
     '4': ['tests', 'skills', 'notes-4'],
-    'credit-1': ['tests', 'exam', 'skills', 'tickets-1', 'tickets-2', 'notes-1', 'notes-2', 'cards'],
+    'credit-1': ['tests', 'exam', 'skills', 'tickets-1', 'tickets-2', 'notes-1', 'notes-2'],
     'credit-2': ['tests', 'skills', 'notes-3', 'notes-4'],
     '5': ['tests'],
   };
@@ -39,7 +39,7 @@ test('все ссылки «Учёбы» открывают существующ
   const app = await bootApp({ hash: '#/study', navigation: 'new', storage: { 'anatomy-colloquium-selected': 'credit-1' } });
   try {
     const list = hrefs(app).concat(app.$('.hub-base a').getAttribute('href'));
-    assert.ok(list.length >= 8);
+    assert.ok(list.length >= 7);
     for (const href of list) {
       await app.go(href);
       await app.waitFor(() => !/Загружаем/.test(app.text('#app')), { message: href });
@@ -72,22 +72,23 @@ test('выбор базы из «Учёбы» возвращает в хаб, а
   } finally { app.close(); }
 });
 
-test('переключатель предмета: гистология — свои разделы, анатомия не смешивается', async () => {
+test('предмет выбирается в боковом меню: гистология — свои разделы, анатомия не смешивается', async () => {
   const app = await bootApp({ hash: '#/study', navigation: 'new' });
   try {
-    const tabs = () => app.$$('.hub-subjects a').map((a) => [a.textContent, a.getAttribute('aria-current')]);
-    assert.deepEqual(tabs(), [['Анатомия', 'page'], ['Гистология', null]]);
-    app.click('.hub-subjects a[href="#/study?subject=histology"]');
-    await app.waitFor(() => cards(app).includes('histo-atlas'), { message: 'гистология' });
+    assert.equal(app.$('.hub-subjects'), null, 'переключателя предмета на странице нет');
+    assert.equal(app.$('[data-subject-link="anatomy"]').getAttribute('aria-current'), 'page');
+    app.click('[data-subject-link="histology"]');
+    await app.waitFor(() => app.$('.histo-home'), { message: 'главная гистологии' });
+    assert.equal(app.window.location.hash, '#/histology');
+    assert.equal(app.$('[data-subject-link="histology"]').getAttribute('aria-current'), 'page');
+    assert.equal(app.$('[data-primary-route="study"]').getAttribute('href'), '#/study?subject=histology');
+    app.click('[data-primary-route="study"]');
+    await app.waitFor(() => cards(app).includes('histo-atlas'), { message: 'Учёба гистологии' });
     assert.deepEqual(cards(app), ['histo-setup', 'histo-atlas', 'histo-structures', 'histo-theory']);
-    assert.deepEqual(tabs(), [['Анатомия', null], ['Гистология', 'page']]);
     assert.equal(app.document.body.dataset.subject, 'histology');
     assert.equal(app.$('#contextBase').hidden, true, 'база анатомии не показывается в гистологии');
-    assert.equal(app.$('[data-primary-route="study"]').getAttribute('href'), '#/study?subject=histology');
-    await app.go('#/histology');
-    assert.deepEqual(cards(app), ['histo-setup', 'histo-atlas', 'histo-structures', 'histo-theory'], 'корень гистологии — стартовый экран режимов');
     app.click('[data-hub-card="histo-atlas"]');
-    await app.waitFor(() => app.$('.histo-view'), { message: 'атлас' });
+    await app.waitFor(() => app.$('.histo-atlas'), { message: 'атлас' });
     assert.equal(app.window.location.hash, '#/histology?section=atlas');
     assert.equal(app.$('.histology-back-nav a').getAttribute('href'), '#/study?subject=histology');
     assert.equal(app.$('[data-mobile-nav="study"]').getAttribute('aria-current'), 'page');
@@ -100,5 +101,61 @@ test('«Учёба» открывается по прямой ссылке и в
   try {
     assert.ok(cards(app).includes('tests'));
     assert.deepEqual(app.$$('[data-mobile-nav]').filter((a) => !a.hidden).map((a) => a.dataset.mobileNav), ['home', 'tests', 'theory', 'stats']);
+  } finally { app.close(); }
+});
+
+test('главная гистологии в новой навигации — как главная анатомии; «Препараты» — компактная настройка', async () => {
+  const app = await bootApp({ hash: '#/histology', navigation: 'new' });
+  try {
+    await app.waitFor(() => app.$('.histo-home'), { message: 'главная гистологии' });
+    assert.match(app.text('.histo-home__hero h1'), /Гистология/);
+    assert.ok(app.$('.histo-home .hero__aside'), 'кольцо освоения');
+    assert.equal(app.$$('.histo-home .stat-grid .stat-card').length, 4);
+    assert.deepEqual(app.$$('.histo-home .dashboard-shortcuts a').map((a) => [a.dataset.shortcut, a.getAttribute('href')]),
+      [['study', '#/study?subject=histology'], ['progress', '#/progress?subject=histology'], ['community', '#/community']]);
+    assert.equal(app.$('[data-histo="home-resume"]'), null, 'без незаконченного теста — без «Продолжить»');
+    assert.equal(app.$('.histo-hero'), null, 'большой шапки стартового экрана нет');
+    assert.equal(app.$('[data-primary-route][aria-current="page"]').dataset.primaryRoute, 'dashboard');
+    assert.equal(app.$('[data-subject-link="histology"]').getAttribute('aria-current'), 'page');
+
+    await app.go('#/histology?section=setup');
+    await app.waitFor(() => app.$('.histo-view--compact'), { message: 'компактные «Препараты»' });
+    assert.match(app.text('.histo-compact-head h1'), /Препараты/);
+    assert.equal(app.$('.histo-hero'), null, 'без большой шапки');
+    assert.equal(app.$('.histo-view--compact .stat-grid, .histo-view--compact .histo-stats'), null, 'числа — на главной гистологии');
+    assert.ok(app.$('[data-histo="start"]'), 'настройка и запуск на месте');
+    assert.equal(app.$('[data-primary-route][aria-current="page"]').dataset.primaryRoute, 'study');
+    // Незаконченный тест продолжается прямо с главной.
+    app.click('[data-histo="start"]');
+    await app.waitFor(() => app.$('.histo-run-top'), { message: 'тест начат' });
+    await app.go('#/histology');
+    await app.waitFor(() => app.$('[data-histo="home-resume"]'), { message: '«Продолжить тест» на главной' });
+    app.click('[data-histo="home-resume"]');
+    await app.waitFor(() => app.window.location.hash === '#/histology?section=setup' && app.$('.histo-run-top'), { message: 'возврат в тест' });
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('прежняя навигация: корень гистологии — прежний стартовый экран, без главной и компактного вида', async () => {
+  const app = await bootApp({ hash: '#/histology' });
+  try {
+    await app.waitFor(() => app.$('.histo-view'), { message: 'гистология' });
+    assert.ok(app.$('.histo-hero'), 'прежняя шапка');
+    assert.equal(app.$('.histo-home'), null);
+    assert.equal(app.$('.histo-view--compact'), null);
+  } finally { app.close(); }
+});
+
+test('разделы новой навигации в шапке — со значками; подпись отдельным элементом', async () => {
+  const app = await bootApp({ hash: '#/', navigation: 'new' });
+  try {
+    const links = app.$$('#primaryNav [data-primary-route]');
+    assert.equal(links.length, 4);
+    for (const a of links) {
+      assert.ok(a.querySelector('svg'), a.dataset.primaryRoute + ': значок');
+      assert.ok(a.querySelector('.primary-nav__label'), a.dataset.primaryRoute + ': подпись');
+    }
+    assert.deepEqual(links.map((a) => a.querySelector('.primary-nav__label').textContent), ['Главная', 'Учёба', 'Мой прогресс', 'Сообщество']);
+    assert.equal(app.$('#topbarProfile').getAttribute('href'), '#/profile');
   } finally { app.close(); }
 });

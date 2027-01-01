@@ -61,8 +61,8 @@ test('«Попробовать» сразу включает новую нави
     assert.equal(app.reloadRequested, false);
     assert.equal(app.document.documentElement.dataset.navigation, 'new');
     assert.equal(app.$('#anatomySidebar').hidden, true);
-    assert.deepEqual(visible(app, '#primaryNav a').map((a) => a.dataset.primaryRoute), ['dashboard', 'study', 'progress', 'community', 'profile']);
-    assert.deepEqual(mobile(app), ['home', 'study', 'progress', 'profile']);
+    assert.deepEqual(visible(app, '#primaryNav a').map((a) => a.dataset.primaryRoute), ['dashboard', 'study', 'progress', 'community']);
+    assert.deepEqual(mobile(app), ['home', 'study', 'progress', 'community'], 'внизу — те же четыре раздела, что в шапке');
     assert.equal(primaryActive(app), 'progress', 'статистика — в «Моём прогрессе»');
     assert.equal(app.$('#navigationPrompt').hidden, true);
     assert.equal(userData(app), before, 'прогресс, избранное, история и база не изменились');
@@ -79,12 +79,12 @@ test('новая установка сразу получает новую на�
   try {
     assert.equal(app.document.documentElement.dataset.navigation, 'new');
     assert.equal(state(app).cohort, 'new');
-    assert.deepEqual(mobile(app), ['home', 'study', 'progress', 'profile']);
+    assert.deepEqual(mobile(app), ['home', 'study', 'progress', 'community']);
     assert.ok(!/Попробуйте новую навигацию/.test(app.text('#navigationPrompt')));
   } finally { app.close(); }
 });
 
-test('новая навигация: активный раздел на каждом экране, на телефоне «Сообщество» — в «Профиле»', async () => {
+test('новая навигация: активный раздел на каждом экране, шапка и нижняя панель совпадают, профиль — значок в шапке', async () => {
   const app = await bootApp({ navigation: 'new' });
   try {
     const cases = [
@@ -94,29 +94,43 @@ test('новая навигация: активный раздел на кажд
       ['#/theory', 'study', 'study'],
       ['#/anatomy-tickets', 'study', 'study'],
       ['#/stats', 'progress', 'progress'],
-      ['#/rating', 'community', 'profile'],
+      ['#/rating', 'community', 'community'],
       ['#/rewards', 'progress', 'progress'],
       ['#/portfolio', 'progress', 'progress'],
-      ['#/teachers', 'community', 'profile'],
-      ['#/profile', 'profile', 'profile'],
-      ['#/settings', 'profile', 'profile'],
+      ['#/teachers', 'community', 'community'],
+      ['#/profile', null, null],
+      ['#/settings', null, null],
     ];
     for (const [hash, primary, phone] of cases) {
       await app.go(hash);
       assert.equal(primaryActive(app), primary, hash);
       assert.equal(mobileActive(app), phone, hash);
-      assert.equal(app.$$('[data-primary-route][aria-current="page"]').length, 1, hash + ': один активный пункт');
+      assert.equal(app.$$('[data-primary-route][aria-current="page"]').length, primary ? 1 : 0, hash + ': не больше одного активного пункта');
+      assert.equal(app.$('#topbarProfile').getAttribute('aria-current'), primary ? null : 'page', hash + ': значок профиля');
     }
+    await app.go('#/histology');
+    await app.waitFor(() => app.$('.histo-home'), { message: 'главная гистологии' });
+    assert.equal(primaryActive(app), 'dashboard', 'главная гистологии — «Главная»');
+    assert.equal(mobileActive(app), 'home');
+    assert.equal(app.$('[data-primary-route="dashboard"]').getAttribute('href'), '#/histology');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
 
-test('новая навигация убирает боковую панель и заменяет ленту тренировки одной кнопкой назад', async () => {
+test('новая навигация: в боковом меню только предметы, под шапкой только база, лента тренировки — одна кнопка назад', async () => {
   const app = await bootApp({ hash: '#/train', navigation: 'new' });
   try {
     assert.equal(app.$('#primaryNav').hidden, false, 'основная навигация в шапке');
     assert.equal(app.$('#primarySidebar'), null, 'второй копии навигации нет');
-    assert.equal(app.window.getComputedStyle(app.$('#courseSidebar')).display, 'none', 'старая боковая панель скрыта целиком'); 
+    const shown = (sel) => app.window.getComputedStyle(app.$(sel)).display !== 'none';
+    assert.ok(shown('#courseSidebar'), 'боковое меню есть');
+    assert.ok(shown('.subject-switch'), 'в нём выбор предмета');
+    assert.equal(shown('#anatomySidebar'), false, 'разделов анатомии в боковом меню нет');
+    assert.equal(shown('#histologySidebar'), false, 'разделов гистологии в боковом меню нет');
+    assert.equal(shown('#contextSubject'), false, 'пути под шапкой нет');
+    assert.equal(shown('#contextPage'), false);
+    assert.ok(shown('#contextBase'), 'под шапкой — выбранная база');
+    assert.match(app.$('#contextBase').textContent, /^Коллоквиум 1 · /);
     assert.equal(app.$('.anatomy-training-nav'), null, 'старая лента режимов удалена с экрана');
     assert.equal(app.$('.training-back-nav a').getAttribute('href'), '#/study');
     assert.match(app.text('.training-back-nav'), /Назад к учёбе/);
@@ -133,7 +147,8 @@ test('новая навигация учитывает предмет: из ги
     assert.equal(mobileActive(app), 'study');
     assert.match(href('study'), /histology/);
     assert.equal(href('progress'), '#/progress?subject=histology');
-    assert.equal(app.$('[data-histo-sidebar="atlas"]').getAttribute('aria-current'), 'page', 'разделы гистологии на месте');
+    assert.equal(app.window.getComputedStyle(app.$('#histologySidebar')).display, 'none', 'разделы гистологии — в «Учёбе», не в боковом меню');
+    assert.ok(app.$('.context-nav').classList.contains('is-empty'), 'у гистологии нет базы — строка под шапкой пустая');
     await app.go('#/histology?section=errors');
     assert.equal(primaryActive(app), 'progress');
     await app.go('#/profile');
@@ -168,7 +183,7 @@ test('настройки: переключатель версии навигац
     await app.settle();
     assert.equal(app.document.documentElement.dataset.navigation, 'new');
     assert.equal(radio('new').getAttribute('aria-checked'), 'true');
-    assert.equal(primaryActive(app), 'profile');
+    assert.equal(app.$('#topbarProfile').getAttribute('aria-current'), 'page', 'настройки — из профиля');
     app.click(radio('legacy'));
     await app.settle();
     assert.equal(app.document.documentElement.dataset.navigation, 'legacy');
@@ -195,7 +210,7 @@ test('старые адреса и закладки работают в ново
       await app.waitFor(() => !/Загружаем/.test(app.text('#app')), { message: hash });
       assert.ok(!/Такой страницы нет/.test(app.text('#app')), hash);
     }
-    for (const [from, to] of [['#/mistakes', '#/train?scope=smart'], ['#/key', '#/settings?section=key'], ['#/dev', '#/admin'], ['#/anatomy-oral?section=tickets', '#/anatomy-tickets']]) {
+    for (const [from, to] of [['#/mistakes', '#/train?scope=smart'], ['#/key', '#/settings?section=key'], ['#/dev', '#/admin'], ['#/anatomy-oral?section=tickets', '#/anatomy-tickets'], ['#/anatomy-oral?section=cards', '#/anatomy-oral?section=notes']]) {
       app.window.location.hash = from;
       await app.waitFor(() => app.window.location.hash === to, { message: from + ' → ' + to });
     }
@@ -230,6 +245,15 @@ test('«Главная» новой навигации: продолжение, 
       await app.go(href);
       assert.ok(app.$$('[data-hub-card]').length >= 2, href);
     }
+    await app.go('#/');
+    // База видна и меняется прямо с главной; после выбора — обратно на главную.
+    assert.match(app.text('.hero__base'), /Выбранная база/);
+    assert.equal(app.$('[data-hero-base]').getAttribute('href'), '#/tests?next=home');
+    await app.go('#/tests?next=home');
+    assert.match(app.text('.banner--onboarding'), /вернётесь на главную/);
+    app.click('[data-test-base="2"]');
+    await app.waitFor(() => app.window.location.hash === '#/', { message: 'возврат на главную' });
+    assert.equal(app.window.localStorage.getItem('anatomy-colloquium-selected'), '2', 'база сменилась (с перезагрузкой, как раньше)');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
@@ -238,6 +262,7 @@ test('«Главная» прежней навигации не меняется
   const app = await bootApp({ hash: '#/' });
   try {
     assert.equal(app.$('.dashboard-shortcuts'), null);
+    assert.equal(app.$('.hero__base'), null, 'база — в строке пути, как раньше');
     assert.ok(app.$('.view--dashboard .mode-grid'));
   } finally { app.close(); }
 });

@@ -11,7 +11,7 @@ test('«Сообщество»: отзывы, рейтинг и обратная
   try {
     assert.deepEqual(cards(app), ['teachers', 'rating', 'feedback']);
     assert.equal(app.$('[data-primary-route][aria-current="page"]').dataset.primaryRoute, 'community');
-    assert.equal(app.$('[data-mobile-nav][aria-current="page"]').dataset.mobileNav, 'profile', 'на телефоне — через «Профиль»');
+    assert.equal(app.$('[data-mobile-nav][aria-current="page"]').dataset.mobileNav, 'community', 'на телефоне — свой пункт нижней панели');
     const privacy = app.text('.hub-privacy');
     assert.match(privacy, /только если вы сами решили участвовать/);
     assert.match(privacy, /видит только автор Medzo/);
@@ -43,7 +43,8 @@ test('«Профиль» в новой навигации: вход и синх�
     app.click('[data-hub-card="data"]');
     await app.waitFor(() => app.$('#dataSection'), { message: 'данные в настройках' });
     assert.equal(app.window.location.hash, '#/settings?section=data');
-    assert.equal(app.$('[data-primary-route][aria-current="page"]').dataset.primaryRoute, 'profile');
+    assert.equal(app.$('[data-primary-route][aria-current="page"]'), null, 'профиля нет среди разделов');
+    assert.equal(app.$('#topbarProfile').getAttribute('aria-current'), 'page', 'подсвечен значок профиля в шапке');
     await app.go('#/profile');
     app.click('[data-hub-card="community"]');
     await app.waitFor(() => app.window.location.hash === '#/community' && cards(app).includes('rating'), { message: 'сообщество' });

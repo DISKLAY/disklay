@@ -178,18 +178,74 @@
     if(shown) feedback='<div class="histo-feedback '+(e.status==='correct'?'is-correct':'is-wrong')+'" role="status"><span class="histo-kicker">'+(e.status==='review'?'Сверьте самостоятельно':e.status==='correct'?'Верно!':'Разберём структуру')+'</span><h3>'+esc(target.name)+'</h3>'+groupBadge(slide.id)+(t.mode==='name'&&e.selected?'<p>Ваш ответ: '+esc(e.selected)+'</p>':e.status==='review'&&e.text?'<p>Ваш прежний ответ: '+esc(e.text)+'</p>':'')+''+(e.status==='review'?'<div class="histo-self"><span>Ваш ответ можно считать верным?</span><button class="btn btn--sm btn--ghost" type="button" data-histo="structure-self" data-value="yes">Да, верно</button><button class="btn btn--sm btn--ghost" type="button" data-histo="structure-self" data-value="no">Нет, ошибся</button></div>':'')+'<ul class="histo-marker-legend">'+visible.map(({point:p},number)=>'<li><strong>'+(number+1)+'.</strong> '+esc(p.name)+'</li>').join('')+'</ul>'+(slide.review?'<details class="histo-review"><summary>Исходное изображение с обозначениями</summary><button type="button" class="histo-review__open" data-histo="structure-zoom" data-value="'+esc(slide.review)+'" aria-label="Увеличить исходное изображение"><img src="'+esc(slide.review)+'" loading="lazy" alt=""></button><button type="button" class="histo-zoom-link" data-histo="structure-zoom" data-value="'+esc(slide.review)+'">Увеличить</button><p class="histo-image__error" hidden>Изображение не загрузилось.</p></details>':'')+'<p class="histo-source">Источник: '+esc(slide.source)+'.</p>'+quickEditHtml(group.id||group.slideId,t.pointId)+'<button type="button" class="histo-zoom-link" data-histo="structure-atlas" data-value="'+esc(slide.id)+'">Посмотреть препарат в атласе →</button></div>';
     return '<div class="histo-view view">'+'<div class="histo-run-top"><button type="button" class="histo-back" data-histo="structure-setup">← К структурам</button><span class="histo-kicker">ГИСТОЛОГИЯ · СТРУКТУРЫ</span></div><div class="histo-progress"><div><strong>Задание</strong><span>'+(s.index+1)+' / '+s.order.length+'</span></div><div class="histo-progress__track"><span style="width:'+((s.index+1)/s.order.length*100)+'%"></span></div></div><div class="histo-card"><div class="histo-card__head"><div><span class="histo-kicker">'+esc(slide.name)+'</span><h1>'+(t.mode==='point'?'Покажите: '+esc(target.name):'Что отмечено?')+'</h1></div></div>'+keyboardHint(s.index===0)+'<figure class="histo-image"><div class="histo-structure-image"><img src="'+esc(slide.image)+'" alt="Микрофотография с метками"><div class="histo-markers">'+markers+'</div></div><figcaption>Метки указывают примерное положение структур.</figcaption><button type="button" class="histo-zoom-link histo-structure-zoom" data-histo="structure-zoom" data-value="'+esc(slide.image)+'">Увеличить снимок с метками</button><p class="histo-image__error" hidden>Изображение не загрузилось. Попробуйте обновить страницу.</p></figure>'+controls+feedback+'<div class="histo-bottom"><button type="button" class="btn btn--ghost" data-histo="structure-prev"'+(s.index===0?' disabled':'')+' aria-label="Назад">'+NAV_PREV+'</button><button type="button" class="btn btn--primary" data-histo="structure-next"'+(e.status==='unanswered'||e.status==='review'?' disabled':'')+' aria-label="'+(s.index===s.order.length-1?'Завершить':'Далее')+'">'+(s.index===s.order.length-1?NAV_FINISH:NAV_NEXT)+'</button></div></div></div>';
   }
+  const newNav=()=>!!(window.MedzoNav&&window.MedzoNav.isNew());
+  /* Главная гистологии в новой навигации (#/histology без раздела) — как
+     главная анатомии: продолжить или открыть учёбу, кольцо, приглашение в
+     рейтинг, награды, четыре числа и входы в разделы. Только данные
+     гистологии — анатомия сюда не попадает. */
+  function homeResume() {
+    if(game.state.session)return {kind:'run',label:'препараты'};
+    if(structureGame.state.session)return {kind:'structure-run',label:'структуры'};
+    if(theoryGame.state.session)return {kind:'theory-run',label:'тесты по теории'};
+    return null;
+  }
+  function homeView() {
+    const ui=AT.ui, icon=ui.icon, p=stats(), st=structureStats(), th=theoryStats();
+    const records=Object.values(game.state.stats), seen=records.filter(x=>x.attempts>0).length, learned=records.filter(x=>x.last===true).length;
+    const mastery=H.slides.length?Math.round(learned/H.slides.length*100):0;
+    const accuracy=p.attempts?Math.round(p.correct/p.attempts*100):0;
+    const mistakes=p.mistakes+st.mistakes+th.wrong;
+    const resume=homeResume();
+    const stat=(label,value,sub,ic)=>'<div class="stat-card"><span class="stat-card__icon">'+icon(ic)+'</span><span class="stat-card__label">'+esc(label)+'</span><strong class="stat-card__value">'+esc(value)+'</strong><span class="stat-card__sub">'+esc(sub)+'</span></div>';
+    const shortcut=(id,href,ic,title,text)=>'<a href="'+href+'" data-shortcut="'+id+'"><span aria-hidden="true">'+icon(ic)+'</span><strong>'+title+'</strong><small>'+esc(text)+'</small></a>';
+    return '<div class="histo-view view view--dashboard histo-home">'+
+      '<section class="hero histo-home__hero"><div class="hero__body">'+
+      '<span class="eyebrow"><span class="eyebrow__dot"></span>Гистология · препараты, структуры, теория</span>'+
+      '<h1>Гистология</h1><p class="hero__module">'+countLabel(H.slides.length,['препарат','препарата','препаратов'])+' · '+countLabel(Object.keys(H.structureTasks).length,['задание','задания','заданий'])+' по структурам · '+countLabel(H.theoryQuestions.length,['вопрос','вопроса','вопросов'])+'</p>'+
+      '<div class="hero__actions">'+
+      (resume?'<button type="button" class="btn btn--primary btn--lg" data-histo="home-resume" data-value="'+resume.kind+'">'+icon('play')+'Продолжить тест</button><a href="#/study?subject=histology" class="btn btn--ghost btn--lg">'+icon('book')+'Открыть учёбу</a>'
+        :'<a href="#/study?subject=histology" class="btn btn--primary btn--lg">'+icon('play')+'Открыть учёбу</a>')+
+      '</div>'+(resume?'<p class="histo-home__resume muted small">Незаконченный тест: '+esc(resume.label)+'.</p>':'')+
+      '</div><div class="hero__aside">'+ui.ring(mastery,148,mastery+'%','освоено')+'<p class="hero__ring-note">'+learned+' из '+H.slides.length+' препаратов верно в последний раз</p></div></section>'+
+      (AT.leaderboardInviteMarkup?AT.leaderboardInviteMarkup('histology'):'')+
+      (AT.game?'<a class="game-overview" href="#/rewards"><span class="game-overview__icon">'+icon('sparkles')+'</span><span class="game-overview__body"><strong>Награды и оформление</strong><span>Общий кошелёк: '+AT.game.walletBalance()+'</span></span><span class="game-overview__arrow">'+icon('chevronRight')+'</span></a>':'')+
+      '<div class="stat-grid">'+
+      stat('Препараты',seen,'из '+H.slides.length+' попробовано','slide')+
+      stat('Точность',accuracy+'%',p.attempts?'по '+p.attempts+' ответам на препараты':'нет ответов','target')+
+      stat('Ошибки в работе',mistakes,'препараты, структуры, теория','mistakes')+
+      stat('В избранном',p.favorites,p.favorites?'препаратов':'пока нет','star')+
+      '</div>'+
+      '<nav class="dashboard-shortcuts" aria-label="Основные разделы">'+
+      shortcut('study','#/study?subject=histology','book','Учёба','Препараты, атлас, структуры и тесты')+
+      shortcut('progress','#/progress?subject=histology','stats','Мой прогресс',mistakes?'Ошибок в работе: '+mistakes:'Статистика и ошибки')+
+      shortcut('community','#/community','users','Сообщество','Отзывы, рейтинг, обратная связь')+
+      '</nav></div>';
+  }
+  /* В новой навигации «Препараты» — только настройки тренировки: шапка,
+     приглашение в рейтинг и числа переехали на главную гистологии. */
+  function setupCompact() {
+    const s=game.state, session=s.session;
+    return '<div class="histo-view view histo-view--compact">'+
+      '<div class="page-head histo-compact-head"><h1>Препараты</h1><p>Узнавайте препараты по снимку: из вариантов или вводом названия.</p></div>'+
+      (notice?'<p class="histo-notice" role="status">'+esc(notice)+'</p>':'')+
+      setupPanel(s,session)+'</div>';
+  }
+  function setupPanel(s,session) {
+    return '<div class="histo-setup"><div class="histo-setup__head"><div><span class="histo-kicker">ВАША ТРЕНИРОВКА</span><h2>Как будем заниматься?</h2></div><span class="histo-count">'+game.pool().length+' препаратов</span></div>'+
+      '<div class="histo-setting"><div><strong>Способ ответа</strong><p>Выберите подходящий режим</p></div><div class="histo-pills">'+btn('mode','choice','Из вариантов',s.mode==='choice')+btn('mode','text','Написать название',s.mode==='text')+'</div></div>'+
+      '<div class="histo-setting"><div><strong>Какие препараты</strong><p>Повторяйте нужное в своём темпе</p></div><div class="histo-pills">'+btn('scope','all','Все',s.scope==='all')+btn('scope','mistakes','Ошибки',s.scope==='mistakes')+btn('scope','favorites','Избранное',s.scope==='favorites')+'</div></div>'+
+      '<div class="histo-setting"><div><strong>Количество снимков</strong><p>Все снимки — отдельное задание для каждого; один на препарат — короткая подборка.</p></div><div class="histo-pills">'+btn('sampling','images','Все снимки',s.sampling==='images')+btn('sampling','slides','По одному',s.sampling==='slides')+'</div></div>'+
+      '<div class="histo-start"><div><strong>'+game.candidates().length+' снимков в подборке</strong><p>Варианты подобраны из похожих препаратов и перемешиваются.</p></div><div class="histo-actions">'+(session?'<button type="button" class="btn btn--ghost" data-histo="resume">Продолжить тест</button>':'')+'<button type="button" class="btn btn--primary" data-histo="start"'+(!game.candidates().length?' disabled':'')+'>'+(session?'Начать новый тест':'Начать тренировку')+' →</button></div></div></div>';
+  }
   function setupView() {
+    if(newNav())return setupCompact();
     const s=game.state, n=stats(), session=s.session;
     return '<div class="histo-view view">'+
       '<div class="histo-hero"><div><div class="histo-eyebrow"><span></span> НОВЫЙ ПРЕДМЕТ · ТРЕНИРОВКА</div><h1>Гистология<span>.</span></h1><p>Учитесь узнавать препараты по изображению. Сравнивайте похожие препараты и повторяйте ошибки.</p><div class="histo-hero__tags"><span>'+H.slides.length+' препаратов</span><span>2 режима ответа</span><span>Прогресс отдельно</span></div></div><div class="histo-hero__mark" aria-hidden="true"><svg class="histo-hero__slide" viewBox="0 0 88 70" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="78" height="52" rx="7"/><path d="M21 10v50M11 20h4M11 26h4"/><path d="M33 28c0-6 4-10 10-10s10 4 10 10-4 10-10 10-10-4-10-10Z"/><circle cx="43" cy="28" r="2.5" fill="currentColor" stroke="none"/><path d="M51 45c0-5.5 4-9.5 9.5-9.5S70 39.5 70 45s-4 9.5-9.5 9.5S51 50.5 51 45Z"/><circle cx="60.5" cy="45" r="2.5" fill="currentColor" stroke="none"/><circle cx="32" cy="46" r="4"/></svg><small>МИКРО<br>АТЛАС</small></div></div>'+
       (AT.leaderboardInviteMarkup?AT.leaderboardInviteMarkup('histology'):'')+
       (notice?'<p class="histo-notice" role="status">'+esc(notice)+'</p>':'')+
       '<div class="histo-stats"><div><strong>'+n.attempts+'</strong><span>ответов</span></div><div><strong>'+n.correct+'</strong><span>верных</span></div><div><strong>'+n.mistakes+'</strong><span>на повторение</span></div><div><strong>'+n.favorites+'</strong><span>в избранном</span></div></div>'+
-      '<div class="histo-setup"><div class="histo-setup__head"><div><span class="histo-kicker">ВАША ТРЕНИРОВКА</span><h2>Как будем заниматься?</h2></div><span class="histo-count">'+game.pool().length+' препаратов</span></div>'+
-      '<div class="histo-setting"><div><strong>Способ ответа</strong><p>Выберите подходящий режим</p></div><div class="histo-pills">'+btn('mode','choice','Из вариантов',s.mode==='choice')+btn('mode','text','Написать название',s.mode==='text')+'</div></div>'+
-      '<div class="histo-setting"><div><strong>Какие препараты</strong><p>Повторяйте нужное в своём темпе</p></div><div class="histo-pills">'+btn('scope','all','Все',s.scope==='all')+btn('scope','mistakes','Ошибки',s.scope==='mistakes')+btn('scope','favorites','Избранное',s.scope==='favorites')+'</div></div>'+
-      '<div class="histo-setting"><div><strong>Количество снимков</strong><p>Все снимки — отдельное задание для каждого; один на препарат — короткая подборка.</p></div><div class="histo-pills">'+btn('sampling','images','Все снимки',s.sampling==='images')+btn('sampling','slides','По одному',s.sampling==='slides')+'</div></div>'+
-      '<div class="histo-start"><div><strong>'+game.candidates().length+' снимков в подборке</strong><p>Варианты подобраны из похожих препаратов и перемешиваются.</p></div><div class="histo-actions">'+(session?'<button type="button" class="btn btn--ghost" data-histo="resume">Продолжить тест</button>':'')+'<button type="button" class="btn btn--primary" data-histo="start"'+(!game.candidates().length?' disabled':'')+'>'+(session?'Начать новый тест':'Начать тренировку')+' →</button></div></div></div>'+'</div>';
+      setupPanel(s,session)+'</div>';
   }
   function runView() {
     const s=game.state.session, q=game.current(), e=game.entry();
@@ -291,11 +347,14 @@
     if(typeof location!=='undefined' && location.hash!==lastSectionHash){
       const first=lastSectionHash===null;lastSectionHash=location.hash;const section=params&&params.section;
       if(pendingResume && pendingResume.section===section){screen=pendingResume.kind;pendingResume=null;}
-      else if(section)screen=['setup','errors','stats','atlas','structures','theory'].includes(section)?section:'setup';else if(!first)screen='setup';
+      else if(section)screen=['setup','errors','stats','atlas','structures','theory'].includes(section)?section:'setup';
+      // Новая навигация: #/histology без раздела — главная гистологии (незаконченный
+      // тест предлагается продолжить, а не открывается сам). Прежняя — как раньше.
+      else if(newNav())screen='home';else if(!first)screen='setup';
       if(first && screen==='atlas' && validAtlasReturn())atlasJump=atlasReturn.slideId;
     }
-    const back=window.MedzoNav&&window.MedzoNav.isNew()&&!['run','structure-run','theory-run'].includes(screen)?'<nav class="training-back-nav histology-back-nav" aria-label="Вернуться к разделу гистологии"><a href="#/study?subject=histology"><span aria-hidden="true">←</span> Назад к гистологии</a></nav>':'';
-    const html=back+(screen==='run'?runView():screen==='errors'?errorsView():screen==='stats'?statsView():screen==='atlas'?atlasView():screen==='structures'?structuresView():screen==='structure-run'?structureRunView():screen==='theory'?theoryView():screen==='theory-run'?theoryRunView():setupView());
+    const back=newNav()&&!['run','structure-run','theory-run','home'].includes(screen)?'<nav class="training-back-nav histology-back-nav" aria-label="Вернуться к разделу гистологии"><a href="#/study?subject=histology"><span aria-hidden="true">←</span> Назад к гистологии</a></nav>':'';
+    const html=back+(screen==='run'?runView():screen==='errors'?errorsView():screen==='stats'?statsView():screen==='atlas'?atlasView():screen==='structures'?structuresView():screen==='structure-run'?structureRunView():screen==='theory'?theoryView():screen==='theory-run'?theoryRunView():screen==='home'?homeView():setupView());
     return {title:'Гистология',html,mount(root) {
       const view=root.querySelector('.histo-view');
       // Прохождение (препараты, структуры, тесты по теории) — фокус-режим.
@@ -304,7 +363,7 @@
       const leaderboard=view.querySelector('[data-leaderboard]');
       if(screen==='stats' && leaderboard && window.MedzoStudySync) window.MedzoStudySync.mountLeaderboard(leaderboard);
       if(screen==='stats' && params && params.rating==='1' && AT.focusLeaderboard) AT.focusLeaderboard(view);
-      if(screen==='setup' && window.MedzoStudySync) window.MedzoStudySync.mountVisibility(view.querySelector('[data-rating-invite]'));
+      if((screen==='setup'||screen==='home') && window.MedzoStudySync) window.MedzoStudySync.mountVisibility(view.querySelector('[data-rating-invite]'));
       if(focusReturned) {
         focusReturned=false;
         requestAnimationFrame(()=>{
@@ -356,6 +415,11 @@
         }
         if(action==='structure-atlas') {const t=structureGame.current(),e=structureGame.entry();if(screen!=='structure-run'||!t||!e||e.status==='unanswered'||t.slideId!==val)return;rememberAtlasReturn('structure-run',val);atlasJump=val;goSection('atlas');return;}
         if(action==='review-atlas') {const q=game.current(),e=game.entry();if(screen!=='run'||!q||!e||e.status==='unanswered'||q.id!==val)return;rememberAtlasReturn('run',val);atlasJump=val;goSection('atlas');return;}
+        if(action==='home-resume') {
+          if(screen!=='home')return;const kind=['run','structure-run','theory-run'].includes(val)?val:'';const g=returnGame(kind);
+          if(!g||!g.state.session){AT.rerender();return;}
+          pendingResume={kind,section:kind==='run'?'setup':kind==='theory-run'?'theory':'structures'};goSection(pendingResume.section);return;
+        }
         if(action==='atlas-return') {
           if(screen!=='atlas'||!validAtlasReturn()){clearAtlasReturn();AT.rerender();return;}
           const r=atlasReturn, g=returnGame(r.kind);g.navigate(r.index-g.state.session.index);

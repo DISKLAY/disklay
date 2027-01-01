@@ -199,6 +199,9 @@
       heroEyebrow() +
       '<h1>Анатомия</h1>' +
       '<p class="hero__module">' + esc(AT.colloquium.name) + '</p>' +
+      // Новая навигация: база видна и меняется прямо с главной (в боковом меню — только предметы).
+      (window.MedzoNav && window.MedzoNav.isNew() ? '<p class="hero__base"><span>' + (chosen ? 'Выбранная база' : 'База ещё не выбрана') + '</span>' +
+        '<a href="#/tests?next=home" data-hero-base>' + (chosen ? 'Сменить базу' : 'Выбрать базу') + '</a></p>' : '') +
       '<div class="hero__actions">' +
       '<a href="' + (window.MedzoNav && window.MedzoNav.isNew() ? '#/study' : '#/tests') + '" class="btn btn--primary btn--lg' + (AT.colloquium.kind === 'credit' ? ' btn--credit' : '') + '">' + icon('play') + (window.MedzoNav && window.MedzoNav.isNew() ? 'Открыть учёбу' : 'Тесты') + '</a>' +
       (AT.colloquium.examAvailable ? '<a href="#/exam" class="btn btn--ghost btn--lg">' + icon('exam') + (AT.colloquium.kind === 'credit' ? 'Пробный зачёт' : 'Пробный экзамен') + '</a>' : '') +
@@ -250,7 +253,7 @@
       '<div class="section__head"><h2>Режимы</h2></div>' +
       '<div class="mode-grid">' +
       modeCard('Тесты', chosen ? 'Темы, ошибки' + (materials.exam ? ', пробный экзамен' : '') : 'Сначала выберите базу', 'tests', chosen ? '#/train' : '#/tests?next=train', 'primary') +
-      modeCard('Теория', 'Конспекты, навыки, карточки и билеты обоих коллоквиумов', 'book', '#/theory', 'violet') +
+      modeCard('Теория', 'Конспекты и навыки всех коллоквиумов', 'book', '#/theory', 'violet') +
       (!chosen || materials.skills.length ? modeCard('Навыки', chosen ? 'Практические навыки выбранной базы' : 'Сначала выберите базу', 'anatomy', chosen ? '#/anatomy-skills' : '#/tests?next=skills', 'violet') : '') +
       modeCard('Статистика', 'Прогресс по темам', 'stats', '#/stats', 'teal') +
       '</div></section>';
@@ -454,10 +457,10 @@
     const select = document.getElementById('colloquiumSelect');
     const groups = Array.from(select.querySelectorAll('optgroup'));
     // Куда вести после выбора: ?next=skills — в навыки, иначе — в тесты.
-    const next = params && params.next === 'skills' ? 'skills' : params && params.next === 'study' ? 'study' : 'train';
+    const next = params && ['skills', 'study', 'home'].includes(params.next) ? params.next : 'train';
     const onboarding = !!(params && AT.nextRoute(params.next));
     const intro = onboarding
-      ? '<div class="banner banner--onboarding" role="status"><span class="banner__icon">' + icon(next === 'skills' ? 'anatomy' : 'tests') + '</span><span class="banner__body"><strong>Сначала выберите базу</strong><span>Тесты, экзамен и навыки привязаны к базе. После выбора ' + (next === 'skills' ? 'откроются практические навыки' : next === 'study' ? 'вы вернётесь в раздел «Учёба»' : 'откроются тесты') + '.</span></span></div>'
+      ? '<div class="banner banner--onboarding" role="status"><span class="banner__icon">' + icon(next === 'skills' ? 'anatomy' : 'tests') + '</span><span class="banner__body"><strong>Сначала выберите базу</strong><span>Тесты, экзамен и навыки привязаны к базе. После выбора ' + (next === 'skills' ? 'откроются практические навыки' : next === 'study' ? 'вы вернётесь в раздел «Учёба»' : next === 'home' ? 'вы вернётесь на главную' : 'откроются тесты') + '.</span></span></div>'
       : '';
     const reviewDue = {};
     if (AT.portfolio && AT.portfolio.reviewByModule) AT.portfolio.reviewByModule().forEach((r) => { if (r.due) reviewDue[r.id] = r.due; });

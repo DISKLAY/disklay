@@ -3,7 +3,8 @@
    «Сообщество». Это оглавления: каждая карточка ведёт на уже существующий
    экран, собственной логики и данных у разделов нет. Открываются по прямой
    ссылке в любой версии навигации; в меню — только в новой.
-   Предмет — ?subject=histology (по умолчанию анатомия).
+   Предмет — ?subject=histology (по умолчанию анатомия); переключается в
+   боковом меню, отдельного переключателя на страницах нет.
    ========================================================================== */
 (function () {
   'use strict';
@@ -36,13 +37,7 @@
   function hubHead(title, text) {
     return '<div class="page-head"><h1>' + esc(title) + '</h1>' + (text ? '<p>' + esc(text) + '</p>' : '') + '</div>';
   }
-  // Переключатель предмета: тот же раздел для анатомии или гистологии.
-  function subjectTabs(route, subject) {
-    const tab = (id, label) => '<a href="#/' + route + (id === 'histology' ? '?subject=histology' : '') + '"' +
-      (subject === id ? ' class="is-active" aria-current="page"' : '') + '>' + label + '</a>';
-    return '<nav class="hub-subjects" aria-label="Предмет">' + tab('anatomy', 'Анатомия') + tab('histology', 'Гистология') + '</nav>';
-  }
-  AT.hubs = { card: hubCard, section: hubSection, head: hubHead, subjectTabs, subjectOf };
+  AT.hubs = { card: hubCard, section: hubSection, head: hubHead, subjectOf };
 
   /* ----------------------------------------------------------------- Учёба */
 
@@ -81,7 +76,6 @@
     });
 
     const theory = m.notes.filter((id) => NOTES[id]).map((id) => Object.assign({ id: 'notes-' + id, icon: 'book', tone: 'violet' }, NOTES[id]));
-    if (m.cards) theory.push({ id: 'cards', title: 'Карточки · 1 коллоквиум', text: 'Вопрос, ответ и самооценка по 72 темам.', icon: 'sparkles', tone: 'teal', href: '#/anatomy-oral?section=cards' });
 
     html += hubSection('Тренировка', train);
     html += hubSection('Теория по базе', theory,
@@ -137,7 +131,6 @@
     const subject = subjectOf(params);
     const html = '<div class="view view--hub">' +
       hubHead('Мой прогресс', subject === 'histology' ? 'Статистика и ошибки по гистологии.' : 'Повторение, статистика и награды.') +
-      subjectTabs('progress', subject) +
       (subject === 'histology' ? histologyProgress() : anatomyProgress()) +
       '</div>';
     return { title: 'Мой прогресс', html };
@@ -182,7 +175,6 @@
     const subject = subjectOf(params);
     const html = '<div class="view view--hub">' +
       hubHead('Учёба', subject === 'histology' ? 'Препараты, атлас, структуры и тесты по теории.' : 'Тренировка и теория по выбранной базе.') +
-      subjectTabs('study', subject) +
       (subject === 'histology' ? histologyStudy() : anatomyStudy()) +
       '</div>';
     return { title: 'Учёба', html };

@@ -13,7 +13,7 @@
       eyebrow: 'АНАТОМИЯ', icon: 'tests', title: 'Тесты и устная подготовка',
       text: 'Сначала выберите базу в разделе «Базы»: тесты, экзамен и навыки тренировки следуют ей. Темы, ошибки и пробный экзамен — в «Тестах».',
       tags: ['Базы', 'Тесты', 'Навыки'],
-      tip: 'Конспекты, навыки, карточки и билеты обоих коллоквиумов всегда есть в «Теории».'
+      tip: 'Конспекты и навыки всех коллоквиумов всегда есть в «Теории».'
     },
     {
       eyebrow: 'ГИСТОЛОГИЯ', icon: 'microscope', title: 'Изучайте препараты',
@@ -129,7 +129,8 @@
     if (shownThisPage || hasSeen()) { if (observer) observer.disconnect(); return; }
     const hash = location.hash || '#/';
     const anatomyHome = (hash === '#/' || hash === '#') && root.querySelector('.hero');
-    const histologyHome = /^#\/histology(?:\?|$)/.test(hash) && root.querySelector('.histo-hero');
+    // В новой навигации #/histology — главная гистологии (.histo-home).
+    const histologyHome = /^#\/histology(?:\?|$)/.test(hash) && root.querySelector('.histo-hero, .histo-home');
     if (anatomyHome || histologyHome) { shownThisPage = true; if (observer) observer.disconnect(); open(); }
   }
   // done(): экскурсия пройдена раньше, а не на этой странице — после неё

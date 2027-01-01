@@ -106,6 +106,28 @@ test('просьба об отзыве: отзыв засчитывается т
   } finally { other.close(); }
 });
 
+test('просьба об отзыве без сети: отзыв в очереди — ещё не засчитан; засчитывается, когда очередь дойдёт до сервера', async () => {
+  let online = false;
+  const functions = { 'medzo-feedback': () => { if (!online) throw new TypeError('offline'); return accepted(); } };
+  const app = await bootApp({ now: NOW, storage: { [KEY]: dueState() }, functions });
+  try {
+    app.click('[data-nav-prompt="feedback"][data-nav-action="write"]');
+    await app.waitFor(() => app.$('.feedback-modal form'), { message: 'форма' });
+    app.$('.feedback-form textarea').value = 'Навигация понятная';
+    app.$('.feedback-form').dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+    await app.waitFor(() => app.window.localStorage.getItem('medzo-feedback-outbox-v1'), { message: 'отзыв в очереди' });
+    assert.equal(state(app).feedback.status, 'snoozed', 'сохранённый в очереди отзыв не считается отправленным');
+    online = true;
+    app.window.dispatchEvent(new app.window.Event('online'));
+    await app.waitFor(() => !app.window.localStorage.getItem('medzo-feedback-outbox-v1'), { message: 'очередь отправлена' });
+    await app.waitFor(() => state(app).feedback.status === 'done', { message: 'отзыв засчитан после доставки' });
+    const sent = app.calls.filter((c) => c.fn === 'medzo-feedback');
+    assert.equal(sent.at(-1).body.message, 'Навигация понятная');
+    assert.equal('tag' in sent.at(-1).body, false, 'служебная метка на сервер не уходит');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
 test('«Не предлагать» — навсегда; прежняя навигация просьбу об отзыве не получает', async () => {
   const app = await bootApp({ now: NOW, storage: { [KEY]: dueState() } });
   let next;

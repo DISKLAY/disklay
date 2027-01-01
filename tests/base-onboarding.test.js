@@ -55,7 +55,7 @@ test('главная: у новичка «Тесты» и «Навыки» ве�
 
 test('«Базы» объясняют, зачем человек здесь, и после выбора ведут туда, куда он шёл', () => {
   assert.match(study, /views\.tests = function \(params\)/);
-  assert.match(study, /const next = params && params\.next === 'skills' \? 'skills' : params && params\.next === 'study' \? 'study' : 'train';/);
+  assert.match(study, /const next = params && \['skills', 'study', 'home'\]\.includes\(params\.next\) \? params\.next : 'train';/);
   assert.match(study, /Сначала выберите базу/);
   // Та же база: выбор запоминается и сразу переход; другая — через смену базы с перезагрузкой.
   assert.match(study, /if\(id===select\.value\)\{if\(AT\.markBaseChosen\)AT\.markBaseChosen\(id\);AT\.go\(AT\.nextRoute\(next\)\);return;\}/);

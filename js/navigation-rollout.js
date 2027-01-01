@@ -225,10 +225,18 @@
     return p;
   }
 
-  function openFeedback(onDone) {
+  // Метка отзыва о навигации: по ней js/feedback.js сообщает о доставке —
+  // сразу или позже, когда уйдёт сообщение из офлайн-очереди.
+  const FEEDBACK_TAG = 'navigation-feedback';
+  function feedbackDelivered() {
+    if (state.feedback.status === 'done') return;
+    state.feedback.status = 'done';
+    write();
+  }
+  function openFeedback(tagged) {
     const fb = root.MedzoFeedback;
     if (!fb || typeof fb.open !== 'function') return false;
-    fb.open({ kind: 'idea', onSent: onDone });
+    fb.open(tagged ? { kind: 'idea', tag: FEEDBACK_TAG, onSent: feedbackDelivered } : { kind: 'idea' });
     return true;
   }
 
@@ -265,7 +273,7 @@
         // Отзывом считается только отправка из этой формы, а не любая другая.
         fb.status = 'snoozed';
         fb.snoozeUntil = t + FEEDBACK_SNOOZE_DAYS * DAY;
-        if (action === 'write') openFeedback(() => { state.feedback.status = 'done'; write(); });
+        if (action === 'write') openFeedback(true);
       }
       if (fb.status === 'snoozed' && fb.shown >= FEEDBACK_MAX_SHOWS) fb.status = 'dismissed';
       write();
@@ -323,6 +331,7 @@
   // Экскурсия может открыться ещё до DOMContentLoaded (onboarding.js — в конце
   // страницы), поэтому слушаем её сразу.
   if (root.addEventListener) {
+    root.addEventListener('medzo-feedback-delivered', (e) => { if (e && e.detail && e.detail.tag === FEEDBACK_TAG) feedbackDelivered(); });
     root.addEventListener('medzo-tour-opened', () => renderPrompt());
     root.addEventListener('medzo-tour-closed', () => renderPrompt());
   }
