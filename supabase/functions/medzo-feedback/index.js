@@ -261,20 +261,33 @@ function createHandler(env,fetchFn=fetch){return async function(req){
       const notified=await notify(id,kind,message,context,userId);
       return response(200,{ok:true,id,notified});
     }
-    if(body.action==='list'||body.action==='resolve'){
+    if(body.action==='list'||body.action==='resolve'||body.action==='unread'||body.action==='mark-read'){
       const session=await optionalSession();
       if(!session)return response(401,{error:'unauthorized'});
       if(!isDev(session.id,env))return response(403,{error:'forbidden'});
+      if(body.action==='unread'){
+        const rows=await db('medzo_feedback?select=id&status=eq.new&read_at=is.null&order=created_at.desc&limit=1');
+        return response(200,{unread:Array.isArray(rows)&&rows.length>0});
+      }
+      if(body.action==='mark-read'){
+        if(!Array.isArray(body.ids)||body.ids.length>100||body.ids.some(id=>!Number.isSafeInteger(id)||id<1))return response(400,{error:'invalid_request'});
+        const ids=[...new Set(body.ids)];
+        if(!ids.length)return response(200,{ok:true,count:0});
+        const rows=await db('medzo_feedback?id=in.('+ids.join(',')+')&status=eq.new&read_at=is.null',{method:'PATCH',headers:{Prefer:'return=representation'},
+          body:JSON.stringify({read_at:new Date().toISOString()})});
+        return response(200,{ok:true,count:Array.isArray(rows)?rows.length:0});
+      }
       if(body.action==='list'){
         const status=body.status===undefined?'new':body.status;
         if(status!=='all'&&!STATUSES.has(status))return response(400,{error:'invalid_status'});
-        const rows=await db('medzo_feedback?select=id,created_at,kind,message,context,user_id,status,notified_at,resolved_at'+(status==='all'?'':'&status=eq.'+status)+'&order=created_at.desc&limit=100');
+        const rows=await db('medzo_feedback?select=id,created_at,kind,message,context,user_id,status,notified_at,resolved_at,read_at'+(status==='all'?'':'&status=eq.'+status)+'&order=created_at.desc&limit=100');
         // Разработчик видит тип аккаунта, но не Telegram ID отправителя.
         return response(200,{items:rows.map(({user_id,...row})=>({...row,account:user_id?(PASSWORD_ID.test(user_id)?'password':'telegram'):null}))});
       }
       if(!Number.isSafeInteger(body.id)||body.id<1||!STATUSES.has(body.status))return response(400,{error:'invalid_request'});
+      const resolvedAt=body.status==='new'?null:new Date().toISOString();
       const rows=await db('medzo_feedback?id=eq.'+body.id,{method:'PATCH',headers:{Prefer:'return=representation'},
-        body:JSON.stringify({status:body.status,resolved_at:body.status==='new'?null:new Date().toISOString(),resolved_by:body.status==='new'?null:session.id})});
+        body:JSON.stringify({status:body.status,resolved_at:resolvedAt,resolved_by:body.status==='new'?null:session.id,read_at:resolvedAt})});
       if(!Array.isArray(rows)||!rows.length)return response(404,{error:'not_found'});
       return response(200,{ok:true});
     }
