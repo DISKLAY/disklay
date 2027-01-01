@@ -76,9 +76,8 @@ test('стрелка профиля: меню на компьютере, виз�
     assert.ok(phone.$('#topbarProfileWrap').classList.contains('is-new-nav'));
     assert.ok(phone.$('#topbarProfileMenuToggle'), 'стрелка остаётся видимой подсказкой');
     phone.click('#topbarProfileMenuToggle');
-    assert.equal(phone.$('#topbarProfileMenu').hidden, true, 'на телефоне стрелка не открывает выпадающий список');
-    phone.click('#topbarProfile');
-    await phone.waitFor(() => phone.window.location.hash === '#/profile');
+    await phone.waitFor(() => phone.window.location.hash === '#/profile', { message: 'стрелка на телефоне ведёт в профиль, не раскрывая меню' });
+    assert.equal(phone.$('#topbarProfileMenu').hidden, true, 'на телефоне меню не раскрывается');
     assert.deepEqual(phone.errors, []);
   } finally { phone.close(); }
 });
