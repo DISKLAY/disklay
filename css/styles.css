@@ -3290,3 +3290,18 @@ body { container: viewport-shell / inline-size; }
 .progress-hub__hint { display:flex; align-items:flex-start; gap:10px; margin-top:18px; padding:13px 15px; border:1px solid var(--border); border-radius:var(--r-md); color:var(--muted); background:var(--surface-2); font-size:.86rem; line-height:1.5; }
 .progress-hub__hint .icon { width:18px; height:18px; flex:none; color:var(--primary); margin-top:1px; }
 @media(max-width:520px) { .progress-hub__card { min-height:78px; padding:13px; } }
+
+
+/* Хаб «Сообщество»: карточки существующих публичных и обратных каналов. */
+.community-hub__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; }
+.community-hub__card { min-width:0; min-height:88px; display:flex; align-items:center; gap:14px; padding:16px; border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--shadow-xs); transition:border-color .16s,transform .16s,box-shadow .16s; }
+.community-hub__card:hover { border-color:var(--primary-border); transform:translateY(-1px); box-shadow:var(--shadow-sm); }
+.community-hub__icon { width:42px; height:42px; flex:none; display:grid; place-items:center; border-radius:13px; background:var(--primary-soft); color:var(--primary); }
+.community-hub__icon .icon { width:21px; height:21px; }
+.community-hub__copy { min-width:0; display:flex; flex:1; flex-direction:column; gap:3px; }
+.community-hub__copy strong { font-size:.98rem; }
+.community-hub__copy span { color:var(--muted); font-size:.82rem; line-height:1.4; }
+.community-hub__arrow { color:var(--muted); flex:none; }
+.community-hub__note { display:flex; align-items:flex-start; gap:10px; margin-top:18px; padding:13px 15px; border:1px solid var(--border); border-radius:var(--r-md); color:var(--muted); background:var(--surface-2); font-size:.86rem; line-height:1.5; }
+.community-hub__note .icon { width:18px; height:18px; flex:none; color:var(--primary); margin-top:1px; }
+@media(max-width:520px) { .community-hub__card { min-height:78px; padding:13px; } }
