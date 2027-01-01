@@ -34,8 +34,8 @@
       (cards.length ? '<div class="mode-grid hub-grid">' + cards.map(hubCard).join('') + '</div>' : '') +
       (note ? '<p class="muted small hub-section__note">' + note + '</p>' : '') + '</section>';
   }
-  function hubHead(title, text) {
-    return '<div class="page-head"><h1>' + esc(title) + '</h1>' + (text ? '<p>' + esc(text) + '</p>' : '') + '</div>';
+  function hubHead(title) {
+    return '<div class="page-head"><h1>' + esc(title) + '</h1></div>';
   }
   AT.hubs = { card: hubCard, section: hubSection, head: hubHead, subjectOf };
 
