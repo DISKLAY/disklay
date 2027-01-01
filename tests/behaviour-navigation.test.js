@@ -263,6 +263,10 @@ test('гистология: верхней ленты разделов нет; �
       await app.settle();
       assert.equal(app.$('[data-mobile-nav].is-active').dataset.mobileNav, 'study');
       assert.ok(app.$('[data-histo-sidebar="stats"]'));
+      app.click('[data-histo-sidebar="stats"]');
+      await app.waitFor(() => app.window.location.hash === '#/histology?section=stats', { message: 'статистика гистологии' });
+      assert.equal(app.$('[data-mobile-nav].is-active').dataset.mobileNav, 'progress');
+      assert.equal(app.$('[data-mobile-nav="progress"]').getAttribute('href'), '#/histology?section=stats');
       assert.deepEqual(app.errors, []);
     } finally { app.close(); }
   }
