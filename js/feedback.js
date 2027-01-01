@@ -104,7 +104,8 @@
     return qid && AT && AT.dataset && AT.dataset.questions ? AT.dataset.questions.find((q) => q.id === qid) || null : null;
   }
 
-  /** Открыть окно. opts: { kind, question } — question из базы, если жалоба на вопрос. */
+  /** Открыть окно. opts: { kind, question, onSent } — question из базы, если
+   *  жалоба на вопрос; onSent — сообщение отправлено или поставлено в очередь. */
   function open(opts) {
     const o = opts || {}, question = o.question || null, doc = root.document;
     const kinds = question ? KINDS : KINDS.filter((k) => k.id !== 'question');
@@ -170,12 +171,15 @@
       const payload = { kind, message, context: buildContext(question) };
       const result = await send(payload);
       busy = false; sendBtn.disabled = false;
-      if (result === 'sent') { close(); toast('Спасибо! Сообщение отправлено.', 'success'); return; }
+      // onSent — только для этой формы: отправка из другой формы или из
+      // очереди офлайн-сообщений просьбу об отзыве не закрывает.
+      const sent = () => { if (typeof o.onSent === 'function') try { o.onSent(); } catch (_) { /* не мешает отправке */ } };
+      if (result === 'sent') { close(); sent(); toast('Спасибо! Сообщение отправлено.', 'success'); return; }
       if (result === 'limited') { status.textContent = 'Слишком много сообщений подряд. Попробуйте через несколько минут.'; return; }
       if (result === 'invalid') { status.textContent = 'Сообщение не прошло проверку. Сократите текст и попробуйте ещё раз.'; return; }
       if (result === 'forbidden') { status.textContent = 'С этого адреса отправка недоступна. Откройте Medzo на disklay.github.io или напишите в Telegram @D1sklay.'; return; }
       // Нет связи: откладываем и отправим позже, чтобы текст не потерялся.
-      if (saveOutbox(outbox().concat([payload]))) { close(); toast('Нет связи. Сообщение сохранено и уйдёт, когда появится интернет.'); }
+      if (saveOutbox(outbox().concat([payload]))) { close(); sent(); toast('Нет связи. Сообщение сохранено и уйдёт, когда появится интернет.'); }
       else status.textContent = 'Нет связи с сервером. Попробуйте позже.';
     });
     return wrap;

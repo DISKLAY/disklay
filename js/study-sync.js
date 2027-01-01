@@ -30,6 +30,9 @@
     }catch(_){/* копии останутся — это безопасно */}
     if(willReload){try{sessionStorage.setItem(MERGE_NOTE,JSON.stringify(result.summary||{}));}catch(_){/* без уведомления */}}
   }
+  // Прогресс пришёл извне (облако, объединение, копия): после перезагрузки
+  // новая установка предложит вернуть прежнюю навигацию (js/navigation-rollout.js).
+  function cloudData(){try{if(window.MedzoNav&&window.MedzoNav.markCloudData)window.MedzoNav.markCloudData();}catch(_){/* без плашки */}}
   // Уведомление после перезагрузки, которой закончилось слияние.
   (function(){
     let note=null;try{note=JSON.parse(sessionStorage.getItem(MERGE_NOTE)||'null');sessionStorage.removeItem(MERGE_NOTE);}catch(_){note=null;}
@@ -411,7 +414,7 @@
           const beforeApply=async()=>!(await otherTabsOpen())&&guard();
           await selectedEngine.pull(result,beforeApply,{ephemeralBackup:result.state==='remote-changed'});
           if(!stillCurrent())return;
-          clearBootstrap(active);syncAlert='';location.reload();return 'reloading';
+          clearBootstrap(active);syncAlert='';cloudData();location.reload();return 'reloading';
         }
       } else if(auto && result.state==='conflict' && result.hasBaseline && J){
         // Оба места менялись с последней синхронизации этого аккаунта на этом
@@ -423,7 +426,7 @@
           const beforeApply=async()=>!(await otherTabsOpen())&&guard();
           const merged=await selectedEngine.merge(result,combine,beforeApply);
           afterMerge(merged,merged.applied);
-          if(merged.applied){syncAlert='';location.reload();return 'reloading';}
+          if(merged.applied){syncAlert='';cloudData();location.reload();return 'reloading';}
           if(!stillCurrent())return;
           plan=await selectedEngine.inspect();lastUpload=Date.now();dirty=false;clearBootstrap(active);syncAlert='';retryDelay=5000;message=mergeText(merged.summary);refreshLeaderboard();
         }
@@ -650,7 +653,7 @@
     if(direction==='pull' && !window.AT.save(true)){busy=false;message='Не удалось сохранить текущие данные. Загрузка отменена.';notify();return;}
     busy=true;notify();
     try {
-      if(direction==='pull') { await selectedEngine.pull(selection,()=>selectedEngine===engine&&flushPending());clearBootstrap(auth);location.reload();return; }
+      if(direction==='pull') { await selectedEngine.pull(selection,()=>selectedEngine===engine&&flushPending());clearBootstrap(auth);cloudData();location.reload();return; }
       await selectedEngine.push(selection);plan=await selectedEngine.inspect();clearBootstrap(auth);syncAlert='';message='Данные сохранены в облаке.';loadLeaderboard();
     } catch(e) { plan=null;message=e.message==='changed'?'Данные изменились после проверки. Ничего не заменено — проверьте ещё раз.':'Не удалось завершить операцию. Проверьте подключение и повторите проверку.'; }
     finally { busy=false;notify(); }
@@ -666,7 +669,7 @@
     try {
       const merged=await selectedEngine.merge(selection,combine,async()=>selectedEngine===engine&&!(await otherTabsOpen())&&flushPending());
       afterMerge(merged,merged.applied);clearBootstrap(auth);
-      if(merged.applied){location.reload();return;}
+      if(merged.applied){cloudData();location.reload();return;}
       plan=await selectedEngine.inspect();syncAlert='';message=mergeText(merged.summary);loadLeaderboard();
     } catch(e) { plan=null;message=e.message==='changed'?'Данные изменились или открыта другая вкладка Medzo. Закройте её и проверьте ещё раз.':'Не удалось объединить данные. Проверьте подключение и повторите проверку.'; }
     finally { busy=false;notify(); }
@@ -685,7 +688,7 @@
     let data;try{data=JSON.parse(await file.text());if(!S.validate(data))throw Error();}catch(_){message='Это не учебная копия Medzo или файл повреждён.';notify();return;}
     if(!await window.AT.ui.confirmDialog({title:'Восстановить учебную копию?',text:data.schema===1?'Учебные данные будут заменены. Старая копия не содержит наград, поэтому кошелёк, достижения и оформления останутся на устройстве. Текущие сессии останутся без изменений. Закройте другие вкладки Medzo.':'Учебные данные, кошелёк, достижения и оформления будут заменены данными из файла. Текущие сессии останутся на устройстве. Будет создана резервная копия. Закройте другие вкладки Medzo.',confirm:'Восстановить',danger:true}))return;
     if(!window.AT.save(true)){message='Не удалось сохранить текущие данные. Восстановление отменено.';notify();return;}
-    try { localStorage.removeItem(E.META);S.apply(localStorage,data);location.reload(); }
+    try { localStorage.removeItem(E.META);S.apply(localStorage,data);cloudData();location.reload(); }
     catch(_){message='Не удалось восстановить данные. Проверьте свободное место в браузере.';notify();}
   }
   async function loadPhoto() {

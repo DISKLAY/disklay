@@ -74,6 +74,8 @@
     if (typeof dialog.close === 'function' && dialog.open) dialog.close();
     else dialog.removeAttribute('open');
     if (fallbackBackdrop) fallbackBackdrop.hidden = true;
+    // Плашка новой навигации ждала окончания экскурсии.
+    try { window.dispatchEvent(new CustomEvent('medzo-tour-closed')); } catch (_) { /* старый браузер */ }
     if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === 'function') previouslyFocused.focus({preventScroll:true});
   }
   function makeDialog() {
@@ -118,6 +120,7 @@
       }
     }
     catch (_) { return; }
+    try { window.dispatchEvent(new CustomEvent('medzo-tour-opened')); } catch (_) { /* старый браузер */ }
     dialog.querySelector('[data-tour-next]').focus({preventScroll:true});
   }
   // Defer the automatic tour until a home screen is visible. Deep links and

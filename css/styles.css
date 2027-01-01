@@ -3227,11 +3227,14 @@ body[data-subject="admin"] #primarySidebar { display: none; }
 .nav-prompt__copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .nav-prompt__copy strong { font-size: .94rem; }
 .nav-prompt__copy span { color: var(--text-2); font-size: .85rem; line-height: 1.45; }
-.nav-prompt__actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px; }
+.nav-prompt__actions { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .nav-prompt__actions .btn { min-height: 40px; }
 html.focus-mode .nav-prompt { display: none; }
+/* Пока открыта экскурсия новичка, плашка не видна (скрипт тоже её откладывает). */
+body:has(dialog.tour[open]) .nav-prompt { display: none; }
 @media (max-width: 700px) {
-  .nav-prompt { margin: 10px 12px 0; padding: 12px; flex-direction: column; align-items: stretch; }
+  /* Слева у края висит кнопка меню (38px) — плашка на неё не наезжает. */
+  .nav-prompt { margin: 10px 12px 0 46px; padding: 12px; flex-direction: column; align-items: stretch; }
   .nav-prompt__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
   .nav-prompt__actions .btn { justify-content: center; white-space: normal; }
 }

@@ -34,6 +34,7 @@
   - `js/tickets-view.js` — общий движок билетов (плитка, билет, проверка, плашка «← К билету» в конспекте); адаптеры `js/views-anatomy-tickets.js` (1 коллоквиум) и `js/views-myology-tickets.js` (2 коллоквиум) дают данные и оценки.
   - `js/study-sync.js` — вход и синхронизация с облаком; `js/study-sync-engine.js` — протокол ревизий.
   - `js/sw-register.js` — регистрация service worker и полоса «Доступна новая версия».
+  - `js/navigation-rollout.js` — версия навигации (`window.MedzoNav`), подключён в `<head>` сразу после `js/boot.js`, раньше скриптов с данными; `js/views-hubs.js` — разделы новой навигации («Учёба», «Мой прогресс», «Сообщество») и помощники `AT.hubs`.
 - `sw.js` — service worker (см. ниже).
 - `supabase/functions/` — Edge Functions (Deno), `supabase/migrations/` — схема базы, `supabase/config.toml` — настройки CLI.
 - `scripts/` — сборка, проверки, аудиты и импорт материалов.

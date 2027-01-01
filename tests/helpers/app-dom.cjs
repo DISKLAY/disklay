@@ -66,9 +66,10 @@ const NAVIGATION_SEEDS = {
  *   interface most tests describe; 'new' — the new navigation, intro already seen;
  *   'auto' — nothing is seeded, detection runs on `storage` as on a real device.
  *   An explicit `storage['medzo-navigation-v1']` always wins.
+ * @param {object} [options.session]   sessionStorage entries set before any script runs
  */
 async function bootApp(options = {}) {
-  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, seenGift = true, seenNewAppearance = true, now, functions = {}, offline = false, reducedMotion = false, navigation = 'legacy' } = options;
+  const { hash = '#/', storage = {}, phone = false, seenTour = true, seenSettingsHint = true, seenGift = true, seenNewAppearance = true, now, functions = {}, offline = false, reducedMotion = false, navigation = 'legacy', session = {} } = options;
   let onLine = !offline;
   const errors = [], calls = [];
   let reloadRequested = false;
@@ -96,6 +97,7 @@ async function bootApp(options = {}) {
       const navState = NAVIGATION_SEEDS[navigation];
       if (navState) window.localStorage.setItem('medzo-navigation-v1', JSON.stringify(navState));
       for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+      for (const [key, value] of Object.entries(session)) window.sessionStorage.setItem(key, String(value));
       const small = /max-width:\s*(\d+)px/;
       window.matchMedia = (query) => {
         const m = String(query).match(small);
@@ -144,7 +146,7 @@ async function bootApp(options = {}) {
       for (let i = 0; i < window.localStorage.length; i++) { const key = window.localStorage.key(i); saved[key] = window.localStorage.getItem(key); }
       const next = window.location.hash || '#/';
       window.close();
-      return bootApp({ ...options, hash: next, storage: saved, seenTour: false, seenSettingsHint: false, seenGift: false, offline: !onLine });
+      return bootApp({ ...options, hash: next, storage: saved, session: {}, seenTour: false, seenSettingsHint: false, seenGift: false, offline: !onLine });
     },
     $: (selector) => window.document.querySelector(selector),
     $$: (selector) => Array.from(window.document.querySelectorAll(selector)),
