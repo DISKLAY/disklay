@@ -3299,6 +3299,8 @@ html[data-navigation="new"] .primary-nav a.is-active {
   color: var(--primary); background: var(--primary-soft);
 }
 html[data-navigation="new"] #mainNav,
+html[data-navigation="new"] .topbar-settings,
+html[data-navigation="new"] .topbar-profile,
 html[data-navigation="new"] #courseSidebar,
 html[data-navigation="new"] #courseBackdrop,
 html[data-navigation="new"] .context-nav,
