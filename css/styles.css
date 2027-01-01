@@ -3305,6 +3305,9 @@ html[data-navigation="new"] #courseSidebar,
 html[data-navigation="new"] #courseBackdrop,
 html[data-navigation="new"] .context-nav,
 html[data-navigation="new"] #primarySidebar { display: none !important; }
+/* Админ-панель сохраняет собственную навигацию и в новом пользовательском режиме. */
+html[data-navigation="new"] body[data-subject="admin"] #courseSidebar { display: block !important; }
+
 html[data-navigation="new"] .app-layout { display: block; }
 html[data-navigation="new"] .content-shell { width: 100%; max-width: 1280px; margin: 0 auto; }
 html[data-navigation="new"] .main { max-width: 1240px; padding: 28px clamp(16px, 3vw, 36px) 48px; }
