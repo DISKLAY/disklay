@@ -790,7 +790,9 @@
     const hash = parseHash();
     const theoryRoute = isTheoryRoute(hash);
     const study = trainingRoute(hash) || theoryRoute || hash.name === 'histology';
+    const histologyProgress = hash.name === 'histology' && hash.params.section === 'stats';
     const mainActive = hash.name === 'dashboard' ? 'dashboard'
+      : histologyProgress ? 'progress'
       : study ? 'study'
       : ['stats', 'rewards', 'portfolio'].includes(hash.name) ? 'progress'
       : hash.name === 'teachers' ? 'community'
