@@ -155,10 +155,24 @@
         </svg>
       </button>
 
-      <a class="topbar-profile" id="topbarProfile" href="#/profile" aria-label="Открыть профиль" title="Профиль">
-        <svg class="topbar-profile__placeholder" id="topbarProfilePlaceholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.6-4 3.1-6 7.5-6s6.9 2 7.5 6"/></svg>
-        <img id="topbarProfilePhoto" alt="" hidden>
-      </a>
+      <div class="topbar-profile-wrap" id="topbarProfileWrap">
+        <a class="topbar-profile" id="topbarProfile" href="#/profile" aria-label="Открыть профиль" title="Профиль">
+          <svg class="topbar-profile__placeholder" id="topbarProfilePlaceholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.6-4 3.1-6 7.5-6s6.9 2 7.5 6"/></svg>
+          <img id="topbarProfilePhoto" alt="" hidden>
+        </a>
+        <span class="topbar-profile__unread" id="topbarProfileUnread" aria-label="Есть непрочитанная обратная связь" hidden></span>
+        <button class="topbar-profile__chevron" id="topbarProfileMenuToggle" type="button" aria-label="Открыть меню профиля" aria-haspopup="true" aria-expanded="false" aria-controls="topbarProfileMenu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <nav class="topbar-profile-menu" id="topbarProfileMenu" aria-label="Разделы профиля" hidden>
+          <a href="#/profile">Профиль</a>
+          <a href="#/settings">Настройки</a>
+          <a href="#/settings?section=data">Данные</a>
+          <a href="#/community">Сообщество</a>
+          <button type="button" data-feedback="general">Обратная связь</button>
+          <a href="#/admin" data-profile-admin hidden>Админ-панель</a>
+        </nav>
+      </div>
     </div>
     <div class="garland" data-garland data-garland-mode="slow-blink">
       <button type="button" class="garland__switch" aria-label="Гирлянда: режим медленное мигание"><svg viewBox="0 0 22 13" aria-hidden="true" focusable="false"><rect x=".5" y=".5" width="21" height="12" rx="3.2" fill="#18191b" stroke="#050505"/><path d="M3.4 1.6H18.6" stroke="#fff" stroke-opacity=".08" stroke-linecap="round"/><circle cx="11" cy="6.5" r="2.5" fill="#262729" stroke="#8d9096" stroke-width=".7"/></svg></button>
