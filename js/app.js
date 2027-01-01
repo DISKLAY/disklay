@@ -340,7 +340,7 @@
   // Экраны вне предмета: предмет для ссылок остаётся прежним.
   const NEUTRAL_ROUTES = ['profile', 'settings', 'community', 'teachers', 'rewards', 'key', 'admin'];
   function routeSubject(route, viewName) {
-    if (viewName === 'histology') return 'histology';
+    if (viewName === 'histology' || route.name === 'histology') return 'histology';
     if (route.name === 'study' || route.name === 'progress') return route.params.subject === 'histology' ? 'histology' : 'anatomy';
     if (!ROUTES[route.name] || NEUTRAL_ROUTES.includes(route.name)) return null;
     return 'anatomy';
@@ -360,7 +360,7 @@
     if (name === 'study') return 'study';
     if (name === 'histology') return ['stats', 'errors'].includes(route.params.section) ? 'progress' : 'study';
     if (['progress', 'stats', 'rewards', 'portfolio'].includes(name)) return 'progress';
-    if (name === 'community' || name === 'teachers') return 'community';
+    if (name === 'community' || name === 'teachers' || name === 'rating') return 'community';
     if (['profile', 'settings', 'key'].includes(name)) return 'profile';
     if (isTheoryRoute(route) || trainingRoute(route)) return 'study';
     return null;
@@ -445,7 +445,7 @@
     const page = document.getElementById('contextPage');
     const histologySubject = subjectName ? subjectName === 'histology' : histology;
     updateContextBase(route, histologySubject);
-    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель', study:'Учёба', progress:'Мой прогресс', community:'Сообщество'};
+    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rating:'Общий рейтинг', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель', study:'Учёба', progress:'Мой прогресс', community:'Сообщество'};
     const histologyLabels = {setup:'Препараты', atlas:'Атлас', structures:'Структуры', theory:'Тесты по теории', errors:'Ошибки', stats:'Статистика'};
     if (route.name === 'admin') {
       const section = AT.admin && (AT.admin.get(route.params.section) || AT.admin.list()[0]);
@@ -505,7 +505,7 @@
      после выбора — туда, куда шёл (#/tests?next=train|skills). Тот, кто уже
      занимался на базе по умолчанию, считается выбравшим её. */
   const BASE_KEY = 'anatomy-colloquium-selected';
-  const NEXT_ROUTES = { train: '#/train', skills: '#/anatomy-skills' };
+  const NEXT_ROUTES = { train: '#/train', skills: '#/anatomy-skills', study: '#/study' };
   AT.nextRoute = key => NEXT_ROUTES[key] || null;
   AT.baseChosen = function () {
     try { if (localStorage.getItem(BASE_KEY)) return true; } catch (e) { return true; }
@@ -579,6 +579,12 @@
   }
   function trainingNav(route) {
     const nav = document.createElement('nav');
+    if (newNavigation()) {
+      nav.className = 'training-back-nav';
+      nav.setAttribute('aria-label', 'Вернуться к разделу Учёба');
+      nav.innerHTML = '<a href="#/study"><span aria-hidden="true">←</span> Назад к учёбе</a>';
+      return nav;
+    }
     nav.className = 'anatomy-training-nav';
     nav.setAttribute('aria-label', 'Разделы тренировки по анатомии');
     nav.innerHTML = trainingSections().map(section => {
@@ -667,18 +673,24 @@
       return false;
     }
 
-    const viewName = ROUTES[route.name] || 'notFound';
+    let viewName = ROUTES[route.name] || 'notFound';
+    // В новой навигации корень гистологии — её стартовый экран с выбором режима.
+    if (newNavigation() && route.name === 'histology' && !route.params.section) {
+      viewName = 'studyHub';
+      route.params.subject = 'histology';
+    }
     if (viewName !== 'histology' && AT.views.histology && AT.views.histology.onLeave) AT.views.histology.onLeave();
     const histologyView = viewName === 'histology';
     const subject = routeSubject(route, viewName);
+    const histologySubject = subject === 'histology';
     if (subject) lastSubject = subject;
     // В новой навигации общие экраны (профиль, сообщество…) остаются в предмете,
     // с которым работали; в прежней всё, кроме гистологии, — анатомия.
-    const shownSubject = newNavigation() && viewName !== 'admin' ? (subject || lastSubject) : (histologyView ? 'histology' : 'anatomy');
-    syncSubject(shownSubject === 'histology', histologyView ? (route.params.section || 'setup') : null, viewName === 'admin');
+    const shownSubject = newNavigation() && viewName !== 'admin' ? (subject || lastSubject) : (histologySubject ? 'histology' : 'anatomy');
+    syncSubject(histologySubject, histologyView ? (route.params.section || 'setup') : null, viewName === 'admin');
     syncAdminAccess();
-    updateMobileNav(route, histologyView);
-    updateContext(route, histologyView, shownSubject);
+    updateMobileNav(route, histologySubject);
+    updateContext(route, histologySubject, shownSubject);
 
     const guard = materialGuard(route);
     if (guard) {
@@ -840,7 +852,7 @@
         console.error(err);
       }
     }
-    document.title = viewName === 'histology' ? 'Гистология · Medzo' : viewName === 'admin' ? (result.title || 'Админ-панель') + ' · Medzo' : (result.title || 'Тренажёр') + ' · Анатомия — ' + (AT.colloquium.kind === 'credit' ? 'зачёт' : 'коллоквиум') + ' · Medzo';
+    document.title = subject === 'histology' ? (result.title || 'Гистология') + ' · Medzo' : viewName === 'admin' ? (result.title || 'Админ-панель') + ' · Medzo' : (result.title || 'Тренажёр') + ' · Анатомия — ' + (AT.colloquium.kind === 'credit' ? 'зачёт' : 'коллоквиум') + ' · Medzo';
     compactButtons(root);
     updateNav(route.name);
     ui.newYearGift(route.name);
