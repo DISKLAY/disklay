@@ -22,8 +22,18 @@ function backend({ submitResult = 41, telegramOk = true, rows = [], liveSessions
     if (url.startsWith('https://api.telegram.org/')) return telegramOk ? json({ ok: true, result: {} }) : json({ ok: false }, 403);
     if (url.includes('/rpc/medzo_feedback_submit')) return json(submitResult);
     if (url.includes('medzo_study_sessions')) return json(liveSessions ? [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] : []);
+    if (url.includes('medzo_feedback?select=id&status=eq.new&read_at=is.null')) return json(rows.filter(row => row.status === 'new' && !row.read_at).slice(0, 1));
     if (url.includes('medzo_feedback?select=')) return json(rows);
-    if (url.includes('medzo_feedback?id=eq.') && options.method === 'PATCH') return json(body.status === undefined ? [{}] : rows.length ? [rows[0]] : []);
+    if (url.includes('medzo_feedback?id=in.') && options.method === 'PATCH') {
+      const ids = (url.match(/id=in\.\(([^)]+)\)/) || [,''])[1].split(',').map(Number);
+      const updated = rows.filter(row => ids.includes(row.id) && row.status === 'new' && !row.read_at);
+      updated.forEach(row => { row.read_at = body.read_at; });
+      return json(updated);
+    }
+    if (url.includes('medzo_feedback?id=eq.') && options.method === 'PATCH') {
+      if (body.status !== undefined && rows.length) Object.assign(rows[0], body);
+      return json(body.status === undefined ? [{}] : rows.length ? [rows[0]] : []);
+    }
     return json({ message: 'unexpected' }, 500);
   };
   return { calls, fetchFn };
@@ -144,7 +154,7 @@ test('текст сообщения нормализуется: пробелы �
 });
 
 test('list и resolve доступны только разработчику и не раскрывают Telegram ID', async () => {
-  const rows = [{ id: 3, created_at: '2026-12-05T10:00:00Z', kind: 'bug', message: 'Не грузится', context: {}, user_id: '5550001', status: 'new', notified_at: null, resolved_at: null },
+  const rows = [{ id: 3, created_at: '2026-12-05T10:00:00Z', kind: 'bug', message: 'Не грузится', context: {}, user_id: '5550001', status: 'new', notified_at: null, resolved_at: null, read_at: null },
     { id: 2, created_at: '2026-12-05T09:00:00Z', kind: 'idea', message: 'Идея', context: {}, user_id: null, status: 'new', notified_at: null, resolved_at: null }];
   const b = backend({ rows });
   const handler = Feedback.createHandler(env(), b.fetchFn);
@@ -161,12 +171,23 @@ test('list и resolve доступны только разработчику и 
   assert.ok(!b.calls.filter((c) => c.url.includes('medzo_feedback?select=')).pop().url.includes('status=eq'));
   assert.equal((await handler(request({ action: 'list', status: 'drop' }, { auth: dev }))).status, 400);
 
+  const unread = await handler(request({ action: 'unread' }, { auth: dev }));
+  assert.deepEqual(await unread.json(), { unread: true });
+  assert.match(b.calls.find(c => c.url.includes('read_at=is.null') && c.method !== 'PATCH').url, /status=eq\.new&read_at=is\.null/);
+  const marked = await handler(request({ action: 'mark-read', ids: [3] }, { auth: dev }));
+  assert.deepEqual(await marked.json(), { ok: true, count: 1 });
+  assert.ok(rows[0].read_at);
+  assert.deepEqual(await (await handler(request({ action: 'unread' }, { auth: dev }))).json(), { unread: false });
+  assert.equal((await handler(request({ action: 'mark-read', ids: ['3'] }, { auth: dev }))).status, 400);
+  assert.equal((await handler(request({ action: 'unread' }))).status, 401);
+
   const done = await handler(request({ action: 'resolve', id: 3, status: 'done' }, { auth: dev }));
   assert.equal(done.status, 200);
   const patch = b.calls.filter((c) => c.method === 'PATCH').pop();
   assert.match(patch.url, /medzo_feedback\?id=eq\.3$/);
   assert.equal(patch.body.status, 'done');
   assert.equal(patch.body.resolved_by, '777');
+  assert.ok(patch.body.read_at, 'решение сообщения также помечает его прочитанным');
   assert.equal((await handler(request({ action: 'resolve', id: '3 or 1=1', status: 'done' }, { auth: dev }))).status, 400);
   assert.equal((await handler(request({ action: 'resolve', id: 3, status: 'deleted' }, { auth: dev }))).status, 400);
   const empty = Feedback.createHandler(env(), backend({ rows: [] }).fetchFn);
