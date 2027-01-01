@@ -234,6 +234,18 @@
 
   function act(kind, action) {
     const t = now();
+    if (action === 'close') {
+      if (kind === 'offer') state.offer = 'declined';
+      else if (kind === 'notice') state.notice = 'seen';
+      else if (kind === 'restore') state.restore = 'done';
+      else if (kind === 'feedback') {
+        state.feedback.status = state.feedback.shown >= FEEDBACK_MAX_SHOWS ? 'dismissed' : 'snoozed';
+        state.feedback.snoozeUntil = t + FEEDBACK_SNOOZE_DAYS * DAY;
+      }
+      write();
+      shownKind = '';
+      return;
+    }
     if (kind === 'offer') {
       if (action === 'try') setMode('new', 'offer');
       else if (action === 'decline') { state.offer = 'declined'; write(); }
@@ -291,7 +303,7 @@
     host.innerHTML = p ? '<div class="nav-prompt__copy"><strong id="navigationPromptTitle">' + esc(p.title) + '</strong><span>' + esc(p.text) + '</span></div>' +
       '<div class="nav-prompt__actions">' + p.actions.map((a) =>
         '<button type="button" class="btn btn--sm ' + (a.primary ? 'btn--primary' : 'btn--ghost') + '" data-nav-prompt="' + esc(p.kind) + '" data-nav-action="' + esc(a.id) + '">' + esc(a.label) + '</button>'
-      ).join('') + '</div>' : '';
+      ).join('') + '<button type="button" class="nav-prompt__close" data-nav-prompt="' + esc(p.kind) + '" data-nav-action="close" aria-label="Закрыть сообщение" title="Закрыть">×</button></div>' : '';
     if (p) host.setAttribute('aria-labelledby', 'navigationPromptTitle'); else host.removeAttribute('aria-labelledby');
     return p;
   }
