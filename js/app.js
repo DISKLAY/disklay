@@ -76,6 +76,7 @@
     study: 'studyHub',
     progress: 'progressHub',
     community: 'communityHub',
+    rating: 'ratingHub',
   };
 
   // Тяжёлые разделы подключают свои скрипты и стили по требованию.
@@ -338,7 +339,7 @@
   const newNavigation = () => !!(window.MedzoNav && window.MedzoNav.isNew());
   let lastSubject = 'anatomy';
   // Экраны вне предмета: предмет для ссылок остаётся прежним.
-  const NEUTRAL_ROUTES = ['profile', 'settings', 'community', 'teachers', 'rewards', 'key', 'admin'];
+  const NEUTRAL_ROUTES = ['profile', 'settings', 'community', 'rating', 'teachers', 'rewards', 'key', 'admin'];
   function routeSubject(route, viewName) {
     if (viewName === 'histology' || route.name === 'histology') return 'histology';
     if (route.name === 'study' || route.name === 'progress') return route.params.subject === 'histology' ? 'histology' : 'anatomy';
@@ -661,6 +662,10 @@
     lastRenderedHash = location.hash;
     const route = parseHash();
     currentRoute = route;
+    if (newNavigation() && route.name === 'stats' && route.params.rating === '1') {
+      location.replace('#/rating');
+      return false;
+    }
     // Отдельной страницы «Ошибки» больше нет: старые ссылки и закладки ведут
     // в «Тесты» с «Умной очередью» — ошибки в ней идут первыми.
     if (route.name === 'mistakes') {
