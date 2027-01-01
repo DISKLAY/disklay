@@ -3380,3 +3380,16 @@ html[data-navigation="new"] .nav-prompt__copy span { font-size: .78rem; }
   }
   html[data-navigation="new"] .nav-prompt__close { width: 28px; min-width: 28px; height: 28px; }
 }
+
+@media (max-width: 420px) {
+  .panel, .panel__block, .favorites-filter { min-width: 0; max-width: 100%; }
+  .favorites-filter { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .favorites-filter .switch {
+    width: 100%; min-width: 0; max-width: 100%; flex: 1 1 auto;
+    margin: 0; justify-content: flex-start; white-space: normal;
+  }
+  .favorites-filter .switch__label {
+    min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  }
+  .favorites-filter__hint { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+}
