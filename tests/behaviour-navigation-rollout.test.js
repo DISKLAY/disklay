@@ -27,7 +27,7 @@ test('существующая установка видит прежнюю на
   try {
     assert.equal(app.document.documentElement.dataset.navigation, 'legacy');
     assert.ok(visible(app, '#anatomySidebar [data-sidebar-route="portfolio"]').length, 'прежнее меню на месте');
-    assert.equal(app.$('#primarySidebar').hidden, true);
+    assert.equal(app.$('#primarySidebar'), null, 'старая боковая реализация новой навигации удалена');
     assert.deepEqual(mobile(app), ['home', 'tests', 'theory', 'stats']);
     const prompt = app.$('#navigationPrompt');
     assert.equal(prompt.hidden, false);
@@ -61,7 +61,7 @@ test('«Попробовать» сразу включает новую нави
     assert.equal(app.reloadRequested, false);
     assert.equal(app.document.documentElement.dataset.navigation, 'new');
     assert.equal(app.$('#anatomySidebar').hidden, true);
-    assert.deepEqual(visible(app, '#primarySidebar a').map((a) => a.dataset.primaryRoute), ['dashboard', 'study', 'progress', 'community', 'profile']);
+    assert.deepEqual(visible(app, '#primaryNav a').map((a) => a.dataset.primaryRoute), ['dashboard', 'study', 'progress', 'community', 'profile']);
     assert.deepEqual(mobile(app), ['home', 'study', 'progress', 'profile']);
     assert.equal(primaryActive(app), 'progress', 'статистика — в «Моём прогрессе»');
     assert.equal(app.$('#navigationPrompt').hidden, true);
@@ -94,6 +94,7 @@ test('новая навигация: активный раздел на кажд
       ['#/theory', 'study', 'study'],
       ['#/anatomy-tickets', 'study', 'study'],
       ['#/stats', 'progress', 'progress'],
+      ['#/rating', 'community', 'profile'],
       ['#/rewards', 'progress', 'progress'],
       ['#/portfolio', 'progress', 'progress'],
       ['#/teachers', 'community', 'profile'],
@@ -106,6 +107,19 @@ test('новая навигация: активный раздел на кажд
       assert.equal(mobileActive(app), phone, hash);
       assert.equal(app.$$('[data-primary-route][aria-current="page"]').length, 1, hash + ': один активный пункт');
     }
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('новая навигация убирает боковую панель и заменяет ленту тренировки одной кнопкой назад', async () => {
+  const app = await bootApp({ hash: '#/train', navigation: 'new' });
+  try {
+    assert.equal(app.$('#primaryNav').hidden, false, 'основная навигация в шапке');
+    assert.equal(app.$('#primarySidebar'), null, 'второй копии навигации нет');
+    assert.equal(app.$('#courseSidebar').hidden, false, 'старая панель не управляет новым меню'); 
+    assert.equal(app.$('.anatomy-training-nav'), null, 'старая лента режимов удалена с экрана');
+    assert.equal(app.$('.training-back-nav a').getAttribute('href'), '#/study');
+    assert.match(app.text('.training-back-nav'), /Назад к учёбе/);
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
