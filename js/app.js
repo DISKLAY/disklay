@@ -23,8 +23,7 @@
   }
   if (profileMenuToggle && profileMenu && profileWrap) {
     profileMenuToggle.addEventListener('click', () => {
-      // On phones the chevron is deliberately only a visual cue; tapping the
-      // avatar itself opens the profile page.
+      // On phones the chevron navigates to Profile instead of opening a dropdown.
       if (!desktopProfileMenu()) {
         window.location.hash = '#/profile';
         return;
@@ -963,7 +962,10 @@
       profileWrap.classList.toggle('is-new-nav', newNavigation());
       if (!newNavigation()) closeProfileMenu();
     }
-    if (profileMenuToggle) profileMenuToggle.setAttribute('aria-label', desktopProfileMenu() ? 'Открыть меню профиля' : 'Открыть профиль');
+    if (profileMenuToggle) {
+      profileMenuToggle.setAttribute('aria-label', desktopProfileMenu() ? 'Открыть меню профиля' : 'Открыть профиль');
+      profileMenuToggle.setAttribute('aria-haspopup', desktopProfileMenu() ? 'true' : 'false');
+    }
     updateProfileAdminLink();
     const profile = document.getElementById('topbarProfile');
     if (profile) {
