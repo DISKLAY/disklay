@@ -20,8 +20,12 @@ test('«Сообщество»: отзывы, рейтинг и обратная
     app.click('[data-hub-card="feedback"]');
     await app.waitFor(() => app.$('.feedback-modal form'), { message: 'форма обратной связи' });
     app.click('.feedback-modal [data-feedback-close]');
+    await app.go('#/rating');
+    assert.ok(app.$('[data-leaderboard]'), 'рейтинг на отдельной странице');
+    await app.go('#/stats');
+    assert.equal(app.$('[data-leaderboard]'), null, 'личная статистика не содержит общего рейтинга');
     await app.go('#/stats?rating=1');
-    assert.ok(app.$('[data-leaderboard]'), 'рейтинг на месте');
+    assert.equal(app.window.location.hash, '#/rating', 'старые ссылки рейтинга перенаправляются');
     await app.go('#/community');
     app.click('[data-hub-card="teachers"]');
     await app.waitFor(() => app.$('.tr-view'), { message: 'отзывы' });
