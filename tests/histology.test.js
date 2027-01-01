@@ -219,7 +219,7 @@ test('тест по одному препарату, восстановлени�
 test('гистологические ссылки доступны из меню и поддерживают историю и активную тренировку',()=>{
   const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),view=fs.readFileSync(path.join(ROOT,'js/views-histology.js'),'utf8'),drawer=fs.readFileSync(path.join(ROOT,'js/course-drawer.js'),'utf8');
   for(const section of ['setup','atlas','structures','theory','errors','stats'])assert.ok(html.includes(`data-histo-sidebar="${section}"`));
-  const app=fs.readFileSync(path.join(ROOT,'js/app.js'),'utf8');assert.match(app,/histology: \[\s*\{ key: 'setup'[^\]]*key: 'atlas'[^\]]*key: 'structures'[^\]]*key: 'theory'[^\]]*\]/,'нижняя панель: препараты, атлас, структуры, тесты');assert.match(view,/lastSectionHash/);assert.match(view,/histology\.openSection/);assert.match(drawer,/histology\.openSection/);
+  const app=fs.readFileSync(path.join(ROOT,'js/app.js'),'utf8');assert.match(app,/histology: \[\s*\{ key: 'home'[^\]]*key: 'study'[^\]]*key: 'progress'[^\]]*key: 'profile'[^\]]*\]/,'мобильная панель гистологии: Главная, Учёба, Прогресс, Профиль');assert.match(view,/lastSectionHash/);assert.match(view,/histology\.openSection/);assert.match(drawer,/histology\.openSection/);
   assert.match(view,/data-atlas-group/);assert.match(view,/theory-filter-slide/);assert.match(view,/Замечание к источнику/);
 });
 
