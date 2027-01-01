@@ -250,7 +250,7 @@
       try { items = ((await devCall({ action: 'list', status }, fetchFn)) || {}).items || []; state = 'ready'; }
       catch (error) { items = []; state = 'error'; note = error.status === 403 ? 'Нет прав разработчика.' : error.status === 401 ? 'Войдите заново, чтобы видеть сообщения.' : 'Не удалось загрузить сообщения.'; }
       render();
-      if (state === 'ready' && (status === 'new' || status === 'all')) {
+      if (state === 'ready' && status === 'new') {
         publishUnread(items.some((item) => item && item.status === 'new'));
       }
     }
@@ -270,9 +270,8 @@
         items = status === 'all' ? items.map((i) => (i.id === Number(resolve.dataset.inboxResolve) ? { ...i, status: resolve.dataset.next } : i)) : items.filter((i) => i.id !== Number(resolve.dataset.inboxResolve));
         note = '';
         if (resolve.dataset.next === 'new') publishUnread(true);
-        else if (status === 'new' || status === 'all') {
-          publishUnread(items.some((item) => item && item.status === 'new'));
-        }
+        else if (status === 'new') publishUnread(items.some((item) => item && item.status === 'new'));
+        else if (status === 'all') refreshUnread(fetchFn, true);
       } catch (_) { note = 'Не удалось изменить статус.'; resolve.disabled = false; }
       render();
     });
@@ -285,7 +284,7 @@
   function publishUnread(unread) {
     try { root.dispatchEvent(new root.CustomEvent('medzo-feedback-unread', { detail: { unread: !!unread } })); } catch (_) { /* старый браузер */ }
   }
-  async function refreshUnread(fetchFn) {
+  async function refreshUnread(fetchFn, force) {
     const sync = root.MedzoStudySync;
     if (!sync || !sync.isDev || !sync.isDev()) {
       unreadRequest++;
@@ -293,7 +292,7 @@
       publishUnread(false);
       return false;
     }
-    if (unreadRefresh) return unreadRefresh;
+    if (unreadRefresh && !force) return unreadRefresh;
     const requestId = ++unreadRequest;
     const request = devCall({ action: 'list', status: 'new' }, fetchFn)
       .then((data) => {
