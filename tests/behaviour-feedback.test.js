@@ -134,7 +134,8 @@ test('админ-панель → «Обратная связь»: входящ�
     'medzo-myology-sync': () => ({ revision: 0, snapshot: { schema: 1, skills: {}, questions: {} } }),
   } });
   try {
-    await app.waitFor(() => app.$$('.feedback-inbox__item').length === 2, { message: 'два сообщения' });
+    await app.waitFor(() => app.$('.feedback-inbox__item').length === 2, { message: 'два сообщения' });
+    await app.waitFor(() => app.$('#topbarProfileUnread') && !app.$('#topbarProfileUnread').hidden, { message: 'красная точка у профиля для непрочитанных отзывов' });
     const first = app.$('.feedback-inbox__item');
     assert.match(first.textContent, /№ 12 · база 1/);
     assert.match(first.textContent, /вход через Telegram/);
