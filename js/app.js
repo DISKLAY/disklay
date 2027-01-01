@@ -623,10 +623,17 @@
 
     // Параметры тренировки остаются в адресе: ссылками с темой и избранным
     // можно делиться, и они переживают перезагрузку страницы.
-    const urlScope = ['favorites', 'due', 'smart'].includes(route.params.scope) ? route.params.scope : '';
-    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || urlScope)) {
+    // Старые ссылки на отдельный режим «Избранные» переводим в обычную очередь
+    // с включённым независимым фильтром, чтобы не оставлять режим без активной карточки.
+    const legacyFavoritesScope = route.params.scope === 'favorites';
+    const urlScope = ['due', 'smart'].includes(route.params.scope) ? route.params.scope : legacyFavoritesScope ? 'all' : '';
+    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || urlScope || legacyFavoritesScope)) {
       if (route.params.topic) AT.setup.train.topics = route.params.topic === 'all' ? ['all'] : [route.params.topic];
       if (urlScope) AT.setup.train.scope = urlScope;
+      if (legacyFavoritesScope) {
+        AT.setup.train.favoritesOnly = true;
+        try { localStorage.setItem('medzo-train-favorites-only-v1', '1'); } catch (e) { /* фильтр останется активен до перезагрузки */ }
+      }
       // Повторение на сегодня и работа над ошибками — по всем темам базы.
       if ((urlScope === 'due' || urlScope === 'smart') && !route.params.topic) AT.setup.train.topics = ['all'];
       // «Ещё порция» сверх дневной (#/train?scope=due&more=1).
