@@ -615,7 +615,7 @@
   }
 
   views.settings = function () {
-    if (/[?&]section=key(?:&|$)/.test(location.hash)) uiState.keySectionOpen = true;
+    if (/[?&]section=key(?:&|$)/.test(window.location.hash)) uiState.keySectionOpen = true;
     const settings = AT.getState().settings;
     const theme = AT.ui.getThemePref();
 
