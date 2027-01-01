@@ -59,19 +59,38 @@
 
   function scopeCards(selected) {
     const items = [
-      { id: 'due', title: 'На сегодня', text: 'Интервальное повторение: то, что пора вспомнить', icon: 'clock' },
-      { id: 'smart', title: 'Умная очередь', text: 'Ошибки, затем «пора повторить» и новые', icon: 'sparkles' },
-      { id: 'favorites', title: 'Избранные', text: 'Отмеченные вопросы выбранных тем', icon: 'star' },
+      { id: 'due', title: 'На сегодня', text: 'Вопросы, которые пора повторить по графику', icon: 'clock',
+        info: 'Вопросы, которые пора повторить по графику интервального повторения. Чем лучше ты помнишь материал, тем реже он появляется.' },
+      { id: 'smart', title: 'Умная очередь', text: 'Ошибки, повторение, новые вопросы', icon: 'sparkles',
+        info: 'Сначала вопросы, на которые ты отвечал неправильно, затем вопросы, которые пора повторить, и новые вопросы.' },
       { id: 'unseen', title: 'Новые', text: 'Те, что вы ещё не открывали', icon: 'book' },
       { id: 'all', title: 'Все подряд', text: 'Перемешать весь выбранный банк', icon: 'refresh' },
     ];
     return '<div class="choice-grid">' + items.map((it) =>
-      '<button type="button" class="choice' + (selected === it.id ? ' is-active' : '') +
+      '<div class="choice-wrap"><button type="button" class="choice' + (selected === it.id ? ' is-active' : '') +
       '" data-action="set-scope" data-scope="' + it.id + '">' +
       '<span class="choice__icon">' + icon(it.icon) + '</span>' +
       '<span class="choice__title">' + esc(it.title) + '</span>' +
-      '<span class="choice__text">' + esc(it.text) + '</span></button>'
+      '<span class="choice__text">' + esc(it.text) + '</span></button>' +
+      (it.info ? '<button type="button" class="choice__info" data-action="scope-info" data-scope-info="' + it.id +
+      '" aria-expanded="false" aria-label="Подробнее о режиме «' + esc(it.title) + '»" title="Подробнее о режиме">' + icon('info') + '</button>' +
+      '<p class="choice__note" data-scope-note="' + it.id + '" hidden>' + esc(it.info) + '</p>' : '') + '</div>'
     ).join('') + '</div>';
+  }
+
+  // Фильтр избранного независим от основного режима и сохраняется на устройстве.
+  const FAVORITES_ONLY_KEY = 'medzo-train-favorites-only-v1';
+  function favoritesOnlyOn() {
+    try { return localStorage.getItem(FAVORITES_ONLY_KEY) === '1'; } catch (e) { return false; }
+  }
+  function setFavoritesOnly(on) {
+    try { if (on) localStorage.setItem(FAVORITES_ONLY_KEY, '1'); else localStorage.removeItem(FAVORITES_ONLY_KEY); } catch (e) { /* без хранилища — до перезагрузки */ }
+    setup.train.favoritesOnly = !!on;
+  }
+  function favoritesOnlyToggle() {
+    return '<div class="favorites-filter"><label class="switch"><input type="checkbox" data-favorites-only' +
+      (favoritesOnlyOn() ? ' checked' : '') + '><span class="switch__track"><span class="switch__thumb"></span></span>' +
+      '<span class="switch__label">Только избранные</span></label><span class="favorites-filter__hint">Фильтрует выбранный режим</span></div>';
   }
 
   // Режим заучивания: выбор хранится только на этом устройстве.
@@ -102,8 +121,8 @@
 
   // «Ещё порция» повторения действует, пока выбран фильтр «На сегодня».
   const reviewExtra = (scope) => scope === 'due' && !!setup.train.extra;
-  function availableCount(topicIds, scope) {
-    return AT.pickQuestions({ topicIds, scope, limit: 0, extra: reviewExtra(scope) }).length;
+  function availableCount(topicIds, scope, favoritesOnly) {
+    return AT.pickQuestions({ topicIds, scope, limit: 0, extra: reviewExtra(scope), favoritesOnly: !!favoritesOnly }).length;
   }
 
   function courseLabel() {
@@ -451,7 +470,8 @@
 
   views.trainSetup = function () {
     const s = setup.train;
-    const available = availableCount(s.topics, s.scope);
+    if (typeof s.favoritesOnly !== 'boolean') s.favoritesOnly = favoritesOnlyOn();
+    const available = availableCount(s.topics, s.scope, s.favoritesOnly);
     const total = availableCount(s.topics, 'all');
 
     let html = '<div class="view">';
@@ -466,11 +486,12 @@
       utils.plural(total, 'вопрос', 'вопроса', 'вопросов') + '</p></div>' +
 
       '<div class="panel__block"><div class="panel__label">Что тренировать</div>' + scopeCards(s.scope) + '</div>' +
+      '<div class="panel__block">' + favoritesOnlyToggle() + '</div>' +
 
       '<div class="panel__block"><div class="panel__label">Сколько вопросов</div>' +
       limitPicker(s.limit, [10, 20, 30, 50, 0]) +
-      (!available && s.scope === 'due' ? dueEmptyHint(s) :
-      '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.scope === 'favorites' ? 'Нет избранных вопросов в выбранных темах. Отметьте вопрос звёздочкой во время тренировки или в разборе.' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p>') + '</div>' +
+      (!available && s.scope === 'due' && !s.favoritesOnly ? dueEmptyHint(s) :
+      '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.favoritesOnly ? 'Среди вопросов, подходящих под этот режим, нет избранных. Попробуйте другой режим или отключите фильтр.' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p>') + '</div>' +
 
       '<div class="panel__footer panel__footer--train">' + memorizeToggle() +
       '<button class="btn btn--primary btn--lg" data-action="start-train"' + (available ? '' : ' disabled') + '>' +
@@ -536,6 +557,8 @@
 
     const memorize = view.querySelector('[data-memorize]');
     if (memorize) memorize.addEventListener('change', () => setMemorize(memorize.checked));
+    const favoritesOnly = view.querySelector('[data-favorites-only]');
+    if (favoritesOnly) favoritesOnly.addEventListener('change', () => { setFavoritesOnly(favoritesOnly.checked); AT.rerender(); });
     const topicPicker = view.querySelector('[data-topic-picker]');
     if (topicPicker) topicPicker.addEventListener('toggle', () => { topicsOpen = topicPicker.open; });
     view.addEventListener('click', (e) => {
@@ -560,6 +583,13 @@
       } else if (action === 'set-limit') {
         setup.train.limit = parseInt(el.getAttribute('data-limit'), 10);
         AT.rerender();
+      } else if (action === 'scope-info') {
+        const scope = el.getAttribute('data-scope-info');
+        const note = view.querySelector('[data-scope-note="' + scope + '"]');
+        if (note) {
+          note.hidden = !note.hidden;
+          el.setAttribute('aria-expanded', String(!note.hidden));
+        }
       } else if (action === 'memorize-info') {
         const note = view.querySelector('#memorizeNote');
         note.hidden = !note.hidden;
@@ -588,6 +618,7 @@
       limit: s.limit || 0,
       shuffle: scope === 'all' || scope === 'favorites',
       extra: reviewExtra(scope),
+      favoritesOnly: !!s.favoritesOnly,
     });
     if (!ids.length) {
       toast('По этому фильтру нет вопросов', 'warn');
@@ -600,7 +631,7 @@
       scope,
       topicIds: s.topics,
       memorize,
-      label: (memorize ? 'Заучивание · ' : '') + (scope === 'favorites' ? 'Избранное · ' : scope === 'due' ? 'Повторение на сегодня · ' : '') + sessionLabel(s.topics),
+      label: (memorize ? 'Заучивание · ' : '') + (s.favoritesOnly ? 'Избранное · ' : '') + (scope === 'due' ? 'Повторение на сегодня · ' : '') + sessionLabel(s.topics),
     });
     AT.go('#/run');
   }
