@@ -222,7 +222,7 @@ test('«Главная» новой навигации: продолжение, 
     const links = app.$$('.dashboard-shortcuts a').map((a) => [a.dataset.shortcut, a.getAttribute('href')]);
     assert.deepEqual(links, [['study', '#/study'], ['progress', '#/progress'], ['community', '#/community']]);
     assert.equal(app.$('.view--dashboard .mode-grid'), null, 'сетка режимов — в «Учёбе»');
-    assert.ok(app.$('.hero a[href="#/tests"]'), 'кнопка «Тесты» осталась');
+    assert.ok(app.$('.hero a[href="#/study"]'), 'главная ведёт в хаб «Учёба»');
     assert.match(app.text('.session-list'), /Кости/, 'последние прохождения остались');
     assert.equal(app.$('[data-primary-route][aria-current="page"]').dataset.primaryRoute, 'dashboard');
     assert.equal(app.$('[data-mobile-nav][aria-current="page"]').dataset.mobileNav, 'home');
