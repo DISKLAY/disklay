@@ -118,7 +118,7 @@ test('новая навигация учитывает предмет: из ги
     assert.equal(primaryActive(app), 'study');
     assert.equal(mobileActive(app), 'study');
     assert.match(href('study'), /histology/);
-    assert.match(href('progress'), /histology\?section=stats/);
+    assert.equal(href('progress'), '#/progress?subject=histology');
     assert.equal(app.$('[data-histo-sidebar="atlas"]').getAttribute('aria-current'), 'page', 'разделы гистологии на месте');
     await app.go('#/histology?section=errors');
     assert.equal(primaryActive(app), 'progress');

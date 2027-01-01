@@ -134,7 +134,7 @@ test('без ошибок старая ссылка «Ошибки» не туп
   const app = await bootApp({ hash: '#/mistakes' });
   try {
     await app.waitFor(() => app.window.location.hash === '#/train?scope=smart' && app.$('[data-scope="smart"].is-active'), { message: '«Умная очередь»' });
-    assert.deepEqual(app.$$('[data-scope]').map((b) => b.dataset.scope), ['due', 'smart', 'favorites', 'unseen', 'all']);
+    assert.deepEqual(app.$$('[data-scope]').map((b) => b.dataset.scope), ['due', 'smart', 'unseen', 'all']);
     assert.equal(app.$('[data-action="start-train"]').disabled, false);
     assert.ok(!app.$$('.anatomy-training-nav a').some((a) => a.textContent === 'Ошибки'), 'вкладки «Ошибки» нет');
     await app.go('#/stats');

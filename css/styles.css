@@ -3258,3 +3258,8 @@ button.mode-card { width: 100%; font: inherit; text-align: left; color: inherit;
   .hub-base { flex-wrap: wrap; }
   .hub-base .btn { width: 100%; justify-content: center; }
 }
+
+/* «Только избранные» — фильтр поверх режима тренировки. */
+.favorites-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; }
+.favorites-filter .switch { margin-left: 0; }
+.favorites-filter__hint { color: var(--text-2); font-size: .8rem; }

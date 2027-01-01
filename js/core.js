@@ -761,6 +761,10 @@
       }
     }
 
+    // «Только избранные» — фильтр поверх любого режима: очередь, порция
+    // повторения и расписание считаются как обычно, остаются отмеченные.
+    if (opts.favoritesOnly) pool = pool.filter((q) => annotations.isFavorite(q.id));
+
     if (opts.shuffle) pool = utils.shuffle(pool);
 
     if (scope === 'smart' && !opts.shuffle) {

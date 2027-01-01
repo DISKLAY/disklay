@@ -74,6 +74,7 @@
     admin: 'admin',
     // Разделы новой навигации (js/views-hubs.js) — оглавления существующих экранов.
     study: 'studyHub',
+    progress: 'progressHub',
   };
 
   // Тяжёлые разделы подключают свои скрипты и стили по требованию.
@@ -339,14 +340,14 @@
   const NEUTRAL_ROUTES = ['profile', 'settings', 'community', 'teachers', 'rewards', 'key', 'admin'];
   function routeSubject(route, viewName) {
     if (viewName === 'histology') return 'histology';
-    if (route.name === 'study') return route.params.subject === 'histology' ? 'histology' : 'anatomy';
+    if (route.name === 'study' || route.name === 'progress') return route.params.subject === 'histology' ? 'histology' : 'anatomy';
     if (!ROUTES[route.name] || NEUTRAL_ROUTES.includes(route.name)) return null;
     return 'anatomy';
   }
   function primaryHref(section, subject) {
     const histology = subject === 'histology';
     if (section === 'study') return histology ? '#/study?subject=histology' : '#/study';
-    if (section === 'progress') return histology ? '#/histology?section=stats' : '#/stats';
+    if (section === 'progress') return histology ? '#/progress?subject=histology' : '#/progress';
     if (section === 'community') return '#/teachers';
     if (section === 'profile') return '#/profile';
     return '#/';
@@ -357,7 +358,7 @@
     if (name === 'dashboard') return 'dashboard';
     if (name === 'study') return 'study';
     if (name === 'histology') return ['stats', 'errors'].includes(route.params.section) ? 'progress' : 'study';
-    if (['stats', 'rewards', 'portfolio'].includes(name)) return 'progress';
+    if (['progress', 'stats', 'rewards', 'portfolio'].includes(name)) return 'progress';
     if (name === 'teachers') return 'community';
     if (['profile', 'settings', 'key'].includes(name)) return 'profile';
     if (isTheoryRoute(route) || trainingRoute(route)) return 'study';
@@ -443,7 +444,7 @@
     const page = document.getElementById('contextPage');
     const histologySubject = subjectName ? subjectName === 'histology' : histology;
     updateContextBase(route, histologySubject);
-    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель', study:'Учёба'};
+    const labels = {dashboard:'Главная', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель', study:'Учёба', progress:'Мой прогресс'};
     const histologyLabels = {setup:'Препараты', atlas:'Атлас', structures:'Структуры', theory:'Тесты по теории', errors:'Ошибки', stats:'Статистика'};
     if (route.name === 'admin') {
       const section = AT.admin && (AT.admin.get(route.params.section) || AT.admin.list()[0]);
@@ -689,10 +690,16 @@
 
     // Параметры тренировки остаются в адресе: ссылками с темой и избранным
     // можно делиться, и они переживают перезагрузку страницы.
-    const urlScope = ['favorites', 'due', 'smart'].includes(route.params.scope) ? route.params.scope : '';
-    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || urlScope)) {
+    // «Избранные» теперь фильтр, а не режим: старая ссылка ?scope=favorites
+    // открывает то же, что раньше, — все избранные выбранных тем вперемешку.
+    const urlScope = ['favorites', 'due', 'smart', 'unseen', 'all'].includes(route.params.scope) ? route.params.scope : '';
+    const urlFavorites = route.params.favorites === '1' || urlScope === 'favorites';
+    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || urlScope || route.params.favorites)) {
       if (route.params.topic) AT.setup.train.topics = route.params.topic === 'all' ? ['all'] : [route.params.topic];
-      if (urlScope) AT.setup.train.scope = urlScope;
+      if (urlScope) AT.setup.train.scope = urlScope === 'favorites' ? 'all' : urlScope;
+      // Ссылка с параметрами тренировки задаёт фильтр явно: «На сегодня» из
+      // «Моего прогресса» — по всем вопросам, «Избранные» — только по отмеченным.
+      AT.setup.train.favoritesOnly = urlFavorites;
       // Повторение на сегодня и работа над ошибками — по всем темам базы.
       if ((urlScope === 'due' || urlScope === 'smart') && !route.params.topic) AT.setup.train.topics = ['all'];
       // «Ещё порция» сверх дневной (#/train?scope=due&more=1).

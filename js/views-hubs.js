@@ -98,6 +98,54 @@
     ], 'Ошибки и статистика гистологии — в «Моём прогрессе». Данные анатомии и гистологии не смешиваются.');
   }
 
+  /* ----------------------------------------------------------- Мой прогресс */
+
+  // Счётчики — теми же функциями, что и тренировка: числа совпадают с экраном тестов.
+  const count = (opts) => AT.pickQuestions(Object.assign({ topicIds: ['all'], limit: 0 }, opts)).length;
+  const plural = (n, one, few, many) => n + ' ' + AT.utils.plural(n, one, few, many);
+
+  function anatomyProgress() {
+    const due = count({ scope: 'due' });
+    const mistakes = AT.analytics.mistakes().length;
+    const favorites = count({ scope: 'all', favoritesOnly: true });
+    const sessions = AT.getState().sessions.length;
+    const label = AT.baseShortLabel ? AT.baseShortLabel(AT.colloquium) : AT.colloquium.name;
+    return hubSection('Повторение', [
+      { id: 'due', title: 'На сегодня', text: 'Интервальное повторение: вопросы, которые пора вспомнить по расписанию.', icon: 'clock', href: '#/train?scope=due',
+        meta: due ? plural(due, 'вопрос', 'вопроса', 'вопросов') + ' на сегодня' : 'На сегодня всё повторено' },
+      { id: 'smart', title: 'Умная очередь', text: 'Учитывает ошибки: сначала вопросы, где вы ошиблись, затем те, что пора повторить, и новые.', icon: 'sparkles', tone: 'violet', href: '#/train?scope=smart',
+        meta: mistakes ? 'Ошибок в работе: ' + mistakes : 'Ошибок в работе нет' },
+      { id: 'favorites', title: 'Избранные', text: 'Тренировка только по отмеченным вопросам — фильтр «Только избранные» работает с любым режимом.', icon: 'star', tone: 'rose', href: '#/train?topic=all&scope=all&favorites=1',
+        meta: favorites ? plural(favorites, 'вопрос', 'вопроса', 'вопросов') + ' в избранном' : 'Пока нет отмеченных вопросов' }
+    ], 'По базе «' + esc(label) + '». Ошибки отрабатываются в «Умной очереди» — отдельной страницы ошибок нет.') +
+    hubSection('Итоги', [
+      { id: 'stats', title: 'Статистика и история', text: 'Прогресс по темам, последние прохождения и общий рейтинг.', icon: 'stats', tone: 'teal', href: '#/stats',
+        meta: sessions ? plural(sessions, 'тренировка', 'тренировки', 'тренировок') + ' в истории' : '' },
+      rewardsCard()
+    ]);
+  }
+  function rewardsCard() {
+    return { id: 'rewards', title: 'Награды и оформление', text: 'Достижения, общий кошелёк и оформления.', icon: 'sparkles', tone: 'primary', href: '#/rewards',
+      meta: AT.game ? 'Кошелёк: ' + AT.game.walletBalance() : '' };
+  }
+  function histologyProgress() {
+    return hubSection('Гистология', [
+      { id: 'histo-stats', title: 'Статистика', text: 'Ответы, точность и прогресс по препаратам, структурам и теории.', icon: 'stats', tone: 'teal', href: '#/histology?section=stats' },
+      { id: 'histo-errors', title: 'Ошибки', text: 'Задания, в которых вы ошиблись, — для повторения.', icon: 'mistakes', tone: 'rose', href: '#/histology?section=errors' },
+      rewardsCard()
+    ], 'Статистика и ошибки гистологии хранятся отдельно от анатомии.');
+  }
+
+  views.progressHub = function (params) {
+    const subject = subjectOf(params);
+    const html = '<div class="view view--hub">' +
+      hubHead('Мой прогресс', subject === 'histology' ? 'Статистика и ошибки по гистологии.' : 'Повторение, статистика и награды.') +
+      subjectTabs('progress', subject) +
+      (subject === 'histology' ? histologyProgress() : anatomyProgress()) +
+      '</div>';
+    return { title: 'Мой прогресс', html };
+  };
+
   views.studyHub = function (params) {
     const subject = subjectOf(params);
     const html = '<div class="view view--hub">' +

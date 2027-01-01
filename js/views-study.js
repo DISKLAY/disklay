@@ -15,7 +15,9 @@
   /* -------------------------------------------------------- setup-состояние */
 
   const setup = (AT.setup = AT.setup || {
-    train: { topics: ['all'], scope: 'smart', limit: 20 },
+    // favoritesOnly — фильтр «Только избранные»: до перезагрузки страницы,
+    // ссылки с параметрами тренировки задают его явно (см. js/app.js).
+    train: { topics: ['all'], scope: 'smart', limit: 20, favoritesOnly: false },
   });
 
   function examFormatText() {
@@ -61,7 +63,6 @@
     const items = [
       { id: 'due', title: 'На сегодня', text: 'Интервальное повторение: то, что пора вспомнить', icon: 'clock' },
       { id: 'smart', title: 'Умная очередь', text: 'Ошибки, затем «пора повторить» и новые', icon: 'sparkles' },
-      { id: 'favorites', title: 'Избранные', text: 'Отмеченные вопросы выбранных тем', icon: 'star' },
       { id: 'unseen', title: 'Новые', text: 'Те, что вы ещё не открывали', icon: 'book' },
       { id: 'all', title: 'Все подряд', text: 'Перемешать весь выбранный банк', icon: 'refresh' },
     ];
@@ -102,8 +103,23 @@
 
   // «Ещё порция» повторения действует, пока выбран фильтр «На сегодня».
   const reviewExtra = (scope) => scope === 'due' && !!setup.train.extra;
-  function availableCount(topicIds, scope) {
-    return AT.pickQuestions({ topicIds, scope, limit: 0, extra: reviewExtra(scope) }).length;
+  function availableCount(topicIds, scope, favoritesOnly) {
+    return AT.pickQuestions({ topicIds, scope, limit: 0, extra: reviewExtra(scope), favoritesOnly: !!favoritesOnly }).length;
+  }
+
+  /* «Только избранные» — не отдельный режим, а фильтр поверх любого из них:
+     «На сегодня» среди избранных, «Умная очередь» среди избранных и т. д. */
+  const SCOPE_TITLES = { due: 'На сегодня', smart: 'Умная очередь', unseen: 'Новые', all: 'Все подряд' };
+  function favoritesToggle(s, favorites) {
+    return '<div class="favorites-filter">' +
+      '<label class="switch"><input type="checkbox" data-favorites-only' + (s.favoritesOnly ? ' checked' : '') + '>' +
+      '<span class="switch__track"><span class="switch__thumb"></span></span><span class="switch__label">Только избранные</span></label>' +
+      '<span class="favorites-filter__hint">' + (favorites ? favorites + ' ' + utils.plural(favorites, 'избранный', 'избранных', 'избранных') + ' в выбранных темах' : 'В выбранных темах нет избранных') + ' · работает с любым режимом</span></div>';
+  }
+  function emptyFilterText(s, favorites) {
+    if (s.favoritesOnly && !favorites) return 'В выбранных темах нет избранных вопросов. Отметьте вопрос звёздочкой во время тренировки или в разборе — или отключите фильтр.';
+    if (s.favoritesOnly) return 'Среди избранных нет вопросов для режима «' + (SCOPE_TITLES[s.scope] || s.scope) + '». Выберите другой режим или отключите фильтр «Только избранные».';
+    return 'По этому фильтру пока нет вопросов — попробуйте другой режим';
   }
 
   function courseLabel() {
@@ -451,8 +467,9 @@
 
   views.trainSetup = function () {
     const s = setup.train;
-    const available = availableCount(s.topics, s.scope);
+    const available = availableCount(s.topics, s.scope, s.favoritesOnly);
     const total = availableCount(s.topics, 'all');
+    const favorites = availableCount(s.topics, 'all', true);
 
     let html = '<div class="view">';
     const active = AT.currentSession();
@@ -465,12 +482,12 @@
       '<p class="muted small">Выбрано: ' + esc(sessionLabel(s.topics)) + ' · ' + total + ' ' +
       utils.plural(total, 'вопрос', 'вопроса', 'вопросов') + '</p></div>' +
 
-      '<div class="panel__block"><div class="panel__label">Что тренировать</div>' + scopeCards(s.scope) + '</div>' +
+      '<div class="panel__block"><div class="panel__label">Что тренировать</div>' + scopeCards(s.scope) + favoritesToggle(s, favorites) + '</div>' +
 
       '<div class="panel__block"><div class="panel__label">Сколько вопросов</div>' +
       limitPicker(s.limit, [10, 20, 30, 50, 0]) +
-      (!available && s.scope === 'due' ? dueEmptyHint(s) :
-      '<p class="muted small">' + (available ? 'Доступно по текущему фильтру: ' + available : s.scope === 'favorites' ? 'Нет избранных вопросов в выбранных темах. Отметьте вопрос звёздочкой во время тренировки или в разборе.' : 'По этому фильтру пока нет вопросов — попробуйте другой режим') + '</p>') + '</div>' +
+      (!available && s.scope === 'due' && !s.favoritesOnly ? dueEmptyHint(s) :
+      '<p class="muted small" data-available role="status">' + (available ? 'Доступно по текущему фильтру: ' + available : emptyFilterText(s, favorites)) + '</p>') + '</div>' +
 
       '<div class="panel__footer panel__footer--train">' + memorizeToggle() +
       '<button class="btn btn--primary btn--lg" data-action="start-train"' + (available ? '' : ' disabled') + '>' +
@@ -536,6 +553,12 @@
 
     const memorize = view.querySelector('[data-memorize]');
     if (memorize) memorize.addEventListener('change', () => setMemorize(memorize.checked));
+    const favoritesOnly = view.querySelector('[data-favorites-only]');
+    if (favoritesOnly) favoritesOnly.addEventListener('change', () => {
+      setup.train.favoritesOnly = favoritesOnly.checked;
+      AT.rerender();
+      root.querySelector('[data-favorites-only]')?.focus({ preventScroll: true });
+    });
     const topicPicker = view.querySelector('[data-topic-picker]');
     if (topicPicker) topicPicker.addEventListener('toggle', () => { topicsOpen = topicPicker.open; });
     view.addEventListener('click', (e) => {
@@ -582,12 +605,14 @@
     if (!(await confirmReplace('тест'))) return;
     const s = setup.train;
     const scope = scopeOverride || s.scope;
+    const favoritesOnly = !!s.favoritesOnly && !scopeOverride;
     const ids = AT.pickQuestions({
       topicIds: s.topics,
       scope,
       limit: s.limit || 0,
       shuffle: scope === 'all' || scope === 'favorites',
       extra: reviewExtra(scope),
+      favoritesOnly,
     });
     if (!ids.length) {
       toast('По этому фильтру нет вопросов', 'warn');
@@ -600,7 +625,7 @@
       scope,
       topicIds: s.topics,
       memorize,
-      label: (memorize ? 'Заучивание · ' : '') + (scope === 'favorites' ? 'Избранное · ' : scope === 'due' ? 'Повторение на сегодня · ' : '') + sessionLabel(s.topics),
+      label: (memorize ? 'Заучивание · ' : '') + (favoritesOnly || scope === 'favorites' ? 'Избранное · ' : '') + (scope === 'due' ? 'Повторение на сегодня · ' : '') + sessionLabel(s.topics),
     });
     AT.go('#/run');
   }

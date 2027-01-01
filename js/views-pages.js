@@ -29,7 +29,7 @@
       groups.forEach(({module, questions}) => {
         const title = (module.faculty ? module.faculty + ' · ' : '') + (module.kind === 'credit' ? 'Зачёт' : 'Коллоквиум ' + (module.number || module.id)) + ' · ' + module.name;
         html += '<section class="portfolio-group"><div class="section__head"><h2>' + esc(title) + '</h2><span class="badge badge--soft">' + questions.length + '</span></div>';
-        if (module.id === AT.colloquium.id) html += '<p class="muted small">Текущая база · <a class="link" href="#/train?scope=favorites">Тренировать избранное по темам</a></p>';
+        if (module.id === AT.colloquium.id) html += '<p class="muted small">Текущая база · <a class="link" href="#/train?scope=all&amp;favorites=1">Тренировать избранное по темам</a></p>';
         // База меняется только в разделе «Базы» — здесь лишь подсказка, где это сделать.
         else html += '<p class="muted small">Другая база · тренировать можно после выбора в <a class="link" href="#/tests">«Базах»</a></p>';
         html += '<div class="portfolio-list">';
