@@ -154,8 +154,8 @@ test('текст сообщения нормализуется: пробелы �
 });
 
 test('list и resolve доступны только разработчику и не раскрывают Telegram ID', async () => {
-  const rows = [{ id: 3, created_at: '2026-12-05T10:00:00Z', kind: 'bug', message: 'Не грузится', context: {}, user_id: '5550001', status: 'new', notified_at: null, resolved_at: null, read_at: null },
-    { id: 2, created_at: '2026-12-05T09:00:00Z', kind: 'idea', message: 'Идея', context: {}, user_id: null, status: 'new', notified_at: null, resolved_at: null, read_at: '2026-12-05T09:30:00Z' }];
+  const rows = [{ id: 3, created_at: '2026-12-05T10:00:00Z', kind: 'bug', message: 'Не грузится', context: {}, user_id: '5550001', status: 'new', notified_at: null, resolved_at: null },
+    { id: 2, created_at: '2026-12-05T09:00:00Z', kind: 'idea', message: 'Идея', context: {}, user_id: null, status: 'new', notified_at: null, resolved_at: null }];
   const b = backend({ rows });
   const handler = Feedback.createHandler(env(), b.fetchFn);
   assert.equal((await handler(request({ action: 'list' }))).status, 401);
@@ -166,20 +166,13 @@ test('list и resolve доступны только разработчику и 
   const { items } = await list.json();
   assert.deepEqual(items.map((i) => [i.id, i.account]), [[3, 'telegram'], [2, null]]);
   assert.ok(!JSON.stringify(items).includes('5550001'));
-  assert.match(b.calls.find((c) => c.url.includes('medzo_feedback?select=')).url, /&status=eq\.new&order=created_at\.desc&limit=100$/);
+  assert.match(b.calls.find((c) => c.url.includes('medzo_feedback?select=')).url, /select=id,created_at,kind,message,context,user_id,status,notified_at,resolved_at&status=eq\.new&order=created_at\.desc&limit=100$/);
   await handler(request({ action: 'list', status: 'all' }, { auth: dev }));
   assert.ok(!b.calls.filter((c) => c.url.includes('medzo_feedback?select=')).pop().url.includes('status=eq'));
   assert.equal((await handler(request({ action: 'list', status: 'drop' }, { auth: dev }))).status, 400);
 
-  const unread = await handler(request({ action: 'unread' }, { auth: dev }));
-  assert.deepEqual(await unread.json(), { unread: true });
-  assert.match(b.calls.find(c => c.url.includes('read_at=is.null') && c.method !== 'PATCH').url, /status=eq\.new&read_at=is\.null/);
-  const marked = await handler(request({ action: 'mark-read', ids: [3] }, { auth: dev }));
-  assert.deepEqual(await marked.json(), { ok: true, count: 1 });
-  assert.ok(rows[0].read_at);
-  assert.deepEqual(await (await handler(request({ action: 'unread' }, { auth: dev }))).json(), { unread: false });
-  assert.equal((await handler(request({ action: 'mark-read', ids: ['3'] }, { auth: dev }))).status, 400);
-  assert.equal((await handler(request({ action: 'unread' }))).status, 401);
+  assert.equal((await handler(request({ action: 'unread' }, { auth: dev }))).status, 400, 'отдельная проверка непрочитанного удалена');
+  assert.equal((await handler(request({ action: 'mark-read', ids: [3] }, { auth: dev }))).status, 400, 'отметка прочитанного удалена');
 
   const done = await handler(request({ action: 'resolve', id: 3, status: 'done' }, { auth: dev }));
   assert.equal(done.status, 200);
@@ -187,7 +180,7 @@ test('list и resolve доступны только разработчику и 
   assert.match(patch.url, /medzo_feedback\?id=eq\.3$/);
   assert.equal(patch.body.status, 'done');
   assert.equal(patch.body.resolved_by, '777');
-  assert.ok(patch.body.read_at, 'решение сообщения также помечает его прочитанным');
+  assert.equal(Object.hasOwn(patch.body, 'read_at'), false, 'прочтение не хранится в базе');
   assert.equal((await handler(request({ action: 'resolve', id: '3 or 1=1', status: 'done' }, { auth: dev }))).status, 400);
   assert.equal((await handler(request({ action: 'resolve', id: 3, status: 'deleted' }, { auth: dev }))).status, 400);
   const empty = Feedback.createHandler(env(), backend({ rows: [] }).fetchFn);

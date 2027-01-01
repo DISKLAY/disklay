@@ -135,7 +135,7 @@ test('админ-панель → «Обратная связь»: входящ�
   } });
   try {
     await app.waitFor(() => app.$('.feedback-inbox__item').length === 2, { message: 'два сообщения' });
-    assert.equal(app.$('#topbarProfileUnread').hidden, true, 'открытие списка помечает показанные сообщения прочитанными');
+    assert.equal(app.$('#topbarProfileUnread').hidden, false, 'новые сообщения продолжают отмечаться точкой, пока не обработаны');
     const first = app.$('.feedback-inbox__item');
     assert.match(first.textContent, /№ 12 · база 1/);
     assert.match(first.textContent, /вход через Telegram/);
@@ -158,7 +158,7 @@ test('админ-панель → «Обратная связь»: входящ�
 
 test('красная точка показывает непрочитанные отзывы и исчезает после открытия списка', async () => {
   const session = JSON.stringify({ userId: '777', session: 'dev.token', expiresAt: Math.floor(Date.now() / 1000) + 3600, dev: true });
-  let unread = true;
+  let hasNew = true;
   const app = await bootApp({
     hash: '#/profile',
     storage: { 'medzo-study-sync-session-v1': session },
@@ -170,18 +170,20 @@ test('красная точка показывает непрочитанные 
       'medzo-oral-sync': () => ({ revision: 0, snapshot: { schema: 1, tickets: {}, cards: {} } }),
       'medzo-myology-sync': () => ({ revision: 0, snapshot: { schema: 1, skills: {}, questions: {} } }),
       'medzo-feedback': (body) => {
-        if (body.action === 'unread') return { unread };
-        if (body.action === 'list') return { items: [{ id: 8, status: 'new', read_at: null, kind: 'idea', message: 'Предложение', context: {}, created_at: new Date().toISOString() }] };
-        if (body.action === 'mark-read') { unread = false; return { ok: true, count: 1 }; }
+        if (body.action === 'list') return { items: hasNew && body.status !== 'done' ? [{ id: 8, status: 'new', kind: 'idea', message: 'Предложение', context: {}, created_at: new Date().toISOString() }] : [] };
+        if (body.action === 'resolve') { hasNew = false; return { ok: true }; }
         return { ok: true };
       },
     },
   });
   try {
-    await app.waitFor(() => !app.$('#topbarProfileUnread').hidden, { message: 'индикатор нового отзыва' });
+    await app.waitFor(() => !app.$('#topbarProfileUnread').hidden, { message: 'список новых отзывов при открытии приложения показывает индикатор' });
     await app.go('#/admin?section=feedback');
-    await app.waitFor(() => app.$('.feedback-inbox__item').length === 1 && app.$('#topbarProfileUnread').hidden, { message: 'просмотр помечает сообщение прочитанным' });
-    assert.ok(app.calls.some(c => c.fn === 'medzo-feedback' && c.action === 'mark-read'));
+    await app.waitFor(() => app.$('.feedback-inbox__item').length === 1 && !app.$('#topbarProfileUnread').hidden, { message: 'сам просмотр списка не скрывает новые сообщения' });
+    assert.ok(app.calls.some(c => c.fn === 'medzo-feedback' && c.action === 'list'));
+    assert.equal(app.calls.some(c => c.fn === 'medzo-feedback' && ['unread', 'mark-read'].includes(c.action)), false, 'нет отдельных запросов статуса прочтения');
+    app.click('[data-inbox-resolve="8"][data-next="done"]');
+    await app.waitFor(() => app.$('#topbarProfileUnread').hidden, { message: 'после обработки последнего нового сообщения точка исчезает' });
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });

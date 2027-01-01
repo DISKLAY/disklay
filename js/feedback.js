@@ -251,11 +251,7 @@
       catch (error) { items = []; state = 'error'; note = error.status === 403 ? 'Нет прав разработчика.' : error.status === 401 ? 'Войдите заново, чтобы видеть сообщения.' : 'Не удалось загрузить сообщения.'; }
       render();
       if (state === 'ready' && (status === 'new' || status === 'all')) {
-        const visibleUnread = items.filter((item) => item.status === 'new' && !item.read_at).map((item) => item.id);
-        try {
-          if (visibleUnread.length) await devCall({ action: 'mark-read', ids: visibleUnread }, fetchFn);
-          await refreshUnread(fetchFn, true);
-        } catch (_) { /* при ошибке оставляем индикатор до следующей проверки */ }
+        publishUnread(items.some((item) => item && item.status === 'new'));
       }
     }
     node.addEventListener('click', async (e) => {
@@ -273,7 +269,9 @@
         await devCall({ action: 'resolve', id: Number(resolve.dataset.inboxResolve), status: resolve.dataset.next }, fetchFn);
         items = status === 'all' ? items.map((i) => (i.id === Number(resolve.dataset.inboxResolve) ? { ...i, status: resolve.dataset.next } : i)) : items.filter((i) => i.id !== Number(resolve.dataset.inboxResolve));
         note = '';
-        refreshUnread(fetchFn, true);
+        if (status === 'new' || status === 'all') {
+          publishUnread(items.some((item) => item && item.status === 'new'));
+        }
       } catch (_) { note = 'Не удалось изменить статус.'; resolve.disabled = false; }
       render();
     });
@@ -281,8 +279,8 @@
     return { reload: load };
   }
 
-  // Keep the profile indicator in sync without exposing feedback data to clients.
-  let unreadRefresh = null, unreadTimer = null, unreadRequest = 0;
+  // The indicator is based on the existing inbox list; no read-state API or polling.
+  let unreadRefresh = null, unreadRequest = 0;
   function publishUnread(unread) {
     try { root.dispatchEvent(new root.CustomEvent('medzo-feedback-unread', { detail: { unread: !!unread } })); } catch (_) { /* старый браузер */ }
   }
@@ -296,9 +294,10 @@
     }
     if (unreadRefresh && !force) return unreadRefresh;
     const requestId = ++unreadRequest;
-    const request = devCall({ action: 'unread' }, fetchFn)
+    const request = devCall({ action: 'list', status: 'new' }, fetchFn)
       .then((data) => {
-        const unread = !!(data && data.unread);
+        const items = data && Array.isArray(data.items) ? data.items : [];
+        const unread = items.some((item) => item && item.status === 'new');
         if (requestId === unreadRequest) publishUnread(unread);
         return unread;
       })
@@ -307,25 +306,11 @@
     unreadRefresh = request;
     return request;
   }
-  function scheduleUnreadCheck() {
-    if (unreadTimer) clearTimeout(unreadTimer);
-    unreadTimer = setTimeout(() => { unreadTimer = null; refreshUnread(); }, 900);
-  }
-  if (root.MedzoStudySync && root.MedzoStudySync.isDev && root.MedzoStudySync.isDev()) scheduleUnreadCheck();
+  if (root.MedzoStudySync && root.MedzoStudySync.isDev && root.MedzoStudySync.isDev()) refreshUnread();
   if (root.addEventListener) root.addEventListener('medzo-admin-access', () => {
-    if (root.MedzoStudySync && root.MedzoStudySync.isDev && root.MedzoStudySync.isDev()) scheduleUnreadCheck();
+    if (root.MedzoStudySync && root.MedzoStudySync.isDev && root.MedzoStudySync.isDev()) refreshUnread();
     else publishUnread(false);
   });
-  if (root.document && root.document.addEventListener) {
-    root.document.addEventListener('visibilitychange', () => {
-      if (!root.document.hidden) scheduleUnreadCheck();
-    });
-  }
-  if (root.document && root.addEventListener && typeof root.setInterval === 'function') {
-    root.setInterval(() => {
-      if (!root.document.hidden) refreshUnread();
-    }, 120000);
-  }
 
   if (root.document && root.addEventListener) {
     root.document.addEventListener('click', (e) => {
