@@ -246,9 +246,10 @@ test('«Главная» новой навигации: продолжение, 
       assert.ok(app.$$('[data-hub-card]').length >= 2, href);
     }
     await app.go('#/');
-    // База видна и меняется прямо с главной; после выбора — обратно на главную.
-    assert.match(app.text('.hero__base'), /Выбранная база/);
-    assert.equal(app.$('[data-hero-base]').getAttribute('href'), '#/tests?next=home');
+    // База показана в строке пути под шапкой; дубля в hero больше нет.
+    assert.equal(app.$('.hero__base'), null);
+    assert.match(app.text('#contextBase'), /Коллоквиум 1/);
+    assert.equal(app.$('#contextBase').getAttribute('href'), '#/tests');
     await app.go('#/tests?next=home');
     assert.match(app.text('.banner--onboarding'), /вернётесь на главную/);
     app.click('[data-test-base="2"]');
