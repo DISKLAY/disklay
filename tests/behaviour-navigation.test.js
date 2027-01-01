@@ -106,6 +106,32 @@ test('старая ссылка #/key ведёт в настройки ключ�
   } finally { app.close(); }
 });
 
+test('пользовательские настройки общие для всех баз, а статистика называется статистикой', async () => {
+  let app = await bootApp({ hash: '#/settings', navigation: 'new' });
+  try {
+    const strict = app.$('[data-setting="strict"]');
+    assert.equal(strict.checked, true);
+    strict.checked = false;
+    strict.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+    assert.equal(app.window.AT.getState().settings.strict, false);
+    const global = JSON.parse(app.window.localStorage.getItem('medzo-global-settings-v1'));
+    assert.equal(global.strict, false, 'настройка записана в глобальное хранилище');
+    const bank = JSON.parse(app.window.localStorage.getItem('anatomy-colloquium-v1'));
+    assert.equal(Object.prototype.hasOwnProperty.call(bank, 'settings'), false, 'настройки не дублируются в базе');
+
+    app.window.localStorage.setItem('anatomy-colloquium-selected', '2');
+    const next = await app.reloaded();
+    app = next;
+    assert.equal(app.window.AT.colloquium.id, '2');
+    assert.equal(app.window.AT.getState().settings.strict, false, 'выбор другой базы не сбрасывает предпочтение');
+    assert.match(app.text('#app'), /Сбросить статистику/);
+    await app.go('#/stats');
+    assert.match(app.text('#app'), /Сбросить статистику/);
+    assert.doesNotMatch(app.text('#app'), /Сбросить весь прогресс/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
 test('на телефоне чтение конспекта — фокус-режим с выходом в «Теорию»', async () => {
   const app = await bootApp({ hash: '#/theory?section=notes', phone: true });
   try {
