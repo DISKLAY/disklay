@@ -116,7 +116,7 @@ test('новая навигация убирает боковую панель �
   try {
     assert.equal(app.$('#primaryNav').hidden, false, 'основная навигация в шапке');
     assert.equal(app.$('#primarySidebar'), null, 'второй копии навигации нет');
-    assert.equal(app.$('#courseSidebar').hidden, false, 'старая панель не управляет новым меню'); 
+    assert.equal(app.window.getComputedStyle(app.$('#courseSidebar')).display, 'none', 'старая боковая панель скрыта целиком'); 
     assert.equal(app.$('.anatomy-training-nav'), null, 'старая лента режимов удалена с экрана');
     assert.equal(app.$('.training-back-nav a').getAttribute('href'), '#/study');
     assert.match(app.text('.training-back-nav'), /Назад к учёбе/);
