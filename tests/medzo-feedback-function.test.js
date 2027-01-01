@@ -22,14 +22,7 @@ function backend({ submitResult = 41, telegramOk = true, rows = [], liveSessions
     if (url.startsWith('https://api.telegram.org/')) return telegramOk ? json({ ok: true, result: {} }) : json({ ok: false }, 403);
     if (url.includes('/rpc/medzo_feedback_submit')) return json(submitResult);
     if (url.includes('medzo_study_sessions')) return json(liveSessions ? [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] : []);
-    if (url.includes('medzo_feedback?select=id&status=eq.new&read_at=is.null')) return json(rows.filter(row => row.status === 'new' && !row.read_at).slice(0, 1));
     if (url.includes('medzo_feedback?select=')) return json(rows);
-    if (url.includes('medzo_feedback?id=in.') && options.method === 'PATCH') {
-      const ids = (url.match(/id=in\.\(([^)]+)\)/) || [,''])[1].split(',').map(Number);
-      const updated = rows.filter(row => ids.includes(row.id) && row.status === 'new' && !row.read_at);
-      updated.forEach(row => { row.read_at = body.read_at; });
-      return json(updated);
-    }
     if (url.includes('medzo_feedback?id=eq.') && options.method === 'PATCH') {
       if (body.status !== undefined && rows.length) Object.assign(rows[0], body);
       return json(body.status === undefined ? [{}] : rows.length ? [rows[0]] : []);

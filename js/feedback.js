@@ -269,7 +269,8 @@
         await devCall({ action: 'resolve', id: Number(resolve.dataset.inboxResolve), status: resolve.dataset.next }, fetchFn);
         items = status === 'all' ? items.map((i) => (i.id === Number(resolve.dataset.inboxResolve) ? { ...i, status: resolve.dataset.next } : i)) : items.filter((i) => i.id !== Number(resolve.dataset.inboxResolve));
         note = '';
-        if (status === 'new' || status === 'all') {
+        if (resolve.dataset.next === 'new') publishUnread(true);
+        else if (status === 'new' || status === 'all') {
           publishUnread(items.some((item) => item && item.status === 'new'));
         }
       } catch (_) { note = 'Не удалось изменить статус.'; resolve.disabled = false; }
@@ -284,7 +285,7 @@
   function publishUnread(unread) {
     try { root.dispatchEvent(new root.CustomEvent('medzo-feedback-unread', { detail: { unread: !!unread } })); } catch (_) { /* старый браузер */ }
   }
-  async function refreshUnread(fetchFn, force) {
+  async function refreshUnread(fetchFn) {
     const sync = root.MedzoStudySync;
     if (!sync || !sync.isDev || !sync.isDev()) {
       unreadRequest++;
@@ -292,7 +293,7 @@
       publishUnread(false);
       return false;
     }
-    if (unreadRefresh && !force) return unreadRefresh;
+    if (unreadRefresh) return unreadRefresh;
     const requestId = ++unreadRequest;
     const request = devCall({ action: 'list', status: 'new' }, fetchFn)
       .then((data) => {
