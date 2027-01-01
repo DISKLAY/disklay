@@ -2,9 +2,8 @@
    • 4 коллоквиум (ЦНС): #/cns-theory, js/cns-theory-data.js (scripts/extract_cns_theory.py)
      + «Из презентации» — текст и рисунки слайдов лекций (js/cns-slides-data.js, scripts/extract_cns_slides.py);
    • 3 коллоквиум (спланхнология): #/splanch-theory, js/splanch-theory-data.js
-     (scripts/extract_splanch_theory.py); вопросы 1–35 распознаны с картинок — над ответом пометка.
-   Вопрос — ?topic=N (раскрыть и показать). Над ответом — пометки: ошибки исходника,
-   примечания автора конспекта. Вопросы без ответа ведут ссылками туда, где этот материал есть.
+     (scripts/extract_splanch_theory.py).
+   Вопрос — ?topic=N (раскрыть и показать). В интерфейсе показываются проверенные ответы;
    Разделы исходника вне официального списка (extra) — в конце, «Дополнительно».
    Оформление — общие классы конспекта (css/anatomy-oral.css) и общий вид конспектов
    1–4 коллоквиумов (js/notes-kit.js + css/notes.css): разделы, списки, латынь. */
@@ -16,8 +15,7 @@
     cnsTheory: {
       route: 'cns-theory', data: 'CnsTheoryData', slides: 'CnsSlidesData',
       overline: '4 коллоквиум', heading: 'ЦНС · конспект', title: 'Конспект · ЦНС',
-      note: n => n + ' вопросов официального списка. Ответы — из «Расписанной теории», дословно; ' +
-        'замеченные ошибки исходника отмечены над ответом. Под ответом — материал презентаций лекций.',
+      note: n => n + ' вопросов официального списка. Ответы структурированы по темам; под ответом — материал презентаций лекций.',
       placeholder: 'Найти вопрос, структуру или путь',
       // Разделы — по темам вопросов (в официальном списке их нет): [название, с, по].
       sections: [
@@ -29,8 +27,7 @@
     splanchTheory: {
       route: 'splanch-theory', data: 'SplanchTheoryData',
       overline: '3 коллоквиум', heading: 'Спланхнология · конспект', title: 'Конспект · спланхнология',
-      note: n => n + ' вопросов официального списка. Ответы — из «Расписанной теории», дословно. ' +
-        'Вопросы 1–35 распознаны с картинок исходника — возможны опечатки распознавания.',
+      note: n => n + ' вопросов официального списка. Ответы — из «Расписанной теории», дословно.',
       placeholder: 'Найти вопрос, орган или структуру',
       sections: [
         ['Общие вопросы и развитие', 1, 7], ['Полость рта и глотка', 8, 13], ['Пищевод и кишечник', 14, 24],
@@ -58,12 +55,6 @@
   }
   const blocks = (list, altPrefix) => N.group(list.map(b => block(b, altPrefix)));
 
-  const NOTICE_LABEL = { warning: 'Внимание.', ocr: 'Распознанный текст.' };
-  function notices(q) {
-    return (q.notices || []).map(n => '<p class="cns-notice cns-notice--' + (n.type === 'warning' ? 'warning' : 'info') + '" role="note"' +
-      (n.type === 'ocr' ? ' data-ocr-notice' : '') + '><span><strong>' + (NOTICE_LABEL[n.type] || 'Примечание.') + '</strong> ' + N.text(n.text) + '</span></p>').join('');
-  }
-
   const label = q => (q.extra ? '' : q.id + '. ') + q.title;
 
   function searchText(q, slides) {
@@ -89,7 +80,7 @@
       const byId = Object.fromEntries(rows.map(q => [String(q.id), q]));
       const deck = set.slides && window[set.slides];
       const slidesFor = {};
-      if (deck) deck.slides.forEach(s => s.topics.forEach(t => (slidesFor[t] = slidesFor[t] || []).push(s)));
+      if (deck) deck.slides.filter(s => !s.editorial_hidden).forEach(s => s.topics.forEach(t => (slidesFor[t] = slidesFor[t] || []).push(s)));
 
       const refs = q => !q.refs ? '' : '<p class="cns-refs">Смотрите: ' + q.refs.map(id =>
         '<a href="#/' + set.route + '?topic=' + id + '" data-note-topic="' + id + '">' +
@@ -98,7 +89,7 @@
       const item = q => {
         const slides = slidesFor[q.id] || [];
         return '<details class="note-q" data-oral-note data-topic="' + esc(String(q.id)) + '" data-search="' + esc(searchText(q, slides)) + '">' +
-          '<summary>' + N.summary(q.extra ? '' : q.id, q.title) + '</summary>' + notices(q) + refs(q) +
+          '<summary>' + N.summary(q.extra ? '' : q.id, q.title) + '</summary>' + refs(q) +
           '<div class="oral-source-text note-body">' + blocks(q.blocks, 'Рисунок из конспекта') + '</div>' +
           slidesBlock(slides, deck ? deck.decks : {}) + '</details>';
       };

@@ -71,6 +71,10 @@ BANKS = {
     '4': ('js/cns-skills-data.js', 'CnsSkillsData', 'items', 'ЦНС (4 коллоквиум)'),
 }
 FILL, EDGE = (244, 240, 231), (150, 142, 128)
+LABEL_FIXES = {
+    'Cisterna cerebellomedularis posterior (cisterna magna)':
+        'Cisterna cerebellomedullaris posterior (cisterna magna)',
+}
 HEADER = """/* Фото «тыков» для практических навыков — генерирует scripts/skill_photos.py,
    вручную не править (кроме подписей снимков t).
    banks: база (коллоквиум) → снимки. У снимка f два файла в base: <f>.webp —
@@ -342,7 +346,7 @@ def cmd_build(a):
     gray = im.convert('L').tobytes() if a.refine else None
     merged = {}
     for entry in spec['labels']:
-        name = str(entry['l']).strip()
+        name = LABEL_FIXES.get(str(entry['l']).strip(), str(entry['l']).strip())
         if not name or name == '?':
             sys.exit('Подпись без латыни: %s' % entry)
         box = [round(entry['box'][0] * kx), round(entry['box'][1] * ky), round(entry['box'][2] * kx), round(entry['box'][3] * ky)]
