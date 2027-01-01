@@ -35,7 +35,7 @@ test('переключатель внизу: пояснение скрыто д�
     app.click('[data-action="memorize-info"]');
     assert.equal(app.$('#memorizeNote').hidden, true);
     // Режимов «Не освоено» и «Только ошибки» нет.
-    assert.deepEqual(app.$$('[data-scope]').map((b) => b.dataset.scope), ['due', 'smart', 'favorites', 'unseen', 'all']);
+    assert.deepEqual(app.$$('[data-scope]').map((b) => b.dataset.scope), ['due', 'smart', 'unseen', 'all']);
 
     app.$('[data-memorize]').click();
     assert.equal(app.window.localStorage.getItem(KEY), '1');

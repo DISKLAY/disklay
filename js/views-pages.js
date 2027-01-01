@@ -577,6 +577,7 @@
       '<p class="profile-account" data-sync-account hidden></p><p class="muted small" data-sync-status role="status" aria-live="polite"></p><div class="card__actions card__actions--col" data-sync-actions></div>' +
       '<div class="card__actions card__actions--col" data-if-signed-out><button type="button" class="btn btn--ghost" data-sync="backup">Скачать учебную копию</button>' +
       '<label class="btn btn--ghost btn--file">Восстановить учебную копию<input type="file" accept=".json,application/json" data-sync-file></label></div></section>';
+    html += '<section class="card card--pad profile-community"><h2 class="card__title">Сообщество</h2><p class="muted small">Отзывы о преподавателях и опыт других студентов.</p><a class="btn btn--ghost" href="#/teachers">Отзывы о преподавателях</a></section>';
     html += '</div>';
     return {title:'Профиль',html,mount(root){
       const node=root.querySelector('#studySync');

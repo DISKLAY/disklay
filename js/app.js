@@ -307,21 +307,32 @@
   // Пункты нижней мобильной панели. Элементы в index.html статичны (четыре ссылки),
   // а их содержимое и семантический ключ data-mobile-nav подставляются здесь,
   // поэтому разметка до запуска скриптов и после смены предмета остаётся честной.
-  const MOBILE_NAV_ITEMS = {
+  const LEGACY_MOBILE_NAV_ITEMS = {
     anatomy: [
       { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
       { key: 'tests', label: 'Тренировка', icon: 'train', href: '#/tests' },
       { key: 'theory', label: 'Теория', icon: 'book', href: '#/theory' },
-      // Ошибки отрабатываются в «Тестах» (режим «Только ошибки»).
       { key: 'stats', label: 'Статистика', icon: 'stats', href: '#/stats' },
     ],
-    // Верхней ленты разделов у гистологии нет: здесь четыре основных режима,
-    // «Ошибки» и «Статистика» — в боковой панели.
     histology: [
       { key: 'setup', label: 'Препараты', icon: 'slide', href: '#/histology?section=setup' },
       { key: 'atlas', label: 'Атлас', icon: 'atlas', href: '#/histology?section=atlas' },
       { key: 'structures', label: 'Структуры', icon: 'structures', href: '#/histology?section=structures' },
       { key: 'theory', label: 'Тесты', icon: 'book', href: '#/histology?section=theory' },
+    ],
+  };
+  const MOBILE_NAV_ITEMS = {
+    anatomy: [
+      { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
+      { key: 'study', label: 'Учёба', icon: 'book', href: '#/tests' },
+      { key: 'progress', label: 'Прогресс', icon: 'stats', href: '#/stats' },
+      { key: 'profile', label: 'Профиль', icon: 'profile', href: '#/profile' },
+    ],
+    histology: [
+      { key: 'home', label: 'Главная', icon: 'home', href: '#/' },
+      { key: 'study', label: 'Учёба', icon: 'microscope', href: '#/histology?section=setup' },
+      { key: 'progress', label: 'Прогресс', icon: 'stats', href: '#/histology?section=stats' },
+      { key: 'profile', label: 'Профиль', icon: 'profile', href: '#/profile' },
     ],
   };
 
@@ -338,13 +349,21 @@
   function updateMobileNav(route, histology) {
     const admin = route.name === 'admin';
     const adminItems = admin && AT.admin && AT.admin.isAdmin() ? AT.admin.navItems() : null;
-    const items = adminItems || (histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy);
-    // «Теория» — самостоятельный раздел: в нём живут оба конспекта, навыки,
-    // карточки и билеты, поэтому он не подсвечивает «Тренировку».
-    const theoryRoute = isTheoryRoute(route);
-    const active = adminItems ? (route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview') : histology
-      ? (route.params.section || 'setup')
-      : (theoryRoute ? 'theory' : trainingRoute(route) ? 'tests' : route.name);
+    const rollout = window.MedzoNavigationRollout;
+    const legacy = !!(rollout && !rollout.isNew());
+    const items = adminItems || (legacy ? (histology ? LEGACY_MOBILE_NAV_ITEMS.histology : LEGACY_MOBILE_NAV_ITEMS.anatomy) : (histology ? MOBILE_NAV_ITEMS.histology : MOBILE_NAV_ITEMS.anatomy));
+    const active = adminItems
+      ? (route.params.section && items.some(item => item.key === route.params.section) ? route.params.section : 'overview')
+      : legacy
+        ? (histology ? (route.params.section || 'setup')
+          : route.name === 'dashboard' ? 'home'
+          : isTheoryRoute(route) ? 'theory'
+          : ['stats', 'rewards', 'portfolio'].includes(route.name) ? 'stats' : 'tests')
+        : route.name === 'dashboard' ? 'home'
+        : route.name === 'teachers' ? null
+        : ['profile', 'settings'].includes(route.name) ? 'profile'
+        : (histology && route.params.section === 'stats') || ['stats', 'rewards', 'portfolio'].includes(route.name) ? 'progress'
+        : 'study';
     const links = document.querySelectorAll('[data-mobile-nav]');
     links.forEach((link, i) => { link.hidden = i >= items.length; });
     const bar = links[0] && links[0].parentElement;
@@ -625,10 +644,17 @@
 
     // Параметры тренировки остаются в адресе: ссылками с темой и избранным
     // можно делиться, и они переживают перезагрузку страницы.
-    const urlScope = ['favorites', 'due', 'smart'].includes(route.params.scope) ? route.params.scope : '';
-    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || urlScope)) {
+    // Старые ссылки на отдельный режим «Избранные» переводим в обычную очередь
+    // с включённым независимым фильтром, чтобы не оставлять режим без активной карточки.
+    const legacyFavoritesScope = route.params.scope === 'favorites';
+    const urlScope = ['due', 'smart'].includes(route.params.scope) ? route.params.scope : legacyFavoritesScope ? 'all' : '';
+    if (viewName === 'trainSetup' && freshNavigation && (route.params.topic || urlScope || legacyFavoritesScope)) {
       if (route.params.topic) AT.setup.train.topics = route.params.topic === 'all' ? ['all'] : [route.params.topic];
       if (urlScope) AT.setup.train.scope = urlScope;
+      if (legacyFavoritesScope) {
+        AT.setup.train.favoritesOnly = true;
+        try { localStorage.setItem('medzo-train-favorites-only-v1', '1'); } catch (e) { /* фильтр останется активен до перезагрузки */ }
+      }
       // Повторение на сегодня и работа над ошибками — по всем темам базы.
       if ((urlScope === 'due' || urlScope === 'smart') && !route.params.topic) AT.setup.train.topics = ['all'];
       // «Ещё порция» сверх дневной (#/train?scope=due&more=1).
@@ -789,18 +815,41 @@
 
   function updateNav(name) {
     if (!nav) return;
+    const rollout = window.MedzoNavigationRollout;
+    const legacy = !!(rollout && !rollout.isNew());
+    if (legacy && !nav.querySelector('[data-legacy-nav]')) {
+      nav.innerHTML =
+        '<a href="#/" data-route="dashboard" data-legacy-nav>Главная</a>' +
+        '<a href="#/tests" data-route="study" data-legacy-nav>Тренировка</a>' +
+        '<a href="#/portfolio" data-route="portfolio" data-legacy-nav>Портфель</a>';
+    } else if (!legacy && rollout) {
+      rollout.apply();
+    }
     const hash = parseHash();
     const theoryRoute = isTheoryRoute(hash);
-    const active = theoryRoute ? 'theory' : trainingRoute(hash) ? 'tests' : name;
+    const study = trainingRoute(hash) || theoryRoute || hash.name === 'histology';
+    const histologyProgress = hash.name === 'histology' && hash.params.section === 'stats';
+    const mainActive = hash.name === 'dashboard' ? 'dashboard'
+      : histologyProgress ? 'progress'
+      : study ? 'study'
+      : ['stats', 'rewards', 'portfolio'].includes(hash.name) ? 'progress'
+      : hash.name === 'teachers' ? 'community'
+      : ['profile', 'settings'].includes(hash.name) ? 'profile' : 'study';
+    const legacyActive = hash.name === 'dashboard' ? 'dashboard' : hash.name === 'portfolio' ? 'portfolio' : 'study';
+    const studyLink = nav.querySelector('[data-route="study"]');
+    const progressLink = nav.querySelector('[data-route="progress"]');
+    if (studyLink) studyLink.href = hash.name === 'histology' ? '#/histology?section=setup' : '#/tests';
+    if (progressLink) progressLink.href = hash.name === 'histology' ? '#/histology?section=stats' : '#/stats';
     nav.querySelectorAll('[data-route]').forEach((link) => {
-      const r = link.getAttribute('data-route');
-      const isActive = r === active || (active === 'dashboard' && r === 'dashboard');
+      const isActive = link.getAttribute('data-route') === (legacy ? legacyActive : mainActive);
       link.classList.toggle('is-active', isActive);
       if (isActive) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
+    const sidebarActive = theoryRoute ? 'theory' : trainingRoute(hash) ? 'tests' : name;
+    document.querySelectorAll('[data-legacy-sidebar]').forEach(link => { link.hidden = !legacy; });
     document.querySelectorAll('[data-sidebar-route]').forEach((link) => {
-      const isActive = link.getAttribute('data-sidebar-route') === active;
+      const isActive = link.getAttribute('data-sidebar-route') === sidebarActive;
       link.classList.toggle('is-active', isActive);
       if (isActive) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');

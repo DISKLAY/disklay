@@ -29,9 +29,11 @@ test('в верхней строке только основные раздел�
   const html = read('index.html'), css = read('css/styles.css'), settings = read('js/views-pages.js');
   const nav = html.match(/<nav class="nav" id="mainNav"[\s\S]*?<\/nav>/)[0];
   const sidebar = html.match(/<nav class="course-sidebar__pages"[\s\S]*?<\/nav>/)[0];
-  for (const name of ['dashboard', 'tests', 'portfolio']) {
+  for (const name of ['dashboard', 'study', 'progress', 'community', 'profile']) {
     assert.match(nav, new RegExp(`data-route="${name}"`));
   }
+  assert.doesNotMatch(nav, /data-route="portfolio"/);
+  assert.doesNotMatch(html, /data-sidebar-route="portfolio"/);
   for (const name of ['stats', 'rewards']) {
     assert.doesNotMatch(nav, new RegExp(`data-route="${name}"`));
     assert.match(sidebar, new RegExp(`data-sidebar-route="${name}"`));
@@ -47,7 +49,9 @@ test('в верхней строке только основные раздел�
   assert.doesNotMatch(html, /href="#\/key"/);
   assert.match(settings, /id="keySection"/, 'ключ встроен в настройки');
   assert.match(sidebar, /data-sidebar-route="theory"/, 'теория — отдельный раздел меню');
-  assert.doesNotMatch(html, /id="coursePicker"|class="course-more"|>Учёба<|>Мой прогресс</);
+  assert.doesNotMatch(html, /id="coursePicker"|class="course-more"/);
+  assert.match(nav, />Учёба</);
+  assert.match(nav, />Мой прогресс</);
   assert.match(html, /class="icon-btn topbar-settings" href="#\/settings"/);
   assert.doesNotMatch(html, /id="courseRail"/);
   assert.match(html, /id="courseSidebarContents"/);
