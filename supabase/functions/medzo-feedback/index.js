@@ -273,9 +273,8 @@ function createHandler(env,fetchFn=fetch){return async function(req){
         return response(200,{items:rows.map(({user_id,...row})=>({...row,account:user_id?(PASSWORD_ID.test(user_id)?'password':'telegram'):null}))});
       }
       if(!Number.isSafeInteger(body.id)||body.id<1||!STATUSES.has(body.status))return response(400,{error:'invalid_request'});
-      const resolvedAt=body.status==='new'?null:new Date().toISOString();
       const rows=await db('medzo_feedback?id=eq.'+body.id,{method:'PATCH',headers:{Prefer:'return=representation'},
-        body:JSON.stringify({status:body.status,resolved_at:resolvedAt,resolved_by:body.status==='new'?null:session.id})});
+        body:JSON.stringify({status:body.status,resolved_at:body.status==='new'?null:new Date().toISOString(),resolved_by:body.status==='new'?null:session.id})});
       if(!Array.isArray(rows)||!rows.length)return response(404,{error:'not_found'});
       return response(200,{ok:true});
     }
