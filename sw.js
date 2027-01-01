@@ -44,6 +44,7 @@ const PRECACHE = [
   './js/promo-codes.js?v=20270101-1',
   './js/feedback.js?v=20270101-1',
   './js/views-pages.js?v=20270101-1',
+  './js/views-hubs.js?v=20270101-1',
   './js/views-rewards.js?v=20270101-1',
   './js/course-drawer.js?v=20270101-1',
   './js/teacher-reviews.js?v=20270101-1',

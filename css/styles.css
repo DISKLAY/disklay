@@ -3235,3 +3235,26 @@ html.focus-mode .nav-prompt { display: none; }
   .nav-prompt__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
   .nav-prompt__actions .btn { justify-content: center; white-space: normal; }
 }
+
+/* Разделы новой навигации (js/views-hubs.js): карточки — те же .mode-card,
+   что «Режимы» на главной; здесь только переключатель предмета, блок базы и
+   подписи. Карточка-кнопка (обратная связь) выглядит как ссылка. */
+.hub-subjects { display: inline-flex; gap: 4px; margin: 0 0 6px; padding: 4px; border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface); }
+.hub-subjects a { min-height: 40px; display: inline-flex; align-items: center; padding: 8px 16px; border-radius: var(--r-full); color: var(--text-2); font-size: .88rem; font-weight: 650; }
+.hub-subjects a:hover { background: var(--surface-3); color: var(--text); }
+.hub-subjects a.is-active { background: var(--primary-soft); color: var(--primary); }
+.hub-base { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+.hub-base__icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); }
+.hub-base__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.hub-base__label { color: var(--muted); font-size: .78rem; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.hub-base .btn { flex: none; }
+.hub-section .section__head { margin-bottom: 10px; }
+.hub-section__note { margin: 10px 2px 0; }
+button.mode-card { width: 100%; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.hub-card__meta { color: var(--primary); font-size: .8rem; font-weight: 700; }
+@media (max-width: 560px) {
+  .hub-subjects { display: flex; }
+  .hub-subjects a { flex: 1; justify-content: center; }
+  .hub-base { flex-wrap: wrap; }
+  .hub-base .btn { width: 100%; justify-content: center; }
+}
