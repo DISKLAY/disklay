@@ -592,7 +592,7 @@ test('избранное и комментарии сохраняются отд
   assert.equal(AT.annotations.comment(q.id), '');
 });
 
-test('режим избранного выбирает только отмеченные вопросы выбранных тем и учитывает лимит', () => {
+test('фильтр избранного выбирает только отмеченные вопросы выбранных тем и учитывает лимит', () => {
   for (const id of ['1','2','3','4','credit-1','credit-2','stom-2','stom-3']) {
     const AT = app({}, id);
     const first = AT.dataset.questions[0];
@@ -600,14 +600,14 @@ test('режим избранного выбирает только отмече
     assert.ok(second, id);
     AT.annotations.toggleFavorite(first.id);
     AT.annotations.toggleFavorite(second.id);
-    assert.deepEqual(Array.from(AT.pickQuestions({scope:'favorites', topicIds:[first.topic], limit:0})), [first.id]);
-    assert.equal(AT.pickQuestions({scope:'favorites', topicIds:['all'], limit:1}).length, 1);
-    assert.deepEqual(new Set(AT.pickQuestions({scope:'favorites', topicIds:['all']})), new Set([first.id, second.id]));
+    assert.deepEqual(Array.from(AT.pickQuestions({scope:'smart', favoritesOnly:true, topicIds:[first.topic], limit:0})), [first.id]);
+    assert.equal(AT.pickQuestions({scope:'smart', favoritesOnly:true, topicIds:['all'], limit:1}).length, 1);
+    assert.deepEqual(new Set(AT.pickQuestions({scope:'smart', favoritesOnly:true, topicIds:['all']})), new Set([first.id, second.id]));
     AT.annotations.toggleFavorite(first.id);
-    assert.equal(AT.pickQuestions({scope:'favorites', topicIds:[first.topic]}).length, 0);
+    assert.equal(AT.pickQuestions({scope:'smart', favoritesOnly:true, topicIds:[first.topic]}).length, 0);
     assert.equal(AT.annotations.toggleFavorite('unknown'), false);
     assert.equal(AT.annotations.setComment('unknown', 'no'), false);
-    assert.match(AT.views.trainSetup().html, /data-scope="favorites"/);
+    assert.match(AT.views.trainSetup().html, /data-favorites-only/);
   }
 });
 
