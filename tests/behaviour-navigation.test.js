@@ -275,3 +275,40 @@ test('гистология: верхней ленты разделов нет; �
     } finally { app.close(); }
   }
 });
+
+
+test('новая главная: база показана только в строке под шапкой, без дублирующей ссылки в hero', async () => {
+  const app = await bootApp({ hash: '#/', navigation: 'new', storage: { 'anatomy-colloquium-selected': '1' } });
+  try {
+    await app.waitFor(() => app.$('.view--dashboard'), { message: 'главная' });
+    assert.equal(app.$('.hero__base'), null, 'дублирующая строка базы в главном блоке удалена');
+    assert.match(app.text('#contextBase'), /Коллоквиум 1/);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('заголовки разделов новой навигации не дублируются поясняющими подписями', async () => {
+  const app = await bootApp({ hash: '#/study', navigation: 'new' });
+  try {
+    for (const hash of ['#/study', '#/progress', '#/community']) {
+      await app.go(hash);
+      await app.waitFor(() => app.$('.view--hub'), { message: hash });
+      assert.equal(app.$('.view--hub > .page-head p'), null, hash + ': подпись под заголовком убрана');
+    }
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('ключ ответов в настройках свёрнут, открывается вручную и по прямой ссылке', async () => {
+  const app = await bootApp({ hash: '#/settings', navigation: 'new' });
+  try {
+    await app.waitFor(() => app.$('#keySection'), { message: 'настройки' });
+    assert.equal(app.$('#keySection').open, false, 'по умолчанию блок ключа свёрнут');
+    app.click('#keySection > summary');
+    assert.equal(app.$('#keySection').open, true, 'заголовок раскрывает ключ');
+    await app.go('#/settings?section=key');
+    await app.waitFor(() => app.$('#keySection')?.open, { message: 'прямая ссылка открывает блок ключа' });
+    assert.ok(app.$('#keyInput'), 'внутренний интерфейс импорта доступен');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
