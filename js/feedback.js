@@ -270,7 +270,7 @@
         items = status === 'all' ? items.map((i) => (i.id === Number(resolve.dataset.inboxResolve) ? { ...i, status: resolve.dataset.next } : i)) : items.filter((i) => i.id !== Number(resolve.dataset.inboxResolve));
         note = '';
         if (resolve.dataset.next === 'new') publishInboxUnread(true);
-        else if (status === 'new') publishUnread(items.some((item) => item && item.status === 'new'));
+        else if (status === 'new') publishInboxUnread(items.some((item) => item && item.status === 'new'));
         else if (status === 'all') refreshUnread(fetchFn, true);
       } catch (_) { note = 'Не удалось изменить статус.'; resolve.disabled = false; }
       render();
