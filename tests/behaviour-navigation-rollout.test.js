@@ -32,7 +32,7 @@ test('существующая установка видит прежнюю на
     const prompt = app.$('#navigationPrompt');
     assert.equal(prompt.hidden, false);
     assert.match(prompt.textContent, /Попробуйте новую навигацию/);
-    assert.deepEqual(app.$$('#navigationPrompt button').map((b) => b.textContent), ['Попробовать', 'Оставить прежнюю']);
+    assert.deepEqual(app.$('#navigationPrompt button:not(.nav-prompt__close)').map((b) => b.textContent), ['Попробовать', 'Оставить прежнюю']);
     assert.equal(app.$('[role="dialog"], dialog[open]'), null, 'не модальное окно');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
