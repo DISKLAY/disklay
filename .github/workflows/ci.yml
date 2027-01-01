@@ -26,7 +26,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Syntax of source-to-content generators
-        run: python -m py_compile scripts/extract_cns_theory.py scripts/extract_cns_slides.py
+        run: python scripts/check_generators.py
 
   test:
     name: Tests (Node ${{ matrix.node }})

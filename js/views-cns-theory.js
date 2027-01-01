@@ -27,7 +27,8 @@
     splanchTheory: {
       route: 'splanch-theory', data: 'SplanchTheoryData',
       overline: '3 коллоквиум', heading: 'Спланхнология · конспект', title: 'Конспект · спланхнология',
-      note: n => n + ' вопросов официального списка. Ответы — из «Расписанной теории», дословно.',
+      note: n => n + ' вопросов официального списка. Ответы — из «Расписанной теории», дословно. ' +
+        'Вопросы 1–35 распознаны с картинок исходника — возможны опечатки распознавания.',
       placeholder: 'Найти вопрос, орган или структуру',
       sections: [
         ['Общие вопросы и развитие', 1, 7], ['Полость рта и глотка', 8, 13], ['Пищевод и кишечник', 14, 24],
@@ -54,6 +55,11 @@
     return N.para(b, page);
   }
   const blocks = (list, altPrefix) => N.group(list.map(b => block(b, altPrefix)));
+
+  // Вопрос без текста и без ссылки на другой вопрос (спланхнология, 55) — состояние экрана,
+  // а не пометка в данных: иначе раскрытая карточка пуста и выглядит сломанной.
+  const unanswered = q => (q.blocks.length || (q.refs && q.refs.length)) ? ''
+    : '<p class="note-empty" data-unanswered>В «Расписанной теории» этот вопрос не разобран.</p>';
 
   const label = q => (q.extra ? '' : q.id + '. ') + q.title;
 
@@ -89,7 +95,7 @@
       const item = q => {
         const slides = slidesFor[q.id] || [];
         return '<details class="note-q" data-oral-note data-topic="' + esc(String(q.id)) + '" data-search="' + esc(searchText(q, slides)) + '">' +
-          '<summary>' + N.summary(q.extra ? '' : q.id, q.title) + '</summary>' + refs(q) +
+          '<summary>' + N.summary(q.extra ? '' : q.id, q.title) + '</summary>' + refs(q) + unanswered(q) +
           '<div class="oral-source-text note-body">' + blocks(q.blocks, 'Рисунок из конспекта') + '</div>' +
           slidesBlock(slides, deck ? deck.decks : {}) + '</details>';
       };

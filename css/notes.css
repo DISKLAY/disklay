@@ -108,6 +108,7 @@
 /* ---------- Пометки, ссылки, рисунки, слайды ---------- */
 .note-list .myo-question-note { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--primary-border); border-left-width: 1px; border-radius: var(--r-sm); background: var(--primary-soft); color: var(--text-2); font-size: .88rem; line-height: 1.5; }
 .note-list .myo-question-note::before { content: "i"; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font: 800 .78rem/1 Georgia, serif; font-style: italic; }
+.note-list .note-empty { margin: 12px 0; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: var(--r-sm); color: var(--text-2); font-size: .9rem; font-style: italic; }
 .note-list .cns-refs { margin: 12px 0; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: var(--r-sm); font-size: .9rem; }
 .note-list .cns-figure, .note-list .myo-figure { margin: 18px auto; }
 .note-list .cns-slides { margin: 18px 0 2px; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
