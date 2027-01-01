@@ -247,9 +247,16 @@
     }
     async function load() {
       state = 'loading'; note = ''; render();
-      try { items = ((await devCall({ action: 'list', status }, fetchFn)) || {}).items || []; state = 'ready'; if (status === 'new') publishUnread(items.length > 0); }
+      try { items = ((await devCall({ action: 'list', status }, fetchFn)) || {}).items || []; state = 'ready'; }
       catch (error) { items = []; state = 'error'; note = error.status === 403 ? 'Нет прав разработчика.' : error.status === 401 ? 'Войдите заново, чтобы видеть сообщения.' : 'Не удалось загрузить сообщения.'; }
       render();
+      if (state === 'ready' && (status === 'new' || status === 'all')) {
+        const visibleUnread = items.filter((item) => item.status === 'new' && !item.read_at).map((item) => item.id);
+        try {
+          if (visibleUnread.length) await devCall({ action: 'mark-read', ids: visibleUnread }, fetchFn);
+          await refreshUnread(fetchFn);
+        } catch (_) { /* при ошибке оставляем индикатор до следующей проверки */ }
+      }
     }
     node.addEventListener('click', async (e) => {
       const filter = e.target.closest('[data-inbox-status]');
@@ -283,9 +290,9 @@
     const sync = root.MedzoStudySync;
     if (!sync || !sync.isDev || !sync.isDev()) { publishUnread(false); return false; }
     if (unreadRefresh) return unreadRefresh;
-    unreadRefresh = devCall({ action: 'list', status: 'new' }, fetchFn)
+    unreadRefresh = devCall({ action: 'unread' }, fetchFn)
       .then((data) => {
-        const unread = !!(data && Array.isArray(data.items) && data.items.length);
+        const unread = !!(data && data.unread);
         publishUnread(unread);
         return unread;
       })
