@@ -79,6 +79,7 @@ const PRECACHE = [
   './css/anatomy-oral.css?v=20261230-8',
   './css/notes.css?v=20261230-8',
   './js/navigation-rollout.js?v=20261230-8',
+  './js/views-study-hub.js?v=20261230-8',
   './js/app.js?v=20261230-8',
   './js/boot.js?v=20261230-8',
   './js/onboarding.js?v=20261230-8',
