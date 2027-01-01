@@ -15,6 +15,7 @@
     keyFilter: 'all',
     lastImport: '',
     keyByPosition: false,
+    keySectionOpen: false,
   });
 
   /* Портфель — обзор избранного из всех локальных баз. */
@@ -527,6 +528,7 @@
       '</span></div></div>';
     toast('Ключ импортирован: ' + applied);
     uiState.keyAdvancedOpen = true;
+    uiState.keySectionOpen = true;
     AT.rerender();
   }
 
@@ -613,6 +615,7 @@
   }
 
   views.settings = function () {
+    if (/[?&]section=key(?:&|$)/.test(location.hash)) uiState.keySectionOpen = true;
     const settings = AT.getState().settings;
     const theme = AT.ui.getThemePref();
 
@@ -651,7 +654,7 @@
       '<button class="btn btn--primary" type="submit">Применить</button></div><p class="muted small" role="status" aria-live="polite" id="promoStatus"></p></form></section>';
 
     const key = keySection();
-    html += '<section class="card card--pad" id="keySection"><h2 class="card__title">Ключ ответов</h2>' + key.html + '</section>';
+    html += '<details class="card card--pad key-settings" id="keySection"' + (uiState.keySectionOpen ? ' open' : '') + '><summary class="card__title">Ключ ответов</summary>' + key.html + '</details>';
 
     html += '<section class="card card--pad" id="dataSection"><h2 class="card__title">Данные</h2>' +
       '<p class="muted small">Сброс относится к текущей базе; избранное, комментарии, общий кошелёк, достижения и оформления сохраняются.</p>' +
@@ -679,6 +682,8 @@
     const mount = (root) => {
       const view = root.querySelector('.view--narrow') || root;
       if (window.MedzoStudySync) window.MedzoStudySync.mountVisibility(view);
+      const keyPanel = view.querySelector('#keySection');
+      if (keyPanel) keyPanel.addEventListener('toggle', () => { uiState.keySectionOpen = keyPanel.open; });
       key.mount(root);
       if (/[?&]section=key/.test(location.hash)) {
         const section = view.querySelector('#keySection');
