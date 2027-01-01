@@ -17,7 +17,7 @@ function makeStore(initial) {
 }
 function boot({ local = {}, session = {}, controller = false } = {}) {
   const localStorage = makeStore(local), sessionStorage = makeStore(session);
-  const nav = { innerHTML: '' };
+  const nav = { innerHTML: '', querySelector() { return null; } };
   const doc = {
     readyState: 'loading',
     documentElement: { dataset: {} },
