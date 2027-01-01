@@ -26,20 +26,20 @@
       const materials = AT.baseMaterials ? AT.baseMaterials() : { exam: false, skills: [], tickets: false, cards: false };
       const label = AT.baseShortLabel ? AT.baseShortLabel(module) : module.name;
       html += '<section class="study-hub__section"><div class="study-hub__section-head"><div><h2>Анатомия</h2><p>Текущая база: ' + esc(label) + '</p></div><a class="link" href="#/tests">Сменить базу</a></div><div class="study-hub__grid">';
-      html += card({ icon: 'layers', title: 'Базы', text: 'Выбрать коллоквиум или зачёт', href: '#/tests' });
-      html += card({ icon: 'clipboardList', title: 'Тесты', text: 'Тренировка по выбранным темам', href: '#/train' });
+      html += card({ icon: 'tests', title: 'Базы', text: 'Выбрать коллоквиум или зачёт', href: '#/tests' });
+      html += card({ icon: 'tests', title: 'Тесты', text: 'Тренировка по выбранным темам', href: '#/train' });
       if (materials.exam) html += card({ icon: 'exam', title: module.kind === 'credit' ? 'Пробный зачёт' : 'Пробный экзамен', text: 'Проверить подготовку в формате экзамена', href: '#/exam' });
-      if (materials.skills && materials.skills.length) html += card({ icon: 'activity', title: 'Практические навыки', text: 'Отработать действия и последовательности', href: '#/anatomy-skills' });
-      if (materials.tickets) html += card({ icon: 'ticket', title: 'Билеты', text: 'Подготовка по билетам выбранной базы', href: materials.ticketSets && materials.ticketSets.length > 1 ? '#/anatomy-tickets' : materials.ticketSets && materials.ticketSets[0] === '2' ? '#/myology-tickets' : '#/anatomy-tickets' });
-      if (materials.cards) html += card({ icon: 'layers', title: 'Карточки', text: 'Повторение материала в формате карточек', href: '#/theory?section=cards' });
-      html += card({ icon: 'bookOpen', title: 'Теория', text: 'Конспекты, справочники и материалы', href: '#/theory' });
+      if (materials.skills && materials.skills.length) html += card({ icon: 'skills', title: 'Практические навыки', text: 'Отработать действия и последовательности', href: '#/anatomy-skills' });
+      if (materials.tickets) html += card({ icon: 'book', title: 'Билеты', text: 'Подготовка по билетам выбранной базы', href: materials.ticketSets && materials.ticketSets.length > 1 ? '#/anatomy-tickets' : materials.ticketSets && materials.ticketSets[0] === '2' ? '#/myology-tickets' : '#/anatomy-tickets' });
+      if (materials.cards) html += card({ icon: 'tests', title: 'Карточки', text: 'Повторение материала в формате карточек', href: '#/theory?section=cards' });
+      html += card({ icon: 'book', title: 'Теория', text: 'Конспекты, справочники и материалы', href: '#/theory' });
       html += '</div></section>';
     } else {
       html += '<section class="study-hub__section"><div class="study-hub__section-head"><div><h2>Гистология</h2><p>Препараты, атлас и теоретические материалы.</p></div></div><div class="study-hub__grid">';
       html += card({ icon: 'microscope', title: 'Препараты', text: 'Изучение и распознавание препаратов', href: '#/histology?section=setup' });
       html += card({ icon: 'atlas', title: 'Атлас', text: 'Иллюстрации и ориентиры', href: '#/histology?section=atlas' });
       html += card({ icon: 'structures', title: 'Структуры', text: 'Изучение структур на изображениях', href: '#/histology?section=structures' });
-      html += card({ icon: 'bookOpen', title: 'Тесты по теории', text: 'Проверка знаний по теоретическим темам', href: '#/histology?section=theory' });
+      html += card({ icon: 'book', title: 'Тесты по теории', text: 'Проверка знаний по теоретическим темам', href: '#/histology?section=theory' });
       html += '</div></section>';
     }
     html += '</div>';
