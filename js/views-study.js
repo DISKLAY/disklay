@@ -200,7 +200,7 @@
       '<h1>Анатомия</h1>' +
       '<p class="hero__module">' + esc(AT.colloquium.name) + '</p>' +
       '<div class="hero__actions">' +
-      '<a href="#/tests" class="btn btn--primary btn--lg' + (AT.colloquium.kind === 'credit' ? ' btn--credit' : '') + '">' + icon('play') + 'Тесты</a>' +
+      '<a href="' + (window.MedzoNav && window.MedzoNav.isNew() ? '#/study' : '#/tests') + '" class="btn btn--primary btn--lg' + (AT.colloquium.kind === 'credit' ? ' btn--credit' : '') + '">' + icon('play') + (window.MedzoNav && window.MedzoNav.isNew() ? 'Открыть учёбу' : 'Тесты') + '</a>' +
       (AT.colloquium.examAvailable ? '<a href="#/exam" class="btn btn--ghost btn--lg">' + icon('exam') + (AT.colloquium.kind === 'credit' ? 'Пробный зачёт' : 'Пробный экзамен') + '</a>' : '') +
       '</div>' +
       '</div>' +
