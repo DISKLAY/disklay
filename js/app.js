@@ -51,6 +51,7 @@
     dashboard: 'dashboard',
     study: 'studyHub',
     progress: 'progressHub',
+    community: 'communityHub',
     tests: 'tests',
     train: 'trainSetup',
     exam: 'examSetup',
@@ -410,7 +411,7 @@
     const subject = document.getElementById('contextSubject');
     const page = document.getElementById('contextPage');
     updateContextBase(route, histology);
-    const labels = {dashboard:'Главная', study:'Учёба', progress:'Мой прогресс', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель'};
+    const labels = {dashboard:'Главная', study:'Учёба', progress:'Мой прогресс', community:'Сообщество', teachers:'Отзывы о преподавателях', tests:'Тренировка · Базы', train:'Тренировка · Тесты', exam:'Экзамен', run:'Задания', summary:'Результат', portfolio:'Портфель', stats:'Статистика', rewards:'Награды', settings:'Настройки', profile:'Профиль', 'anatomy-skills':'Практические навыки', 'anatomy-oral':'Теория · 1 коллоквиум', myology:'Теория · 2 коллоквиум', 'cns-theory':'Теория · 4 коллоквиум', 'splanch-theory':'Теория · 3 коллоквиум', theory:'Теория', teachers:'Отзывы о преподавателях', admin:'Админ-панель'};
     const histologyLabels = {setup:'Препараты', atlas:'Атлас', structures:'Структуры', theory:'Тесты по теории', errors:'Ошибки', stats:'Статистика'};
     if (route.name === 'admin') {
       const section = AT.admin && (AT.admin.get(route.params.section) || AT.admin.list()[0]);
@@ -811,6 +812,10 @@
       const sec = root.querySelector('#keySection');
       if (sec) requestAnimationFrame(() => sec.scrollIntoView({ block: 'start' }));
     }
+    if (route.name === 'settings' && route.params.section === 'feedback') {
+      const sec = root.querySelector('#feedbackSection');
+      if (sec) requestAnimationFrame(() => sec.scrollIntoView({ block: 'start' }));
+    }
 
     const viewEl = root.querySelector('.view');
     if (viewEl) viewEl.classList.add('is-entering');
@@ -836,7 +841,7 @@
       : hash.name === 'progress' || histologyProgress ? 'progress'
       : study ? 'study'
       : ['stats', 'rewards', 'portfolio'].includes(hash.name) ? 'progress'
-      : hash.name === 'teachers' ? 'community'
+      : ['community', 'teachers'].includes(hash.name) ? 'community'
       : ['profile', 'settings'].includes(hash.name) ? 'profile' : 'study';
     const legacyActive = hash.name === 'dashboard' ? 'dashboard' : hash.name === 'portfolio' ? 'portfolio' : 'study';
     const studyLink = nav.querySelector('[data-route="study"]');
