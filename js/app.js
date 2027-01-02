@@ -567,6 +567,10 @@
   const BASE_KEY = 'anatomy-colloquium-selected';
   const NEXT_ROUTES = { train: '#/train', skills: '#/anatomy-skills', study: '#/study', home: '#/' };
   AT.nextRoute = key => NEXT_ROUTES[key] || null;
+  // При обычной смене базы сохраняем текущий экран; NEXT_ROUTES используется
+  // только для явного первого выбора из онбординга.
+  AT.baseSwitchTarget = (currentHash, nextRoute) => NEXT_ROUTES[nextRoute] ||
+    (typeof currentHash === 'string' && currentHash.charAt(0) === '#' ? currentHash : '#/');
   AT.baseChosen = function () {
     try { if (localStorage.getItem(BASE_KEY)) return true; } catch (e) { return true; }
     const state = AT.getState();
@@ -1051,8 +1055,9 @@
         // Сохраняем незавершённую сессию до перезагрузки и переключения банка.
         AT.save(true);
         localStorage.setItem(BASE_KEY, moduleSelect.value);
-        // После выбора базы — туда, куда человек шёл (тесты или навыки).
-        location.hash = NEXT_ROUTES[moduleSelect.dataset.nextRoute] || '#/';
+        // При обычной смене базы остаёмся на текущем экране. Переход в
+        // выбранный раздел выполняется только при явном nextRoute онбординга.
+        location.hash = AT.baseSwitchTarget(location.hash, moduleSelect.dataset.nextRoute);
         delete moduleSelect.dataset.nextRoute;
         // Иначе браузер вернёт прокрутку списка баз и раздел откроется с середины.
         window.scrollTo(0, 0);
