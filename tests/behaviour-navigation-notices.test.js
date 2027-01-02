@@ -49,15 +49,14 @@ test('плашку знакомства можно закрыть крестик
   } finally { app.close(); }
 });
 
-test('знакомство: «Написать отзыв» открывает существующую форму обратной связи', async () => {
+test('приветствие нового оформления компактное и содержит только одно основное действие', async () => {
   const app = await bootApp({ ...FIRST_INSTALL, hash: '#/study' });
   try {
     assert.equal(prompt(app), 'notice');
-    app.click('[data-nav-prompt="notice"][data-nav-action="feedback"]');
-    await app.waitFor(() => app.$('.feedback-modal form'), { message: 'форма' });
-    assert.equal(app.$('.feedback-form [data-kind="idea"]').getAttribute('aria-checked'), 'true');
-    assert.equal(app.$$('.feedback-modal').length, 1, 'новой формы не появилось');
-    assert.equal(prompt(app), '');
+    assert.match(app.text('#navigationPrompt'), /Medzo обновился/);
+    assert.deepEqual(app.$('#navigationPrompt .nav-prompt__actions button:not(.nav-prompt__close)').map(button => button.textContent.trim()), ['Понятно']);
+    assert.doesNotMatch(app.text('#navigationPrompt'), /особенно ценны отзывы|Написать отзыв/);
+    assert.equal(app.$('.feedback-modal').length, 0);
   } finally { app.close(); }
 });
 
