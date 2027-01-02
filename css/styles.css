@@ -3462,3 +3462,46 @@ html[data-navigation="new"].focus-mode .mobile-nav { display: none !important; }
 .key-settings > summary::after { content: '⌄'; flex: 0 0 auto; color: var(--text-2); font-size: 1.15em; transition: transform .18s ease; }
 .key-settings[open] > summary::after { transform: rotate(180deg); }
 .key-settings:not([open]) > :not(summary) { display: none; }
+
+
+/* Компактное знакомство с новым оформлением — не должно конкурировать с содержимым страницы. */
+.nav-prompt.nav-prompt--notice { max-width: 920px; margin: 8px auto 0; padding: 8px 12px; gap: 8px 12px; border-radius: 12px; box-shadow: none; }
+.nav-prompt--notice .nav-prompt__copy { flex: 1 1 260px; gap: 1px; }
+.nav-prompt--notice .nav-prompt__copy strong { font-size: .86rem; }
+.nav-prompt--notice .nav-prompt__copy span { font-size: .78rem; line-height: 1.35; }
+.nav-prompt--notice .nav-prompt__actions { flex: none; gap: 5px; }
+.nav-prompt--notice .nav-prompt__actions .btn { min-height: 34px; padding: 6px 10px; font-size: .78rem; }
+.nav-prompt--notice .nav-prompt__close { width: 28px; min-width: 28px; height: 28px; }
+.pwa-install__row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.pwa-install__copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pwa-install__copy strong { font-size: .9rem; }
+.pwa-install__copy span { color: var(--text-2); font-size: .82rem; line-height: 1.45; }
+.pwa-install__copy [data-status="installed"] { color: var(--ok); }
+.pwa-install__copy [data-status="unavailable"] { color: var(--muted); }
+.pwa-install__row .btn { flex: none; }
+.section-search { width: min(520px, calc(100% - 24px)); max-width: none; max-height: min(680px, calc(100dvh - 24px)); margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 24px 70px rgba(4, 10, 30, .32); }
+.section-search[open] { display: flex; flex-direction: column; }
+.section-search::backdrop { background: rgba(8, 13, 30, .58); }
+.section-search__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 22px 14px; }
+.section-search__head h2 { font-size: 1.05rem; }
+.section-search__head p { margin-top: 3px; color: var(--muted); font-size: .8rem; }
+.section-search__close { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 1.25rem; line-height: 1; }
+.section-search__field { display: flex; align-items: center; gap: 10px; margin: 0 22px 14px; padding: 0 12px; min-height: 48px; border: 1px solid var(--primary-border); border-radius: 12px; background: var(--surface-2); }
+.section-search__field svg { flex: none; width: 19px; height: 19px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
+.section-search__field input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: .92rem; }
+.section-search__results { min-height: 72px; max-height: min(430px, 55dvh); overflow-y: auto; padding: 0 12px 12px; }
+.section-search__result { display: flex; flex-direction: column; gap: 3px; padding: 12px 10px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.section-search__result + .section-search__result { border-top: 1px solid var(--border); }
+.section-search__result:hover, .section-search__result:focus-visible { outline: 0; background: var(--primary-soft); }
+.section-search__result strong { font-size: .88rem; }
+.section-search__result span { color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.section-search__empty { padding: 18px 10px; color: var(--muted); font-size: .84rem; text-align: center; }
+@media (max-width: 700px) {
+  .nav-prompt.nav-prompt--notice { margin: 8px 12px 0 46px; padding: 8px 10px; flex-direction: row; align-items: center; }
+  .nav-prompt--notice .nav-prompt__copy { flex-basis: 100%; }
+  .nav-prompt--notice .nav-prompt__actions { justify-content: flex-start; }
+  .pwa-install__row { align-items: stretch; flex-direction: column; }
+  .pwa-install__row .btn { width: 100%; justify-content: center; }
+  .section-search__head { padding: 17px 16px 12px; }
+  .section-search__field { margin: 0 16px 12px; }
+}
