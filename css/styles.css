@@ -2902,14 +2902,15 @@ html.tg-fullscreen .topbar { padding-top: var(--focus-top); }
 /* Without the former menu control, all header actions fit on one line even at high zoom. */
 @container (max-width: 250px) {
   .topbar__inner { flex-wrap: nowrap; gap: 3px; padding-inline: 5px; }
+  html[data-navigation="new"] body .topbar__inner { gap: 3px; padding-inline: 5px; }
   .brand { flex: 1 1 0; min-width: 0; }
   .brand__text { min-width: 0; }
   .brand__text .brand__meta { display: none; }
   .topbar .icon-btn { width: 32px; height: 32px; min-height: 32px; }
   .topbar-profile { width: 36px; height: 36px; }
   .topbar-profile-wrap.is-new-nav .topbar-profile__chevron { display: none; }
-  .brand__text strong { font-size: .68rem; }
-  .brand__flag { width: 13px; height: 8px; }
+  .brand__text strong { font-size: .62rem; }
+  .brand__flag { display: none; }
 }
 
 .course-sidebar__heading strong { font-size: .85rem; overflow-wrap: normal; }
