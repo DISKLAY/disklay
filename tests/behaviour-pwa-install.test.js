@@ -33,3 +33,15 @@ test('кнопка установки появляется только посл
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
+
+
+test('установленное приложение показывает статус и не предлагает повторную установку', async () => {
+  const app = await bootApp({ hash: '#/settings' });
+  try {
+    app.window.MedzoFullscreen.installed = () => true;
+    app.window.MedzoPwaInstall.refresh();
+    assert.equal(app.$('[data-pwa-status]').textContent, 'Установлено');
+    assert.equal(app.$('[data-pwa-install]').hidden, true);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
