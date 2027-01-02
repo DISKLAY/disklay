@@ -241,21 +241,25 @@
       }
       btn.setAttribute('aria-label', fresh ? SETTINGS_LABEL + ' (новое: настройте Medzo под себя)' : SETTINGS_LABEL);
     });
-    // В новой навигации шестерёнки в шапке нет — настройки живут в меню профиля.
-    const menuLink = document.querySelector('#topbarProfileMenu a[href="#/settings"]');
-    if (menuLink) {
-      let dot = menuLink.querySelector('.settings-dot');
+    // В новой навигации шестерёнки в шапке нет — путь до настроек проходит
+    // через меню профиля на desktop и карточку профиля на мобильных устройствах.
+    const destinations = [
+      document.querySelector('#topbarProfileMenu a[href="#/settings"]'),
+      document.querySelector('#app [data-hub-card][href="#/settings"]')
+    ].filter(Boolean);
+    destinations.forEach((link) => {
+      let dot = link.querySelector('.settings-dot');
       if (fresh && !dot) {
         dot = document.createElement('span');
         dot.className = 'settings-dot';
         dot.setAttribute('aria-hidden', 'true');
-        menuLink.appendChild(dot);
+        link.appendChild(dot);
       } else if (!fresh && dot) {
         dot.remove();
       }
-      if (fresh) menuLink.setAttribute('aria-label', 'Настройки (новое: настройте Medzo под себя)');
-      else menuLink.removeAttribute('aria-label');
-    }
+      if (fresh) link.setAttribute('aria-label', 'Настройки (новое: настройте Medzo под себя)');
+      else link.removeAttribute('aria-label');
+    });
   }
 
   function closeSettingsHint() {
