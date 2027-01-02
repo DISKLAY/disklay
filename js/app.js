@@ -940,7 +940,7 @@
     if (viewEl) viewEl.classList.add('is-entering');
   }
 
-  const SETTINGS_SECTIONS = { key: 'keySection', data: 'dataSection', feedback: 'feedbackSection', navigation: 'navigationSection' };
+  const SETTINGS_SECTIONS = { key: 'keySection', data: 'dataSection', feedback: 'feedbackSection', navigation: 'navigationSection', pwa: 'pwaInstallSection' };
 
   function updateNav(name) {
     if (!nav) return;
