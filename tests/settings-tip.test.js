@@ -80,11 +80,18 @@ test('кнопка «Открыть настройки» в подсказке �
 test('в новой навигации точка у «Настроек» в меню профиля и убирается после открытия настроек', async () => {
   const app = await bootApp({ navigation: 'new', seenSettingsHint: false });
   try {
-    const menuDot = () => app.$('#topbarProfileMenu a[href="#/settings"] .settings-dot');
+    const menuLink = () => app.$('#topbarProfileMenu a[href="#/settings"]');
+    const menuDot = () => menuLink() && menuLink().querySelector('.settings-dot');
     assert.ok(menuDot(), 'красная точка у «Настроек» в меню профиля');
-    assert.match(app.$('#topbarProfileMenu a[href="#/settings"]').getAttribute('aria-label'), /новое: настройте Medzo под себя/);
+    assert.match(menuLink().getAttribute('aria-label'), /новое: настройте Medzo под себя/);
+    // Мобильный путь: аватар открывает профиль, а не desktop-выпадающее меню.
+    await app.go('#/profile');
+    const profileSettings = () => app.$('#app [data-hub-card][href="#/settings"]');
+    assert.ok(profileSettings(), 'в профиле есть карточка настроек');
+    assert.ok(profileSettings().querySelector('.settings-dot'), 'точка дублируется на доступной мобильной карточке');
     await app.go('#/settings');
     assert.equal(menuDot(), null, 'после открытия настроек точка убрана');
+    assert.equal(profileSettings(), null, 'карточка профиля размонтирована на странице настроек');
     assert.deepEqual(app.errors, []);
   } finally {
     app.close();
@@ -140,4 +147,31 @@ test('флаг настроек не входит в облачную копию
   assert.equal(Object.hasOwn(S.capture(store).records, KEY), false);
   S.apply(store, { schema: 2, records: {} });
   assert.equal(data[KEY], 'opened');
+});
+
+
+test('новые отзывы администратора доступны из мобильного профиля и отмечены на обоих переходах', async () => {
+  const app = await bootApp({ navigation: 'new' });
+  try {
+    // Имитируем уже подтверждённые права администратора без сетевых вызовов.
+    app.window.MedzoStudySync.isDev = () => true;
+    app.window.dispatchEvent(new app.window.Event('medzo-admin-access'));
+    await app.go('#/profile');
+    const inboxCard = () => app.$('#app [data-hub-card="admin-feedback"]');
+    assert.ok(inboxCard(), 'администратор видит входящие отзывы в профиле');
+    assert.equal(inboxCard().getAttribute('href'), '#/admin?section=feedback');
+
+    app.window.dispatchEvent(new app.window.CustomEvent('medzo-feedback-unread', { detail: { unread: true } }));
+    assert.ok(app.$('#topbarProfileUnread') && !app.$('#topbarProfileUnread').hidden, 'точка остаётся на аватаре');
+    assert.ok(inboxCard().querySelector('.settings-dot'), 'точка ведёт к карточке входящих отзывов на мобильном');
+    const menuInbox = app.$('#topbarProfileMenu [data-profile-admin-feedback]');
+    assert.ok(menuInbox.querySelector('.settings-dot'), 'точка есть и у desktop-пункта меню');
+
+    await app.go('#/admin?section=feedback');
+    app.window.dispatchEvent(new app.window.CustomEvent('medzo-feedback-unread', { detail: { unread: false } }));
+    assert.equal(app.$('#topbarProfileUnread').hidden, true, 'точка аватара снимается при отсутствии новых сообщений');
+    assert.deepEqual(app.errors, []);
+  } finally {
+    app.close();
+  }
 });
