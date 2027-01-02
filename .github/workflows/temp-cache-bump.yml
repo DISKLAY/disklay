@@ -1,0 +1,30 @@
+name: Temporary cache version bump
+
+on:
+  push:
+    branches:
+      - feat/pwa-navigation-search-welcome
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    if: github.event.head_commit.message == 'Run cache version bump'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/pwa-navigation-search-welcome
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bump frontend cache version and fingerprint
+        run: npm run version:bump
+      - name: Commit generated cache metadata
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html sw.js js css .cache-fingerprint
+          git commit -m "chore: bump frontend cache version"
+          git push origin feat/pwa-navigation-search-welcome
