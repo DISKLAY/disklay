@@ -4,11 +4,13 @@
 
   let installPrompt = null;
   let installPending = false;
+  let appInstalled = false;
   const listeners = new Set();
   const IOS = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') ||
     (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
 
   function installed() {
+    if (appInstalled) return true;
     try {
       if (root.MedzoFullscreen && typeof root.MedzoFullscreen.installed === 'function' && root.MedzoFullscreen.installed()) return true;
     } catch (_) { /* используем независимые признаки ниже */ }
@@ -53,6 +55,7 @@
   });
 
   root.addEventListener('appinstalled', () => {
+    appInstalled = true;
     installPrompt = null;
     installPending = false;
     notify();
@@ -78,7 +81,7 @@
       notify();
       await prompt.prompt();
       const choice = await prompt.userChoice;
-      installPending = false;
+      installPending = !!(choice && choice.outcome === 'accepted');
       if (choice && choice.outcome === 'accepted') {
         // appinstalled — единственный надёжный сигнал завершённой установки.
         notify();
