@@ -44,6 +44,10 @@ test('после выбора база запоминается; маршрут 
   assert.equal(AT.nextRoute('skills'), '#/anatomy-skills');
   assert.equal(AT.nextRoute('javascript:alert(1)'), null);
   assert.equal(AT.nextRoute(undefined), null);
+  assert.equal(AT.baseSwitchTarget('#/study', undefined), '#/study', 'обычная смена базы сохраняет текущий раздел');
+  assert.equal(AT.baseSwitchTarget('#/settings?section=data', null), '#/settings?section=data', 'сохраняются параметры текущего маршрута');
+  assert.equal(AT.baseSwitchTarget('#/tests?next=train', 'train'), '#/train', 'первый выбор базы из онбординга ведёт в запрошенный раздел');
+  assert.equal(AT.baseSwitchTarget('/', undefined), '#/', 'некорректный адрес безопасно заменяется главной');
 });
 
 test('главная: у новичка «Тесты» и «Навыки» ведут в «Базы» с ?next=, у остальных — сразу в раздел', () => {
