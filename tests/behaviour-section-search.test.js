@@ -46,3 +46,21 @@ test('поиск учитывает предмет и версию навига�
     assert.deepEqual(legacy.errors, []);
   } finally { legacy.close(); }
 });
+
+test('поиск: теория ведёт прямо в конспект, анатомия находит учёбу, Escape закрывает диалог', async () => {
+  const app = await bootApp({ hash: '#/', navigation: 'new' });
+  try {
+    app.click('#sectionSearchOpen');
+    const dialog = app.$('.section-search');
+    assert.equal(dialog.open, true);
+    const input = app.$('.section-search input');
+    const run = (q) => { input.value = q; input.dispatchEvent(new app.window.Event('input', { bubbles: true })); };
+    run('конспект');
+    assert.equal(app.$('.section-search__result').getAttribute('href'), '#/anatomy-oral?section=notes');
+    run('анатомия');
+    assert.equal(app.$('.section-search__result').getAttribute('href'), '#/study');
+    app.window.document.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(dialog.open, false);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});

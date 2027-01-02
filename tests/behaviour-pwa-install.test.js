@@ -45,3 +45,30 @@ test('установленное приложение показывает ст�
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
+
+test('отклонение нативного диалога скрывает кнопку и не оставляет ожидание', async () => {
+  const app = await bootApp({ hash: '#/settings' });
+  try {
+    const event = new app.window.Event('beforeinstallprompt', { cancelable: true });
+    event.prompt = async () => {};
+    event.userChoice = Promise.resolve({ outcome: 'dismissed' });
+    app.window.dispatchEvent(event);
+    assert.equal(app.$('[data-pwa-install]').hidden, false);
+    app.click('[data-pwa-install]');
+    await app.waitFor(() => app.$('[data-pwa-status]').textContent !== 'Ожидает подтверждения', { message: 'состояние после отказа' });
+    assert.equal(app.$('[data-pwa-install]').hidden, true);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('встроенный браузер показывает причину недоступности установки', async () => {
+  const app = await bootApp({ hash: '#/settings' });
+  try {
+    app.window.MedzoTelegramLaunch = {};
+    app.window.MedzoPwaInstall.refresh();
+    assert.equal(app.$('[data-pwa-status]').textContent, 'Недоступно здесь');
+    assert.match(app.$('[data-pwa-help]').textContent, /встроенный браузер/);
+    assert.equal(app.$('[data-pwa-install]').hidden, true);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});

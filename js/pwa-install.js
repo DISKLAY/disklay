@@ -4,10 +4,14 @@
 
   let installPrompt = null;
   let installPending = false;
+  let pendingTimer = null;
   let appInstalled = false;
   const listeners = new Set();
-  const IOS = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') ||
+  const IOS_UA = navigator.userAgent || '';
+  const IOS = /iPad|iPhone|iPod/i.test(IOS_UA) ||
     (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+  // В iOS-браузерах вне Safari (Chrome/Firefox/Edge) «На экран Домой» не работает.
+  const IOS_SAFARI = IOS && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(IOS_UA);
 
   function installed() {
     if (appInstalled) return true;
@@ -35,6 +39,7 @@
     if (installPending) return { status: 'pending', label: 'Ожидает подтверждения', message: 'Завершите установку в системном окне браузера.' };
     if (installPrompt) return { status: 'available', label: 'Доступно', message: 'Установите Medzo, чтобы запускать его отдельно от вкладок браузера.' };
     if (embedded()) return { status: 'unavailable', label: 'Недоступно здесь', message: 'Откройте Medzo в Safari или Chrome — встроенный браузер не поддерживает установку.' };
+    if (IOS && !IOS_SAFARI) return { status: 'unavailable', label: 'Недоступно здесь', message: 'На iOS приложение устанавливается только через Safari — откройте Medzo в Safari.' };
     if (IOS) return { status: 'manual', label: 'Ручная установка', message: 'Нажмите «Поделиться» в меню браузера и выберите «На экран Домой».' };
     if (!root.isSecureContext || !('serviceWorker' in navigator)) {
       return { status: 'unavailable', label: 'Недоступно', message: 'Этот браузер или способ открытия не поддерживает установку приложения.' };
@@ -55,6 +60,7 @@
   });
 
   root.addEventListener('appinstalled', () => {
+    clearTimeout(pendingTimer);
     appInstalled = true;
     installPrompt = null;
     installPending = false;
@@ -82,14 +88,21 @@
       await prompt.prompt();
       const choice = await prompt.userChoice;
       installPending = !!(choice && choice.outcome === 'accepted');
-      if (choice && choice.outcome === 'accepted') {
-        // appinstalled — единственный надёжный сигнал завершённой установки.
+      if (installPending) {
+        // appinstalled — единственный надёжный сигнал завершённой установки, но
+        // если установка после согласия сорвалась, событие может не прийти:
+        // не оставляем блок в ожидании до перезагрузки.
+        clearTimeout(pendingTimer);
+        pendingTimer = setTimeout(() => {
+          if (installPending && !appInstalled) { installPending = false; notify(); }
+        }, 120000);
         notify();
         return true;
       }
       notify();
       return false;
     } catch (_) {
+      clearTimeout(pendingTimer);
       installPending = false;
       notify();
       return false;
