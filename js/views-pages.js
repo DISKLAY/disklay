@@ -569,12 +569,20 @@
      панель ведёт сюда). В прежней навигации профиль не меняется. */
   function profileLinks() {
     if (!window.MedzoNav || !window.MedzoNav.isNew() || !AT.hubs) return '';
-    return AT.hubs.section('Настройки и данные', [
+    const links = [
       { id: 'settings', title: 'Настройки', text: 'Тема, правила проверки, ключ ответов, промокод, версия навигации.', icon: 'settings', href: '#/settings' },
       { id: 'data', title: 'Данные', text: 'Выгрузка прогресса и сброс статистики выбранной базы.', icon: 'download', tone: 'teal', href: '#/settings?section=data' },
       { id: 'community', title: 'Сообщество', text: 'Отзывы о преподавателях и общий рейтинг.', icon: 'users', tone: 'violet', href: '#/community' },
       { id: 'feedback', title: 'Обратная связь', text: 'Сообщить об ошибке или предложить идею.', icon: 'flag', tone: 'rose', feedback: 'general' }
-    ], 'Учебная копия и синхронизация — в блоке «Вход и синхронизация» выше. Прежнюю навигацию можно вернуть в <a class="link" href="#/settings?section=navigation">настройках</a>.');
+    ];
+    // На телефоне выпадающего меню нет, поэтому администратору нужен такой же
+    // прямой путь к входящим отзывам внутри профиля.
+    const sync = window.MedzoStudySync;
+    if (sync && sync.isDev && sync.isDev()) {
+      links.push({ id: 'admin-feedback', title: 'Входящие отзывы', text: 'Новые сообщения пользователей и ответы на них.', icon: 'flag', tone: 'rose', href: '#/admin?section=feedback' });
+    }
+    return AT.hubs.section('Настройки и данные', links,
+      'Учебная копия и синхронизация — в блоке «Вход и синхронизация» выше. Прежнюю навигацию можно вернуть в <a class="link" href="#/settings?section=navigation">настройках</a>.');
   }
 
   views.profile = function () {
