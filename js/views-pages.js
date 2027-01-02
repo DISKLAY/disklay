@@ -614,6 +614,21 @@
       '<div class="segmented" role="radiogroup" aria-label="Версия навигации">' + option('new', 'Новая') + option('legacy', 'Прежняя') + '</div></section>';
   }
 
+  function pwaInstallSection() {
+    const state = window.MedzoPWA ? window.MedzoPWA.state() : {
+      status: 'unavailable', label: 'Установка недоступна',
+      description: 'Проверяем возможности браузера…'
+    };
+    return '<section class="card card--pad pwa-install" id="pwaInstallSection">' +
+      '<h2 class="card__title">Установка приложения</h2>' +
+      '<p class="muted small" id="pwaInstallDescription">' + esc(state.description) + '</p>' +
+      '<div class="pwa-install__row"><strong id="pwaInstallStatus" role="status">' + esc(state.label) + '</strong>' +
+      '<button type="button" class="btn btn--primary btn--sm" id="pwaInstallAction" data-action="pwa-install"' +
+      (state.action ? '' : ' hidden') + '>' + esc(state.action || 'Установить приложение') + '</button></div>' +
+      '<p class="muted small pwa-install__help" id="pwaInstallHelp" hidden>В меню Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».</p>' +
+      '</section>';
+  }
+
   views.settings = function () {
     if (typeof window !== 'undefined' && /[?&]section=key(?:&|$)/.test((window.location && window.location.hash) || '')) uiState.keySectionOpen = true;
     const settings = AT.getState().settings;
@@ -621,6 +636,8 @@
 
     let html = '<div class="view view--narrow">';
     html += '<div class="page-head"><h1>Настройки</h1><p>Оформление и правила проверки.</p></div>';
+
+    html += pwaInstallSection();
 
     html += '<section class="card card--pad"><h2 class="card__title">Оформление</h2>' +
       '<div class="segmented">' +
@@ -683,6 +700,21 @@
     const mount = (root) => {
       const view = root.querySelector('.view--narrow') || root;
       if (window.MedzoStudySync) window.MedzoStudySync.mountVisibility(view);
+      const pwaSection = view.querySelector('#pwaInstallSection');
+      const syncPwaState = () => {
+        if (!pwaSection || !window.MedzoPWA) return;
+        const state = window.MedzoPWA.state();
+        const status = pwaSection.querySelector('#pwaInstallStatus');
+        const description = pwaSection.querySelector('#pwaInstallDescription');
+        const action = pwaSection.querySelector('#pwaInstallAction');
+        if (status) status.textContent = state.label;
+        if (description) description.textContent = state.description;
+        if (action) { action.hidden = !state.action; action.textContent = state.action || 'Установить приложение'; }
+      };
+      if (pwaSection && window.MedzoPWA) {
+        window.addEventListener('medzo-pwa-state', syncPwaState);
+        if (AT.onCleanup) AT.onCleanup(() => window.removeEventListener('medzo-pwa-state', syncPwaState));
+      }
       const keyPanel = view.querySelector('#keySection');
       if (keyPanel) keyPanel.addEventListener('toggle', () => { uiState.keySectionOpen = keyPanel.open; });
       key.mount(root);
@@ -694,7 +726,15 @@
         const btn = e.target.closest('[data-action]');
         if (!btn) return;
         const action = btn.getAttribute('data-action');
-        if (action === 'set-navigation') {
+        if (action === 'pwa-install') {
+          const state = window.MedzoPWA && window.MedzoPWA.state();
+          if (state && state.status === 'manual') {
+            const help = view.querySelector('#pwaInstallHelp');
+            if (help) help.hidden = false;
+          } else if (window.MedzoPWA) {
+            window.MedzoPWA.install();
+          }
+        } else if (action === 'set-navigation') {
           const mode = btn.getAttribute('data-navigation');
           if (window.MedzoNav && window.MedzoNav.mode() !== mode && window.MedzoNav.setMode(mode, 'settings')) {
             toast(mode === 'new' ? 'Включена новая навигация' : 'Включена прежняя навигация');
