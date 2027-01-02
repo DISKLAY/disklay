@@ -3370,14 +3370,9 @@ html[data-navigation="new"] .topbar-settings { display: none !important; }
 html[data-navigation="new"] body:not([data-subject="admin"]) #histologySidebar,
 html[data-navigation="new"] body:not([data-subject="admin"]) #adminSidebar { display: none !important; }
 
-/* Под шапкой — только выбранная база анатомии; пути нет. */
-html[data-navigation="new"] .context-nav > :not(.context-nav__base) { display: none !important; }
-html[data-navigation="new"] .context-nav__base { margin-left: 0; }
-html[data-navigation="new"] .context-nav.is-empty { display: none; }
-@media (max-width: 700px) {
-  /* На телефоне строка остаётся и пустой: в ней место для кнопки бокового меню. */
-  html[data-navigation="new"] .context-nav.is-empty { display: flex; }
-}
+/* Путь под шапкой одинаковый в обеих навигациях: предмет, текущий раздел и бейдж
+   базы. Иначе на вложенных экранах («Награды и оформление» из «Моего прогресса»,
+   разделы «Сообщества») непонятно, где находишься и куда дальше. */
 
 
 html[data-navigation="new"] .training-back-nav {

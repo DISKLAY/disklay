@@ -117,7 +117,7 @@ test('новая навигация: активный раздел на кажд
   } finally { app.close(); }
 });
 
-test('новая навигация: в боковом меню только предметы, под шапкой только база, лента тренировки — одна кнопка назад', async () => {
+test('новая навигация: в боковом меню только предметы, под шапкой полный путь с бейджем базы, лента тренировки — одна кнопка назад', async () => {
   const app = await bootApp({ hash: '#/train', navigation: 'new' });
   try {
     assert.equal(app.$('#primaryNav').hidden, false, 'основная навигация в шапке');
@@ -127,8 +127,8 @@ test('новая навигация: в боковом меню только п�
     assert.ok(shown('.subject-switch'), 'в нём выбор предмета');
     assert.equal(shown('#anatomySidebar'), false, 'разделов анатомии в боковом меню нет');
     assert.equal(shown('#histologySidebar'), false, 'разделов гистологии в боковом меню нет');
-    assert.equal(shown('#contextSubject'), false, 'пути под шапкой нет');
-    assert.equal(shown('#contextPage'), false);
+    assert.ok(shown('#contextSubject'), 'предмет в пути под шапкой виден');
+    assert.ok(shown('#contextPage'), 'текущий раздел в пути виден');
     assert.ok(shown('#contextBase'), 'под шапкой — выбранная база');
     assert.match(app.$('#contextBase').textContent, /^Коллоквиум 1 · /);
     assert.equal(app.$('.anatomy-training-nav'), null, 'старая лента режимов удалена с экрана');
@@ -148,7 +148,8 @@ test('новая навигация учитывает предмет: из ги
     assert.match(href('study'), /histology/);
     assert.equal(href('progress'), '#/progress?subject=histology');
     assert.equal(app.window.getComputedStyle(app.$('#histologySidebar')).display, 'none', 'разделы гистологии — в «Учёбе», не в боковом меню');
-    assert.ok(app.$('.context-nav').classList.contains('is-empty'), 'у гистологии нет базы — строка под шапкой пустая');
+    assert.equal(app.text('#contextPage'), 'Атлас', 'путь гистологии виден и без бейджа базы');
+    assert.notEqual(app.window.getComputedStyle(app.$('#contextPage')).display, 'none', 'текущий раздел гистологии подсвечен в пути');
     await app.go('#/histology?section=errors');
     assert.equal(primaryActive(app), 'progress');
     await app.go('#/profile');
@@ -158,6 +159,20 @@ test('новая навигация учитывает предмет: из ги
     await app.go('#/');
     assert.doesNotMatch(href('study'), /histology/, 'главная — анатомия');
     assert.equal(app.document.body.dataset.subject, 'anatomy');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('новая навигация: путь и подсветка на «Награды и оформление» ведут через «Мой прогресс»', async () => {
+  const app = await bootApp({ hash: '#/rewards', navigation: 'new' });
+  try {
+    assert.equal(app.text('#contextPage'), 'Награды и оформление', 'полное название раздела в пути');
+    assert.equal(app.text('#contextSubject'), 'Анатомия');
+    assert.equal(primaryActive(app), 'progress', 'в шапке подсвечен «Мой прогресс»');
+    assert.equal(mobileActive(app), 'progress', 'в нижней панели подсвечен «Прогресс»');
+    await app.go('#/community');
+    assert.equal(app.text('#contextPage'), 'Сообщество', 'путь также полон на «Сообществе»');
+    assert.equal(primaryActive(app), 'community');
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });
