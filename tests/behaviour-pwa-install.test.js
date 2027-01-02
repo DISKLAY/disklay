@@ -26,7 +26,7 @@ test('кнопка установки появляется только посл
     app.click('[data-pwa-install]');
     await app.waitFor(() => prompted === 1, { message: 'нативный диалог установки' });
     await app.settle();
-    assert.match(app.$('[data-pwa-status]').textContent, /Ожидает|Доступно|Установлено/);
+    assert.notEqual(app.$('[data-pwa-status]').textContent, 'Установлено', 'принятие диалога ещё не доказывает завершение установки');
     app.window.dispatchEvent(new app.window.Event('appinstalled'));
     assert.equal(app.$('[data-pwa-install]').hidden, true);
     assert.equal(app.$('[data-pwa-status]').textContent, 'Установлено');
