@@ -2903,6 +2903,8 @@ html.tg-fullscreen .topbar { padding-top: var(--focus-top); }
 @container (max-width: 250px) {
   .topbar__inner { flex-wrap: nowrap; gap: 3px; padding-inline: 5px; }
   .brand { flex: 1 1 0; min-width: 0; }
+  .brand__text { min-width: 0; }
+  .brand__meta { display: none; }
   .topbar .icon-btn { width: 32px; height: 32px; min-height: 32px; }
   .topbar-profile { width: 36px; height: 36px; }
   .topbar-profile__chevron { display: none; }
