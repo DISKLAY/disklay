@@ -3223,6 +3223,12 @@ body { container: viewport-shell / inline-size; }
 .course-sidebar__toggle > .gift-dot { top: 6px; right: 6px; }
 .course-sidebar.is-expanded .course-sidebar__toggle > .gift-dot { display: none; }
 .appearance-card--gift > .gift-dot { z-index: 1; top: 10px; right: 10px; width: 12px; height: 12px; }
+/* Точки в новой навигации: настройки — в меню профиля, новинки «Наград» — у «Моего прогресса». */
+.topbar-profile-menu a { position: relative; }
+.topbar-profile-menu .settings-dot { top: 50%; right: 10px; transform: translateY(-50%); }
+.mobile-nav a { position: relative; }
+.primary-nav .gift-dot { top: 4px; right: 4px; }
+.mobile-nav .gift-dot { top: 5px; right: 5px; }
 .settings-hint { position: fixed; z-index: 80; right: 20px; bottom: 20px; width: min(360px, calc(100% - 24px)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); animation: settings-hint-in .25s var(--ease); }
 .settings-hint__icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--primary-soft); color: var(--primary); }
 .settings-hint__body { display: grid; gap: 2px; align-content: center; }

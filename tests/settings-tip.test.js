@@ -77,6 +77,20 @@ test('кнопка «Открыть настройки» в подсказке �
   }
 });
 
+test('в новой навигации точка у «Настроек» в меню профиля и убирается после открытия настроек', async () => {
+  const app = await bootApp({ navigation: 'new', seenSettingsHint: false });
+  try {
+    const menuDot = () => app.$('#topbarProfileMenu a[href="#/settings"] .settings-dot');
+    assert.ok(menuDot(), 'красная точка у «Настроек» в меню профиля');
+    assert.match(app.$('#topbarProfileMenu a[href="#/settings"]').getAttribute('aria-label'), /новое: настройте Medzo под себя/);
+    await app.go('#/settings');
+    assert.equal(menuDot(), null, 'после открытия настроек точка убрана');
+    assert.deepEqual(app.errors, []);
+  } finally {
+    app.close();
+  }
+});
+
 test('подсказки нет во время экскурсии и сразу после неё; точка видна', async () => {
   const app = await bootApp({ seenTour: false, seenSettingsHint: false });
   try {

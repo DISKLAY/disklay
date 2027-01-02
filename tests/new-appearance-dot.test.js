@@ -53,6 +53,24 @@ test('у кого «Шахматы» уже есть — точки нет; ви
   }
 });
 
+test('в новой навигации точка у «Моего прогресса», а не на кнопке боковой панели', async () => {
+  let app = await bootApp({ now: AFTER_PROMO, seenNewAppearance: false, navigation: 'new' });
+  try {
+    assert.ok(app.$('[data-primary-route="progress"] .gift-dot'), 'точка у «Мой прогресс» в шапке');
+    assert.ok(app.$('[data-mobile-nav="progress"] .gift-dot'), 'точка у «Прогресса» в нижней панели');
+    assert.match(app.$('[data-primary-route="progress"]').getAttribute('aria-label'), /новое: оформление «Шахматы»/);
+    assert.equal(app.$('#courseToggle .gift-dot'), null, 'на кнопке выбора предмета точки нет');
+    assert.equal(sidebarDots(app), 0, 'в скрытой легаси-навигации точек нет');
+
+    await app.go('#/rewards');
+    assert.equal(app.$('[data-primary-route="progress"] .gift-dot'), null, 'после визита в «Награды» точка убрана');
+    assert.equal(app.$('[data-mobile-nav="progress"] .gift-dot'), null);
+    assert.deepEqual(app.errors, []);
+  } finally {
+    app.close();
+  }
+});
+
 test('браузерный аудит помечает новинку увиденной', () => {
   const audit = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'audit-browser.cjs'), 'utf8');
   assert.match(audit, /localStorage\.setItem\('medzo-new-appearance-v1', 'chess'\)/);

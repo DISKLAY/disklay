@@ -241,6 +241,21 @@
       }
       btn.setAttribute('aria-label', fresh ? SETTINGS_LABEL + ' (новое: настройте Medzo под себя)' : SETTINGS_LABEL);
     });
+    // В новой навигации шестерёнки в шапке нет — настройки живут в меню профиля.
+    const menuLink = document.querySelector('#topbarProfileMenu a[href="#/settings"]');
+    if (menuLink) {
+      let dot = menuLink.querySelector('.settings-dot');
+      if (fresh && !dot) {
+        dot = document.createElement('span');
+        dot.className = 'settings-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        menuLink.appendChild(dot);
+      } else if (!fresh && dot) {
+        dot.remove();
+      }
+      if (fresh) menuLink.setAttribute('aria-label', 'Настройки (новое: настройте Medzo под себя)');
+      else menuLink.removeAttribute('aria-label');
+    }
   }
 
   function closeSettingsHint() {
@@ -357,14 +372,7 @@
     const gift = giftFresh();
     const fresh = gift || !!newAppearance();
     const news = (gift ? ['подарок «Новый год»'] : []).concat(newAppearance() ? ['оформление «' + window.AT.game.appearances[NEW_APPEARANCE].title + '»'] : []);
-    // На телефоне ссылки скрыты в свёрнутой навигации — точка и на её кнопке.
-    const toggle = document.getElementById('courseToggle');
-    if (toggle) {
-      const dot = toggle.querySelector('.gift-dot');
-      if (fresh && !dot) toggle.insertAdjacentHTML('beforeend', '<span class="gift-dot" aria-hidden="true"></span>');
-      else if (!fresh && dot) dot.remove();
-    }
-    document.querySelectorAll('[data-sidebar-route="rewards"]').forEach((link) => {
+    const mark = (link) => {
       let dot = link.querySelector('.gift-dot');
       if (fresh && !dot) {
         dot = document.createElement('span');
@@ -376,7 +384,26 @@
       }
       const label = link.textContent.trim();
       link.setAttribute('aria-label', fresh ? label + ' (новое: ' + news.join(', ') + ')' : label);
-    });
+    };
+    if (window.MedzoNav && window.MedzoNav.isNew()) {
+      // В новой навигации «Награды и оформление» — карточка в хабе «Мой прогресс»:
+      // точка у ссылок на прогресс, а не на кнопке боковой панели (там только выбор предмета).
+      document.querySelectorAll('[data-primary-route="progress"], [data-mobile-nav="progress"]').forEach(mark);
+      const toggle = document.getElementById('courseToggle');
+      const toggleDot = toggle && toggle.querySelector('.gift-dot');
+      if (toggleDot) toggleDot.remove();
+      document.querySelectorAll('[data-sidebar-route="rewards"] .gift-dot').forEach((dot) => dot.remove());
+      return;
+    }
+    // На телефоне ссылки скрыты в свёрнутой навигации — точка и на её кнопке.
+    const toggle = document.getElementById('courseToggle');
+    if (toggle) {
+      const dot = toggle.querySelector('.gift-dot');
+      if (fresh && !dot) toggle.insertAdjacentHTML('beforeend', '<span class="gift-dot" aria-hidden="true"></span>');
+      else if (!fresh && dot) dot.remove();
+    }
+    document.querySelectorAll('[data-sidebar-route="rewards"]').forEach(mark);
+    document.querySelectorAll('[data-primary-route="progress"] .gift-dot, [data-mobile-nav="progress"] .gift-dot').forEach((dot) => dot.remove());
   }
 
   async function showGift() {
