@@ -17,7 +17,7 @@
   ];
 
   const normalize = (value) => String(value || '').toLocaleLowerCase('ru-RU').replace(/ё/g, 'е')
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim().replace(/\\s+/g, ' ');
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
 
   function matches(entry, query) {
     const q = normalize(query);
