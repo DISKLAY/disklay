@@ -3226,6 +3226,8 @@ body { container: viewport-shell / inline-size; }
 /* Точки в новой навигации: настройки — в меню профиля, новинки «Наград» — у «Моего прогресса». */
 .topbar-profile-menu a { position: relative; }
 .topbar-profile-menu .settings-dot { top: 50%; right: 10px; transform: translateY(-50%); }
+.view [data-hub-card] { position: relative; }
+.view [data-hub-card] .settings-dot { top: 12px; right: 12px; }
 .mobile-nav a { position: relative; }
 .primary-nav .gift-dot { top: 4px; right: 4px; }
 .mobile-nav .gift-dot { top: 5px; right: 5px; }
