@@ -3505,3 +3505,7 @@ html[data-navigation="new"].focus-mode .mobile-nav { display: none !important; }
   .section-search__head { padding: 17px 16px 12px; }
   .section-search__field { margin: 0 16px 12px; }
 }
+
+.pwa-install [hidden] { display: none !important; }
+.section-search-trigger .icon { width: 19px; height: 19px; }
+.nav-prompt--notice .nav-prompt__actions { display: flex; flex-wrap: wrap; }
