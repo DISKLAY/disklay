@@ -210,9 +210,9 @@
     } else if (state.mode === 'new' && state.notice === 'pending') {
       p = {
         kind: 'notice',
-        title: 'Платформа выглядит по-новому',
-        text: 'Разделы собраны в ' + SECTIONS + '. Расскажите, что удобно, а что нет, — особенно ценны отзывы тех, кто пользовался прежней версией.',
-        actions: [{ id: 'ok', label: 'Понятно', primary: true }, { id: 'feedback', label: 'Написать отзыв' }]
+        title: 'Medzo обновился',
+        text: 'Разделы собраны по темам. Найти нужное можно через поиск по разделам.',
+        actions: [{ id: 'ok', label: 'Понятно', primary: true }]
       };
     } else if (FEEDBACK_ROUTES.includes(routeName) && (shownKind === 'feedback' || (!shownKind && feedbackDue(now())))) {
       p = {
