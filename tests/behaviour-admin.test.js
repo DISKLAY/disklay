@@ -48,6 +48,7 @@ test('администратор: пункт в меню, разделы, вкл
     const link = app.$('[data-subject-link="admin"]');
     assert.equal(link.hidden, false, 'пункт «Админ-панель» виден');
     assert.equal(link.getAttribute('aria-current'), 'page');
+    assert.equal(app.$('[data-profile-admin-feedback]').hidden, false, 'в меню профиля есть прямой путь к входящим отзывам');
     assert.equal(app.document.body.dataset.subject, 'admin');
     assert.deepEqual(app.$$('.admin-tabs a').map((a) => a.textContent.trim()), ['Обзор', 'Пользователи', 'Сообщения', 'Структуры']);
     assert.equal(app.$$('#adminSidebarNav a').length, 4, 'разделы в боковом меню');

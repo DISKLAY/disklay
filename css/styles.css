@@ -2777,13 +2777,33 @@ html.tg-fullscreen .topbar { padding-top: var(--focus-top); }
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--medal-ink) 22%, transparent);
 }
 
-/* Profile shortcut on the right of the top bar. */
-.topbar-profile { flex: none; width: 42px; height: 42px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--primary-border); border-radius: 50%; background: var(--primary-soft); color: var(--primary); box-shadow: var(--shadow-xs); }
+/* Profile shortcut and its discoverable menu on the right of the top bar. */
+.topbar-profile-wrap { position: relative; display: flex; flex: none; align-items: center; gap: 2px; }
+.topbar-profile { position: relative; flex: none; width: 42px; height: 42px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--primary-border); border-radius: 50%; background: var(--primary-soft); color: var(--primary); box-shadow: var(--shadow-xs); }
 .topbar-profile:hover { border-color: var(--primary); }
 .topbar-profile:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .topbar-profile__placeholder { width: 23px; height: 23px; grid-area: 1 / 1; }
 .topbar-profile img { width: 100%; height: 100%; display: block; object-fit: cover; grid-area: 1 / 1; }
 .topbar-profile [hidden] { display: none; }
+.topbar-profile__chevron { display: none; width: 22px; height: 42px; padding: 0; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; }
+.topbar-profile__chevron svg { width: 17px; height: 17px; transition: transform .16s ease; }
+.topbar-profile-wrap.is-new-nav .topbar-profile__chevron { display: grid; }
+.topbar-profile-wrap.is-menu-open .topbar-profile__chevron svg { transform: rotate(180deg); }
+.topbar-profile__chevron:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.topbar-profile__unread:not([hidden]) { position: absolute; z-index: 2; top: 0; right: 21px; width: 10px; height: 10px; border: 2px solid var(--surface); border-radius: 50%; background: #e53945; pointer-events: none; }
+.topbar-profile-menu { position: absolute; z-index: 120; top: calc(100% + 9px); right: 0; display: grid; min-width: 196px; padding: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-lg); }
+.topbar-profile-menu[hidden] { display: none !important; }
+.topbar-profile-menu a, .topbar-profile-menu button { display: flex; align-items: center; width: 100%; min-height: 40px; padding: 9px 11px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: .9rem; text-align: left; text-decoration: none; cursor: pointer; }
+.topbar-profile-menu a:hover, .topbar-profile-menu button:hover { background: var(--surface-2); color: var(--primary); }
+.topbar-profile-menu a:focus-visible, .topbar-profile-menu button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+@media (max-width: 700px) {
+  .topbar-profile-menu { display: none !important; }
+}
+@media (max-width: 280px) {
+  .topbar-profile { width: 36px; height: 36px; }
+  .topbar-profile__chevron { width: 17px; height: 36px; }
+  .topbar-profile__unread { right: 17px; }
+}
 @media (max-width: 360px) { .topbar__inner { gap: 6px; } .brand__mark { display: none; } }
 @media (max-width: 250px) { .topbar__inner { padding-inline: 5px; gap: 4px; } .brand__meta #subjectBrandLabel { display: none; } }
 @media (max-width: 760px) {

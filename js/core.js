@@ -7,6 +7,8 @@
   const COLLOQUIUM = window.ACTIVE_COLLOQUIUM || { id: '1', name: 'Остеология и артросиндесмология', source: 'База теста 1 коллоквиум', examAvailable: true };
   // Ключ первого коллоквиума не меняется: старый прогресс и правки сохраняются.
   const STORAGE_KEY = COLLOQUIUM.id === '1' ? 'anatomy-colloquium-v1' : 'anatomy-colloquium-v1-' + COLLOQUIUM.id;
+  // User preferences are device-wide, not part of an individual question bank.
+  const GLOBAL_SETTINGS_KEY = 'medzo-global-settings-v1';
   const MAX_SESSIONS = 60;
 
   /* ------------------------------------------------------------------ utils */
@@ -174,18 +176,40 @@
   }
 
   function loadState() {
+    let loaded;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return utils.clone(DEFAULT_STATE);
-      return mergeDefaults(DEFAULT_STATE, JSON.parse(raw));
+      loaded = raw ? mergeDefaults(DEFAULT_STATE, JSON.parse(raw)) : utils.clone(DEFAULT_STATE);
     } catch (e) {
       console.warn('Не удалось прочитать сохранение', e);
-      return utils.clone(DEFAULT_STATE);
+      loaded = utils.clone(DEFAULT_STATE);
     }
+    // One-time migration: preserve the preferences from the first opened bank,
+    // then use the same settings for every bank on this device.
+    try {
+      const globalRaw = localStorage.getItem(GLOBAL_SETTINGS_KEY);
+      loaded.settings = globalRaw
+        ? mergeDefaults(DEFAULT_STATE.settings, JSON.parse(globalRaw))
+        : mergeDefaults(DEFAULT_STATE.settings, loaded.settings);
+      if (!globalRaw) localStorage.setItem(GLOBAL_SETTINGS_KEY, JSON.stringify(loaded.settings));
+    } catch (_) {
+      loaded.settings = mergeDefaults(DEFAULT_STATE.settings, loaded.settings);
+    }
+    return loaded;
   }
 
   let state = loadState();
   let saveTimer = null;
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(GLOBAL_SETTINGS_KEY, JSON.stringify(state.settings || DEFAULT_STATE.settings));
+      return true;
+    } catch (e) {
+      console.warn('Не удалось сохранить настройки', e);
+      return false;
+    }
+  }
 
   function save(immediate) {
     if (saveTimer) {
@@ -196,7 +220,10 @@
       try {
         // Учитываем покупки из других вкладок, прежде чем сохранить локальный кошелёк.
         if (window.AT && window.AT.game) window.AT.game.ensure();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        saveSettings();
+        const bankState = utils.clone(state);
+        delete bankState.settings;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(bankState));
         if (window.MedzoStudySync) window.MedzoStudySync.changed();
         return true;
       } catch (e) {
@@ -1015,6 +1042,7 @@
     resetProgress,
     getState: () => state,
     save,
+    saveSettings,
     flushPending,
     normalizeAnswers,
     lookupQuestion,

@@ -135,6 +135,7 @@ test('админ-панель → «Обратная связь»: входящ�
   } });
   try {
     await app.waitFor(() => app.$$('.feedback-inbox__item').length === 2, { message: 'два сообщения' });
+    assert.equal(app.$('#topbarProfileUnread').hidden, false, 'новые сообщения продолжают отмечаться точкой, пока не обработаны');
     const first = app.$('.feedback-inbox__item');
     assert.match(first.textContent, /№ 12 · база 1/);
     assert.match(first.textContent, /вход через Telegram/);
@@ -151,6 +152,45 @@ test('админ-панель → «Обратная связь»: входящ�
     app.click('[data-inbox-status="done"]');
     await app.waitFor(() => /Сообщений нет/.test(app.text('[data-inbox-note]')));
     assert.equal(app.calls.filter((c) => c.action === 'list').pop().body.status, 'done');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('красная точка показывает новые отзывы и исчезает после их обработки', async () => {
+  const session = JSON.stringify({ userId: '777', session: 'dev.token', expiresAt: Math.floor(Date.now() / 1000) + 3600, dev: true });
+  let itemStatus = 'new';
+  const app = await bootApp({
+    hash: '#/profile',
+    storage: { 'medzo-study-sync-session-v1': session },
+    functions: {
+      'medzo-study-sync': (body) => body.action === 'get'
+        ? { revision: 0, snapshot: { schema: 1, records: {} } }
+        : body.action === 'leaderboard-get' ? { leaders: [], member: null }
+          : body.action === 'dev-stats' ? { overview: {}, leaders: [], allRatings: [] } : { ok: true },
+      'medzo-oral-sync': () => ({ revision: 0, snapshot: { schema: 1, tickets: {}, cards: {} } }),
+      'medzo-myology-sync': () => ({ revision: 0, snapshot: { schema: 1, skills: {}, questions: {} } }),
+      'medzo-feedback': (body) => {
+        if (body.action === 'list') {
+          const item = { id: 8, status: itemStatus, kind: 'idea', message: 'Предложение', context: {}, created_at: new Date().toISOString() };
+          return { items: body.status === 'all' || body.status === itemStatus ? [item] : [] };
+        }
+        if (body.action === 'resolve') { itemStatus = body.status; return { ok: true }; }
+        return { ok: true };
+      },
+    },
+  });
+  try {
+    await app.waitFor(() => !app.$('#topbarProfileUnread').hidden, { message: 'список новых отзывов при открытии приложения показывает индикатор' });
+    await app.go('#/admin?section=feedback');
+    await app.waitFor(() => app.$$('.feedback-inbox__item').length === 1 && !app.$('#topbarProfileUnread').hidden, { message: 'сам просмотр списка не скрывает новые сообщения' });
+    assert.ok(app.calls.some(c => c.fn === 'medzo-feedback' && c.action === 'list'));
+    assert.equal(app.calls.some(c => c.fn === 'medzo-feedback' && ['unread', 'mark-read'].includes(c.action)), false, 'нет отдельных запросов статуса прочтения');
+    app.click('[data-inbox-resolve="8"][data-next="done"]');
+    await app.waitFor(() => app.$('#topbarProfileUnread').hidden, { message: 'после обработки последнего нового сообщения точка исчезает' });
+    app.click('[data-inbox-status="done"]');
+    await app.waitFor(() => app.$('[data-inbox-resolve="8"][data-next="new"]'), { message: 'обработанное сообщение доступно в фильтре «Исправлено»' });
+    app.click('[data-inbox-resolve="8"][data-next="new"]');
+    await app.waitFor(() => !app.$('#topbarProfileUnread').hidden, { message: 'возврат сообщения в новые снова включает точку' });
     assert.deepEqual(app.errors, []);
   } finally { app.close(); }
 });

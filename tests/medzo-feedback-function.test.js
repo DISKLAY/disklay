@@ -23,7 +23,10 @@ function backend({ submitResult = 41, telegramOk = true, rows = [], liveSessions
     if (url.includes('/rpc/medzo_feedback_submit')) return json(submitResult);
     if (url.includes('medzo_study_sessions')) return json(liveSessions ? [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] : []);
     if (url.includes('medzo_feedback?select=')) return json(rows);
-    if (url.includes('medzo_feedback?id=eq.') && options.method === 'PATCH') return json(body.status === undefined ? [{}] : rows.length ? [rows[0]] : []);
+    if (url.includes('medzo_feedback?id=eq.') && options.method === 'PATCH') {
+      if (body.status !== undefined && rows.length) Object.assign(rows[0], body);
+      return json(body.status === undefined ? [{}] : rows.length ? [rows[0]] : []);
+    }
     return json({ message: 'unexpected' }, 500);
   };
   return { calls, fetchFn };
@@ -156,10 +159,13 @@ test('list и resolve доступны только разработчику и 
   const { items } = await list.json();
   assert.deepEqual(items.map((i) => [i.id, i.account]), [[3, 'telegram'], [2, null]]);
   assert.ok(!JSON.stringify(items).includes('5550001'));
-  assert.match(b.calls.find((c) => c.url.includes('medzo_feedback?select=')).url, /&status=eq\.new&order=created_at\.desc&limit=100$/);
+  assert.match(b.calls.find((c) => c.url.includes('medzo_feedback?select=')).url, /select=id,created_at,kind,message,context,user_id,status,notified_at,resolved_at&status=eq\.new&order=created_at\.desc&limit=100$/);
   await handler(request({ action: 'list', status: 'all' }, { auth: dev }));
   assert.ok(!b.calls.filter((c) => c.url.includes('medzo_feedback?select=')).pop().url.includes('status=eq'));
   assert.equal((await handler(request({ action: 'list', status: 'drop' }, { auth: dev }))).status, 400);
+
+  assert.equal((await handler(request({ action: 'unread' }, { auth: dev }))).status, 400, 'отдельная проверка непрочитанного удалена');
+  assert.equal((await handler(request({ action: 'mark-read', ids: [3] }, { auth: dev }))).status, 400, 'отметка прочитанного удалена');
 
   const done = await handler(request({ action: 'resolve', id: 3, status: 'done' }, { auth: dev }));
   assert.equal(done.status, 200);
@@ -167,6 +173,7 @@ test('list и resolve доступны только разработчику и 
   assert.match(patch.url, /medzo_feedback\?id=eq\.3$/);
   assert.equal(patch.body.status, 'done');
   assert.equal(patch.body.resolved_by, '777');
+  assert.equal(Object.hasOwn(patch.body, 'read_at'), false, 'прочтение не хранится в базе');
   assert.equal((await handler(request({ action: 'resolve', id: '3 or 1=1', status: 'done' }, { auth: dev }))).status, 400);
   assert.equal((await handler(request({ action: 'resolve', id: 3, status: 'deleted' }, { auth: dev }))).status, 400);
   const empty = Feedback.createHandler(env(), backend({ rows: [] }).fetchFn);
