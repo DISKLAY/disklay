@@ -24,8 +24,8 @@ test('новая установка: знакомство ждёт оконча�
     assert.equal(prompt(app), '', 'поверх экскурсии плашки нет');
     app.click('[data-tour-skip]');
     await app.waitFor(() => prompt(app) === 'notice', { message: 'знакомство после экскурсии' });
-    assert.match(app.text('#navigationPrompt'), /Платформа выглядит по-новому/);
-    assert.match(app.text('#navigationPrompt'), /особенно ценны отзывы тех, кто пользовался прежней версией/);
+    assert.match(app.text('#navigationPrompt'), /Medzo обновился/);
+    assert.match(app.text('#navigationPrompt'), /Найти нужное можно через поиск по разделам/);
     app.click('[data-nav-prompt="notice"][data-nav-action="ok"]');
     assert.equal(prompt(app), '');
     assert.equal(state(app).notice, 'seen');
