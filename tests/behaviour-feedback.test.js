@@ -134,7 +134,7 @@ test('админ-панель → «Обратная связь»: входящ�
     'medzo-myology-sync': () => ({ revision: 0, snapshot: { schema: 1, skills: {}, questions: {} } }),
   } });
   try {
-    await app.waitFor(() => app.$('.feedback-inbox__item').length === 2, { message: 'два сообщения' });
+    await app.waitFor(() => app.$$('.feedback-inbox__item').length === 2, { message: 'два сообщения' });
     assert.equal(app.$('#topbarProfileUnread').hidden, false, 'новые сообщения продолжают отмечаться точкой, пока не обработаны');
     const first = app.$('.feedback-inbox__item');
     assert.match(first.textContent, /№ 12 · база 1/);
@@ -182,7 +182,7 @@ test('красная точка показывает новые отзывы и 
   try {
     await app.waitFor(() => !app.$('#topbarProfileUnread').hidden, { message: 'список новых отзывов при открытии приложения показывает индикатор' });
     await app.go('#/admin?section=feedback');
-    await app.waitFor(() => app.$('.feedback-inbox__item').length === 1 && !app.$('#topbarProfileUnread').hidden, { message: 'сам просмотр списка не скрывает новые сообщения' });
+    await app.waitFor(() => app.$$('.feedback-inbox__item').length === 1 && !app.$('#topbarProfileUnread').hidden, { message: 'сам просмотр списка не скрывает новые сообщения' });
     assert.ok(app.calls.some(c => c.fn === 'medzo-feedback' && c.action === 'list'));
     assert.equal(app.calls.some(c => c.fn === 'medzo-feedback' && ['unread', 'mark-read'].includes(c.action)), false, 'нет отдельных запросов статуса прочтения');
     app.click('[data-inbox-resolve="8"][data-next="done"]');

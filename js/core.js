@@ -220,6 +220,7 @@
       try {
         // Учитываем покупки из других вкладок, прежде чем сохранить локальный кошелёк.
         if (window.AT && window.AT.game) window.AT.game.ensure();
+        saveSettings();
         const bankState = utils.clone(state);
         delete bankState.settings;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(bankState));
