@@ -64,7 +64,7 @@ test('«Базы» объясняют, зачем человек здесь, и 
   // Та же база: выбор запоминается и сразу переход; другая — через смену базы с перезагрузкой.
   assert.match(study, /if\(id===select\.value\)\{if\(AT\.markBaseChosen\)AT\.markBaseChosen\(id\);AT\.go\(AT\.nextRoute\(next\)\);return;\}/);
   assert.match(study, /select\.dataset\.nextRoute=next;/);
-  assert.match(app, /location\.hash = NEXT_ROUTES\[moduleSelect\.dataset\.nextRoute\] \|\| '#\/';/);
+  assert.match(app, /location\.hash = AT\.baseSwitchTarget\(location\.hash, moduleSelect\.dataset\.nextRoute\);/);
   // Для навыков подсказываем, у каких баз они есть.
   assert.match(study, /AT\.materialsFor\(option\.value\)\.skills\.length\?' · есть навыки'/);
 });
