@@ -3462,3 +3462,54 @@ html[data-navigation="new"].focus-mode .mobile-nav { display: none !important; }
 .key-settings > summary::after { content: '⌄'; flex: 0 0 auto; color: var(--text-2); font-size: 1.15em; transition: transform .18s ease; }
 .key-settings[open] > summary::after { transform: rotate(180deg); }
 .key-settings:not([open]) > :not(summary) { display: none; }
+
+
+/* Поиск по разделам приложения. */
+.section-search-dialog {
+  width: min(520px, calc(100vw - 28px));
+  max-width: none;
+  max-height: min(620px, calc(100dvh - 40px));
+  margin: auto;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+.section-search-dialog::backdrop { background: rgba(8, 14, 28, .48); backdrop-filter: blur(3px); }
+.section-search-dialog__head { display: flex; align-items: center; gap: 8px; }
+.section-search-dialog__head input {
+  flex: 1; min-width: 0; height: 44px; padding: 9px 12px;
+  border: 1px solid var(--border-strong); border-radius: 11px;
+  background: var(--surface-2); color: var(--text); font: inherit;
+}
+.section-search__results { display: grid; gap: 4px; margin-top: 10px; }
+.section-search__result {
+  display: flex; align-items: center; min-height: 42px; padding: 9px 12px;
+  border-radius: 10px; color: var(--text); text-decoration: none; font-weight: 600;
+}
+.section-search__result:hover, .section-search__result:focus-visible { background: var(--surface-2); color: var(--primary); outline: none; }
+.section-search__hint { margin: 8px 4px 4px; color: var(--text-2); font-size: .88rem; line-height: 1.5; }
+.topbar-search { flex: none; }
+
+/* Установка PWA в настройках. */
+.pwa-install__row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.pwa-install__row strong { font-size: .9rem; }
+.pwa-install__help { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+
+.nav-prompt[data-kind="notice"] {
+  max-width: 760px; margin-top: 8px; padding: 8px 12px;
+  gap: 8px 12px; border-radius: 12px; box-shadow: none;
+}
+.nav-prompt[data-kind="notice"] .nav-prompt__copy { gap: 1px; }
+.nav-prompt[data-kind="notice"] .nav-prompt__copy strong { font-size: .88rem; }
+.nav-prompt[data-kind="notice"] .nav-prompt__copy span { font-size: .8rem; line-height: 1.35; }
+.nav-prompt[data-kind="notice"] .nav-prompt__actions { flex-wrap: nowrap; gap: 4px; }
+.nav-prompt[data-kind="notice"] .nav-prompt__actions .btn { min-height: 34px; }
+@media (max-width: 560px) {
+  .section-search-dialog { padding: 11px; }
+  .section-search-dialog__head { align-items: stretch; flex-direction: column; }
+  .section-search-dialog__head .btn { align-self: flex-end; }
+  .nav-prompt[data-kind="notice"] { align-items: flex-start; }
+}
