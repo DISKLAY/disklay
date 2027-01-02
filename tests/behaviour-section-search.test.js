@@ -26,21 +26,24 @@ test('поиск по синонимам ведёт только к раздел
 });
 
 test('поиск учитывает предмет и версию навигации', async () => {
-  const app = await bootApp({ hash: '#/histology', navigation: 'new' });
+  const histology = await bootApp({ hash: '#/histology', navigation: 'new' });
   try {
-    await app.waitFor(() => app.$('.histo-home'), { message: 'гистология' });
-    app.click('#sectionSearchOpen');
-    const input = app.$('.section-search input');
+    await histology.waitFor(() => histology.$('.histo-home'), { message: 'гистология' });
+    histology.click('#sectionSearchOpen');
+    const input = histology.$('.section-search input');
     input.value = 'учеба';
-    input.dispatchEvent(new app.window.Event('input', { bubbles: true }));
-    assert.equal(app.$('.section-search__result').getAttribute('href'), '#/study?subject=histology');
+    input.dispatchEvent(new histology.window.Event('input', { bubbles: true }));
+    assert.equal(histology.$('.section-search__result').getAttribute('href'), '#/study?subject=histology');
+    assert.deepEqual(histology.errors, []);
+  } finally { histology.close(); }
 
+  const legacy = await bootApp({ hash: '#/', navigation: 'legacy' });
+  try {
+    legacy.click('#sectionSearchOpen');
+    const input = legacy.$('.section-search input');
     input.value = 'учеба';
-    await app.go('#/settings');
-    app.click('#sectionSearchOpen');
-    input.value = 'учеба';
-    input.dispatchEvent(new app.window.Event('input', { bubbles: true }));
-    assert.equal(app.$('.section-search__result').getAttribute('href'), '#/study');
-    assert.deepEqual(app.errors, []);
-  } finally { app.close(); }
+    input.dispatchEvent(new legacy.window.Event('input', { bubbles: true }));
+    assert.equal(legacy.$('.section-search__result').getAttribute('href'), '#/tests');
+    assert.deepEqual(legacy.errors, []);
+  } finally { legacy.close(); }
 });
