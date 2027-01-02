@@ -210,9 +210,9 @@
     } else if (state.mode === 'new' && state.notice === 'pending') {
       p = {
         kind: 'notice',
-        title: 'Платформа выглядит по-новому',
-        text: 'Разделы собраны в ' + SECTIONS + '. Расскажите, что удобно, а что нет, — особенно ценны отзывы тех, кто пользовался прежней версией.',
-        actions: [{ id: 'ok', label: 'Понятно', primary: true }, { id: 'feedback', label: 'Написать отзыв' }]
+        title: 'Medzo обновился',
+        text: 'Мы обновили оформление и упростили навигацию. Ваши учебные данные и прогресс сохранены.',
+        actions: [{ id: 'ok', label: 'Понятно', primary: true }, { id: 'feedback', label: 'Отзыв' }]
       };
     } else if (FEEDBACK_ROUTES.includes(routeName) && (shownKind === 'feedback' || (!shownKind && feedbackDue(now())))) {
       p = {
@@ -307,6 +307,7 @@
     }
     if (host.dataset.kind === key && (!p || host.firstChild)) return p;
     host.dataset.kind = key;
+    host.classList.toggle('nav-prompt--notice', !!p && p.kind === 'notice');
     host.hidden = !p;
     host.innerHTML = p ? '<div class="nav-prompt__copy"><strong id="navigationPromptTitle">' + esc(p.title) + '</strong><span>' + esc(p.text) + '</span></div>' +
       '<div class="nav-prompt__actions">' + p.actions.map((a) =>
