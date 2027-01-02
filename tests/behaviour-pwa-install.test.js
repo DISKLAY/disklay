@@ -61,6 +61,23 @@ test('отклонение нативного диалога скрывает к
   } finally { app.close(); }
 });
 
+test('признак установки сохраняется между запусками и снимается новым beforeinstallprompt', async () => {
+  const app = await bootApp({ hash: '#/settings' });
+  try {
+    app.window.localStorage.setItem('medzo-pwa-installed', '1');
+    app.window.MedzoPwaInstall.refresh();
+    assert.equal(app.$('[data-pwa-status]').textContent, 'Установлено');
+    assert.equal(app.$('[data-pwa-install]').hidden, true);
+    const event = new app.window.Event('beforeinstallprompt', { cancelable: true });
+    event.prompt = async () => {};
+    event.userChoice = Promise.resolve({ outcome: 'dismissed' });
+    app.window.dispatchEvent(event);
+    assert.equal(app.window.localStorage.getItem('medzo-pwa-installed'), null, 'браузер снова предлагает установку — признак снят');
+    assert.equal(app.$('[data-pwa-install]').hidden, false);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
 test('встроенный браузер показывает причину недоступности установки', async () => {
   const app = await bootApp({ hash: '#/settings' });
   try {

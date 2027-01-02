@@ -59,6 +59,12 @@ test('поиск: теория ведёт прямо в конспект, ана
     assert.equal(app.$('.section-search__result').getAttribute('href'), '#/anatomy-oral?section=notes');
     run('анатомия');
     assert.equal(app.$('.section-search__result').getAttribute('href'), '#/study');
+    // Слово из названия специализированного раздела важнее того же синонима у общего.
+    run('награды');
+    assert.equal(app.$('.section-search__result').getAttribute('href'), '#/rewards');
+    // Точная фраза важнее объединения слов из разных синонимов.
+    run('отзывы преподавателей');
+    assert.equal(app.$('.section-search__result').getAttribute('href'), '#/teachers');
     app.window.document.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     assert.equal(dialog.open, false);
     assert.deepEqual(app.errors, []);

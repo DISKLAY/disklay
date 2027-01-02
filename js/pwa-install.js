@@ -6,6 +6,22 @@
   let installPending = false;
   let pendingTimer = null;
   let appInstalled = false;
+  // Факт установки сохраняем между запусками: в обычной вкладке браузер может
+  // не показать ни prompt, ни standalone. Флаг снимается при новом
+  // beforeinstallprompt (браузер снова предлагает установку — значит, снято).
+  // getInstalledRelatedApps здесь не помогает: без related_apps в манифесте
+  // он собственную копию приложения не возвращает.
+  const INSTALLED_KEY = 'medzo-pwa-installed';
+  function storedInstalled() {
+    try { return !!(root.localStorage && root.localStorage.getItem(INSTALLED_KEY) === '1'); } catch (_) { return false; }
+  }
+  function storeInstalled(value) {
+    try {
+      if (!root.localStorage) return;
+      if (value) root.localStorage.setItem(INSTALLED_KEY, '1');
+      else root.localStorage.removeItem(INSTALLED_KEY);
+    } catch (_) { /* приватный режим и встроенные браузеры */ }
+  }
   const listeners = new Set();
   const IOS_UA = navigator.userAgent || '';
   const IOS = /iPad|iPhone|iPod/i.test(IOS_UA) ||
@@ -14,7 +30,7 @@
   const IOS_SAFARI = IOS && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(IOS_UA);
 
   function installed() {
-    if (appInstalled) return true;
+    if (appInstalled || storedInstalled()) return true;
     try {
       if (root.MedzoFullscreen && typeof root.MedzoFullscreen.installed === 'function' && root.MedzoFullscreen.installed()) return true;
     } catch (_) { /* используем независимые признаки ниже */ }
@@ -55,6 +71,8 @@
 
   root.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
+    appInstalled = false;
+    storeInstalled(false);
     installPrompt = event;
     notify();
   });
@@ -62,6 +80,7 @@
   root.addEventListener('appinstalled', () => {
     clearTimeout(pendingTimer);
     appInstalled = true;
+    storeInstalled(true);
     installPrompt = null;
     installPending = false;
     notify();

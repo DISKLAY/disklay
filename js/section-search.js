@@ -19,15 +19,25 @@
   const normalize = (value) => String(value || '').toLocaleLowerCase('ru-RU').replace(/ё/g, 'е')
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
 
-  // 0 — точное совпадение с названием или синонимом, 1 — обычное совпадение, -1 — нет совпадения.
+  // Уровни релевантности (меньше — лучше): 0 — точное название, 1 — все слова запроса
+  // точно в названии, 2 — точный синоним целиком, 3 — все слова точно в одной фразе-синониме,
+  // 4 — все слова по частям в одной фразе, 5 — слова собраны из разных синонимов, -1 — нет совпадения.
   function rank(entry, query) {
     const q = normalize(query);
     if (!q) return -1;
+    const title = normalize(entry.title);
     const aliases = entry.aliases.map(normalize);
-    if (aliases.includes(q) || normalize(entry.title) === q) return 0;
+    if (q === title) return 0;
     const queryWords = q.split(' ');
-    const words = aliases.join(' ').split(' ').concat(normalize(entry.title).split(' '));
-    return queryWords.every((part) => words.some((word) => word.startsWith(part) || (part.length >= 3 && word.includes(part)))) ? 1 : -1;
+    const titleWords = title.split(' ').filter(Boolean);
+    if (queryWords.every((w) => titleWords.includes(w))) return 1;
+    if (aliases.includes(q)) return 2;
+    if (aliases.some((a) => { const ws = a.split(' ').filter(Boolean); return queryWords.every((part) => ws.includes(part)); })) return 3;
+    const partIn = (ws, part) => ws.some((word) => word.startsWith(part) || (part.length >= 3 && word.includes(part)));
+    const phrases = [titleWords].concat(aliases.map((a) => a.split(' ').filter(Boolean)));
+    if (phrases.some((ws) => queryWords.every((part) => partIn(ws, part)))) return 4;
+    const words = phrases.flat();
+    return queryWords.every((part) => partIn(words, part)) ? 5 : -1;
   }
   function matches(entry, query) { return rank(entry, query) >= 0; }
 

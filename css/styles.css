@@ -2899,6 +2899,19 @@ html.tg-fullscreen .topbar { padding-top: var(--focus-top); }
 .leaderboard__personal span { font-weight: 700; }
 .leaderboard__personal strong { font-size: 1.4rem; color: var(--primary); font-variant-numeric: tabular-nums; }
 .leaderboard__personal small { color: var(--muted); }
+/* Узкая шапка (телефон с масштабом 200% даёт те же ~195–390px): кнопка поиска
+   добавляет 40px, поэтому до 400px ужимаем иконки, прячем флаг, шеврон и
+   переключатель темы (он дублируется в настройках «Оформление»). */
+@container (max-width: 400px) {
+  .topbar__inner { gap: 4px; padding-inline: 6px; }
+  html[data-navigation="new"] body .topbar__inner { gap: 4px; padding-inline: 6px; }
+  .brand__text strong { font-size: .8rem; }
+  .brand__flag { display: none; }
+  .topbar .icon-btn { width: 36px; height: 36px; min-height: 36px; }
+  .topbar-profile { width: 36px; height: 36px; }
+  .topbar-profile-wrap.is-new-nav .topbar-profile__chevron { display: none; }
+  .topbar .topbar-fullscreen:not([hidden]) ~ [data-action="toggle-theme"] { display: none; }
+}
 /* Without the former menu control, all header actions fit on one line even at high zoom. */
 @container (max-width: 250px) {
   .topbar__inner { flex-wrap: nowrap; gap: 3px; padding-inline: 5px; }
