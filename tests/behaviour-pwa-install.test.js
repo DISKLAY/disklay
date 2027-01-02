@@ -1,0 +1,35 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { bootApp } = require('./helpers/app-dom.cjs');
+
+test('настройки показывают состояние установки PWA', async () => {
+  const app = await bootApp({ hash: '#/settings' });
+  try {
+    assert.ok(app.$('#pwaInstallSection'));
+    assert.equal(app.$('[data-pwa-install]').hidden, true, 'пока браузер не предложил установку — кнопка скрыта');
+    assert.ok(app.$('[data-pwa-status]').textContent);
+    assert.ok(app.$('[data-pwa-help]').textContent);
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
+test('кнопка установки появляется только после beforeinstallprompt и запускает нативный запрос', async () => {
+  const app = await bootApp({ hash: '#/settings' });
+  try {
+    let prompted = 0;
+    const event = new app.window.Event('beforeinstallprompt', { cancelable: true });
+    event.prompt = async () => { prompted++; };
+    event.userChoice = Promise.resolve({ outcome: 'accepted' });
+    app.window.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(app.$('[data-pwa-install]').hidden, false);
+    app.click('[data-pwa-install]');
+    await app.waitFor(() => prompted === 1, { message: 'нативный диалог установки' });
+    await app.settle();
+    assert.match(app.$('[data-pwa-status]').textContent, /Ожидает|Доступно|Установлено/);
+    app.window.dispatchEvent(new app.window.Event('appinstalled'));
+    assert.equal(app.$('[data-pwa-install]').hidden, true);
+    assert.equal(app.$('[data-pwa-status]').textContent, 'Установлено');
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
