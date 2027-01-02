@@ -48,6 +48,10 @@ test('после выбора база запоминается; маршрут 
   assert.equal(AT.baseSwitchTarget('#/settings?section=data', null), '#/settings?section=data', 'сохраняются параметры текущего маршрута');
   assert.equal(AT.baseSwitchTarget('#/tests?next=train', 'train'), '#/train', 'первый выбор базы из онбординга ведёт в запрошенный раздел');
   assert.equal(AT.baseSwitchTarget('/', undefined), '#/', 'некорректный адрес безопасно заменяется главной');
+  assert.equal(AT.baseSwitchTarget('#/tests', undefined, '#/stats'), '#/stats', 'после смены базы в «Базах» возвращаемся туда, откуда пришли по бейджу');
+  assert.equal(AT.baseSwitchTarget('#/tests', 'train', '#/stats'), '#/train', 'явный next онбординга важнее возврата');
+  assert.equal(AT.baseSwitchTarget('#/tests', undefined, '#/tests'), '#/tests', 'возврат в сами «Базы» не нужен');
+  assert.equal(AT.baseSwitchTarget('#/theory', undefined, null), '#/theory', 'без возврата сохраняем текущий экран');
 });
 
 test('главная: у новичка «Тесты» и «Навыки» ведут в «Базы» с ?next=, у остальных — сразу в раздел', () => {
@@ -62,9 +66,11 @@ test('«Базы» объясняют, зачем человек здесь, и 
   assert.match(study, /const next = params && \['skills', 'study', 'home'\]\.includes\(params\.next\) \? params\.next : 'train';/);
   assert.match(study, /Сначала выберите базу/);
   // Та же база: выбор запоминается и сразу переход; другая — через смену базы с перезагрузкой.
-  assert.match(study, /if\(id===select\.value\)\{if\(AT\.markBaseChosen\)AT\.markBaseChosen\(id\);AT\.go\(AT\.nextRoute\(next\)\);return;\}/);
-  assert.match(study, /select\.dataset\.nextRoute=next;/);
-  assert.match(app, /location\.hash = AT\.baseSwitchTarget\(location\.hash, moduleSelect\.dataset\.nextRoute\);/);
+  assert.match(study, /const back=!onboarding&&AT\.takeBankReturn\?AT\.takeBankReturn\(\):null;/);
+  assert.match(study, /if\(back\)AT\.go\(back\);/);
+  assert.match(study, /else if\(onboarding\)AT\.go\(AT\.nextRoute\(next\)\);/);
+  assert.match(study, /if\(onboarding\|\|!\(AT\.bankReturnHash&&AT\.bankReturnHash\(\)\)\)select\.dataset\.nextRoute=next;else delete select\.dataset\.nextRoute;/);
+  assert.match(app, /location\.hash = AT\.baseSwitchTarget\(location\.hash, moduleSelect\.dataset\.nextRoute, AT\.takeBankReturn\(\)\);/);
   // Для навыков подсказываем, у каких баз они есть.
   assert.match(study, /AT\.materialsFor\(option\.value\)\.skills\.length\?' · есть навыки'/);
 });

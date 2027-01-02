@@ -472,8 +472,16 @@
     return {title:'Базы',html,mount(root){root.querySelectorAll('[data-test-base]').forEach(button=>button.addEventListener('click',()=>{
       const id=button.dataset.testBase;
       // Та же база: запоминаем осознанный выбор и сразу ведём дальше.
-      if(id===select.value){if(AT.markBaseChosen)AT.markBaseChosen(id);AT.go(AT.nextRoute(next));return;}
-      select.dataset.nextRoute=next;select.value=id;select.dispatchEvent(new Event('change',{bubbles:true}));
+      if(id===select.value){
+        if(AT.markBaseChosen)AT.markBaseChosen(id);
+        // Обычный вход в «Базы» (бейдж в пути): та же база — назад в исходный раздел.
+        const back=!onboarding&&AT.takeBankReturn?AT.takeBankReturn():null;
+        if(back)AT.go(back);
+        else if(onboarding)AT.go(AT.nextRoute(next));
+        return;
+      }
+      if(onboarding||!(AT.bankReturnHash&&AT.bankReturnHash()))select.dataset.nextRoute=next;else delete select.dataset.nextRoute;
+      select.value=id;select.dispatchEvent(new Event('change',{bubbles:true}));
     }));}};
   };
 

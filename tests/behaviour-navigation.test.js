@@ -228,6 +228,25 @@ test('строка пути: бейдж выбранной базы ведёт �
   } finally { app.close(); }
 });
 
+test('смена базы через бейдж пути возвращает в исходный раздел, а не в тесты', async () => {
+  const app = await bootApp({ hash: '#/stats' });
+  try {
+    app.click('#contextBase');
+    await app.waitFor(() => app.window.location.hash === '#/tests' && app.$('[data-test-base]'), { message: '«Базы» после клика по бейджу' });
+    // Другая база: после перезагрузки — назад в статистику.
+    app.click('[data-test-base="2"]');
+    await app.waitFor(() => app.window.location.hash === '#/stats', { message: 'возврат в статистику после смены базы' });
+    assert.equal(app.window.localStorage.getItem('anatomy-colloquium-selected'), '2', 'база сменилась');
+    // Та же база при повторном заходе через бейдж — тоже назад в исходный раздел.
+    await app.go('#/theory');
+    app.click('#contextBase');
+    await app.waitFor(() => app.window.location.hash === '#/tests' && app.$('[data-test-base]'), { message: '«Базы» после бейджа снова' });
+    app.click('[data-test-base="2"]');
+    await app.waitFor(() => app.window.location.hash === '#/theory', { message: 'возврат в теорию при той же базе' });
+    assert.deepEqual(app.errors, []);
+  } finally { app.close(); }
+});
+
 test('короткое имя базы для бейджа: коллоквиум, зачёт, стоматологический модуль', async () => {
   const app = await bootApp({ hash: '#/' });
   try {
