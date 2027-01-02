@@ -636,6 +636,11 @@
         : '') +
       '<p class="settings-appearance-link"><a href="#/rewards">Цветовые оформления в магазине →</a></p></section>';
 
+    html += '<section class="card card--pad pwa-install" id="pwaInstallSection" aria-labelledby="pwaInstallTitle">' +
+      '<h2 class="card__title" id="pwaInstallTitle">Установка приложения</h2>' +
+      '<div class="pwa-install__row"><div class="pwa-install__copy"><strong data-pwa-status>Проверяем возможность установки…</strong><span data-pwa-help role="status" aria-live="polite">Проверяем, можно ли установить Medzo на это устройство.</span></div>' +
+      '<button type="button" class="btn btn--primary" data-pwa-install hidden>Установить приложение</button></div></section>';
+
     html += navigationSettings();
 
     html += '<section class="card card--pad"><h2 class="card__title">Проверка</h2>' +
@@ -683,6 +688,7 @@
     const mount = (root) => {
       const view = root.querySelector('.view--narrow') || root;
       if (window.MedzoStudySync) window.MedzoStudySync.mountVisibility(view);
+      if (window.MedzoPwaInstall) window.MedzoPwaInstall.mount(view.querySelector('#pwaInstallSection'));
       const keyPanel = view.querySelector('#keySection');
       if (keyPanel) keyPanel.addEventListener('toggle', () => { uiState.keySectionOpen = keyPanel.open; });
       key.mount(root);
