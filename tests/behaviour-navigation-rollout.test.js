@@ -196,7 +196,7 @@ test('настройки: переключатель версии навигац
 test('ссылки на блоки настроек прокручивают к нужному блоку', async () => {
   const app = await bootApp({ hash: '#/settings?section=navigation', navigation: 'new' });
   try {
-    for (const id of ['navigationSection', 'dataSection', 'feedbackSection', 'keySection']) assert.ok(app.$('#' + id), id);
+    for (const id of ['navigationSection', 'dataSection', 'feedbackSection', 'keySection', 'pwaInstallSection']) assert.ok(app.$('#' + id), id);
   } finally { app.close(); }
 });
 
