@@ -1,0 +1,122 @@
+/* Управление установкой Medzo как PWA. Никаких запросов к серверу. */
+(function (root) {
+  'use strict';
+
+  let installPrompt = null;
+  let installPending = false;
+  const listeners = new Set();
+  const IOS = /iPad|iPhone|iPod/i.test(navigator.userAgent || '') ||
+    (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+
+  function installed() {
+    try {
+      if (root.MedzoFullscreen && typeof root.MedzoFullscreen.installed === 'function' && root.MedzoFullscreen.installed()) return true;
+    } catch (_) { /* используем независимые признаки ниже */ }
+    try {
+      if (navigator.standalone === true) return true;
+      return !!(root.matchMedia && (
+        root.matchMedia('(display-mode: standalone)').matches ||
+        root.matchMedia('(display-mode: minimal-ui)').matches ||
+        root.matchMedia('(display-mode: window-controls-overlay)').matches
+      ));
+    } catch (_) { return false; }
+  }
+
+  function embedded() {
+    try {
+      return !!(root.MedzoTelegramLaunch || (root.self !== root.top));
+    } catch (_) { return true; }
+  }
+
+  function state() {
+    if (installed()) return { status: 'installed', label: 'Установлено', message: 'Medzo уже установлено на этом устройстве.' };
+    if (installPending) return { status: 'pending', label: 'Ожидает подтверждения', message: 'Завершите установку в системном окне браузера.' };
+    if (installPrompt) return { status: 'available', label: 'Доступно', message: 'Установите Medzo, чтобы запускать его отдельно от вкладок браузера.' };
+    if (embedded()) return { status: 'unavailable', label: 'Недоступно здесь', message: 'Откройте Medzo в Safari или Chrome — встроенный браузер не поддерживает установку.' };
+    if (IOS) return { status: 'manual', label: 'Ручная установка', message: 'Нажмите «Поделиться» в меню браузера и выберите «На экран Домой».' };
+    if (!root.isSecureContext || !('serviceWorker' in navigator)) {
+      return { status: 'unavailable', label: 'Недоступно', message: 'Этот браузер или способ открытия не поддерживает установку приложения.' };
+    }
+    return { status: 'unavailable', label: 'Сейчас недоступно', message: 'Браузер пока не предлагает установку. Попробуйте меню браузера: «Установить приложение» или «Добавить на главный экран».' };
+  }
+
+  function notify() {
+    const current = state();
+    listeners.forEach((listener) => { try { listener(current); } catch (_) { /* один подписчик не мешает остальным */ } });
+    try { root.dispatchEvent(new root.CustomEvent('medzo-pwa-state', { detail: current })); } catch (_) { /* старый браузер */ }
+  }
+
+  root.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    notify();
+  });
+
+  root.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    installPending = false;
+    notify();
+  });
+
+  ['pageshow', 'focus'].forEach((name) => root.addEventListener(name, notify));
+  if (root.matchMedia) {
+    ['(display-mode: standalone)', '(display-mode: minimal-ui)', '(display-mode: window-controls-overlay)'].forEach((query) => {
+      try {
+        const media = root.matchMedia(query);
+        if (media.addEventListener) media.addEventListener('change', notify);
+        else if (media.addListener) media.addListener(notify);
+      } catch (_) { /* браузер без matchMedia */ }
+    });
+  }
+
+  async function install() {
+    if (!installPrompt || installed()) return false;
+    const prompt = installPrompt;
+    installPrompt = null; // событие можно использовать только один раз
+    try {
+      installPending = true;
+      notify();
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      installPending = false;
+      if (choice && choice.outcome === 'accepted') {
+        // appinstalled — единственный надёжный сигнал завершённой установки.
+        notify();
+        return true;
+      }
+      notify();
+      return false;
+    } catch (_) {
+      installPending = false;
+      notify();
+      return false;
+    }
+  }
+
+  function mount(section) {
+    if (!section) return;
+    const button = section.querySelector('[data-pwa-install]');
+    const status = section.querySelector('[data-pwa-status]');
+    const help = section.querySelector('[data-pwa-help]');
+    function render(current) {
+      if (!button || !status) return;
+      button.hidden = current.status !== 'available';
+      button.disabled = current.status !== 'available';
+      status.textContent = current.label;
+      status.dataset.status = current.status;
+      if (help) help.textContent = current.message;
+    }
+    render(state());
+    const listener = render;
+    listeners.add(listener);
+    if (button) button.addEventListener('click', install);
+    const cleanup = () => {
+      listeners.delete(listener);
+      if (button) button.removeEventListener('click', install);
+    };
+    if (root.AT && typeof root.AT.onCleanup === 'function') root.AT.onCleanup(cleanup);
+  }
+
+  root.MedzoPwaInstall = { state, installed, install, mount, refresh: notify };
+  notify();
+})(window);
