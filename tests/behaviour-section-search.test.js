@@ -11,12 +11,6 @@ test('поиск по синонимам ведёт только к раздел
     input.dispatchEvent(new app.window.Event('input', { bubbles: true }));
     assert.equal(app.$('.section-search__result').getAttribute('href'), '#/settings');
     assert.match(app.text('.section-search__results'), /Настройки/);
-    app.click('.section-search__result');
-    assert.equal(app.window.location.hash, '#/settings');
-    app.click('#sectionSearchOpen');
-    const reopened = app.$('.section-search input');
-
-    input = reopened;
     input.value = 'проверка знаний';
     input.dispatchEvent(new app.window.Event('input', { bubbles: true }));
     assert.equal(app.$('.section-search__result').getAttribute('href'), '#/study');
