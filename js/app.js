@@ -47,8 +47,30 @@
       }
     });
   }
+  let feedbackUnread = false;
+  function updateFeedbackUnread(unread) {
+    feedbackUnread = !!unread;
+    if (profileUnread) profileUnread.hidden = !feedbackUnread;
+    const destinations = [
+      profileAdminFeedbackLink,
+      root.querySelector('[data-hub-card="admin-feedback"]')
+    ].filter(Boolean);
+    destinations.forEach((link) => {
+      let dot = link.querySelector('.settings-dot');
+      if (feedbackUnread && !dot) {
+        dot = document.createElement('span');
+        dot.className = 'settings-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        link.appendChild(dot);
+      } else if (!feedbackUnread && dot) {
+        dot.remove();
+      }
+      if (feedbackUnread) link.setAttribute('aria-label', 'Входящие отзывы (есть новые сообщения)');
+      else link.removeAttribute('aria-label');
+    });
+  }
   window.addEventListener('medzo-feedback-unread', (event) => {
-    if (profileUnread) profileUnread.hidden = !(event.detail && event.detail.unread);
+    updateFeedbackUnread(event.detail && event.detail.unread);
   });
   // feedback.js загружается раньше app.js и мог опубликовать событие до регистрации слушателя.
   if (window.MedzoFeedback && window.MedzoFeedback.refreshUnread) window.MedzoFeedback.refreshUnread();
@@ -926,6 +948,8 @@
     updateNav(route.name);
     ui.newYearGift(route.name);
     ui.settingsTip(route.name);
+    // Событие о новых отзывах может прийти до или после отрисовки профиля.
+    updateFeedbackUnread(feedbackUnread);
     const routeKey = route.name + ':' + JSON.stringify(route.params);
     if (routeKey !== lastRouteKey) {
       window.scrollTo(0, 0);
