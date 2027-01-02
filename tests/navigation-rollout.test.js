@@ -47,7 +47,7 @@ test('первая установка (пустое хранилище) — ср
   assert.equal(saved().schema, 1);
   assert.equal(saved().cohort, 'new');
   assert.equal(nav.prompt('dashboard').kind, 'notice');
-  assert.match(nav.prompt('dashboard').text, /особенно ценны отзывы тех, кто пользовался прежней версией/);
+  assert.match(nav.prompt('dashboard').text, /учебные данные и прогресс сохранены/);
 });
 
 test('обновление: данные прежней версии без состояния навигации — прежняя навигация и предложение', () => {

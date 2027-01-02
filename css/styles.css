@@ -2899,13 +2899,31 @@ html.tg-fullscreen .topbar { padding-top: var(--focus-top); }
 .leaderboard__personal span { font-weight: 700; }
 .leaderboard__personal strong { font-size: 1.4rem; color: var(--primary); font-variant-numeric: tabular-nums; }
 .leaderboard__personal small { color: var(--muted); }
+/* Узкая шапка (телефон с масштабом 200% даёт те же ~195–390px): кнопка поиска
+   добавляет 40px, поэтому до 400px ужимаем иконки, прячем флаг, шеврон и
+   переключатель темы (он дублируется в настройках «Оформление»). */
+@container (max-width: 400px) {
+  .topbar__inner { gap: 4px; padding-inline: 6px; }
+  html[data-navigation="new"] body .topbar__inner { gap: 4px; padding-inline: 6px; }
+  .brand__text strong { font-size: .8rem; }
+  .brand__flag { display: none; }
+  .topbar .icon-btn { width: 36px; height: 36px; min-height: 36px; }
+  .topbar-profile { width: 36px; height: 36px; }
+  .topbar-profile-wrap.is-new-nav .topbar-profile__chevron { display: none; }
+  .topbar .topbar-fullscreen:not([hidden]) ~ [data-action="toggle-theme"] { display: none; }
+}
 /* Without the former menu control, all header actions fit on one line even at high zoom. */
 @container (max-width: 250px) {
   .topbar__inner { flex-wrap: nowrap; gap: 3px; padding-inline: 5px; }
+  html[data-navigation="new"] body .topbar__inner { gap: 3px; padding-inline: 5px; }
   .brand { flex: 1 1 0; min-width: 0; }
-  .topbar .icon-btn, .topbar-profile { width: 36px; height: 36px; min-height: 36px; }
-  .brand__text strong { font-size: .68rem; }
-  .brand__flag { width: 13px; height: 8px; }
+  .brand__text { min-width: 0; }
+  .brand__text .brand__meta { display: none; }
+  .topbar .icon-btn { width: 32px; height: 32px; min-height: 32px; }
+  .topbar-profile { width: 36px; height: 36px; }
+  .topbar-profile-wrap.is-new-nav .topbar-profile__chevron { display: none; }
+  .brand__text strong { font-size: .62rem; }
+  .brand__flag { display: none; }
 }
 
 .course-sidebar__heading strong { font-size: .85rem; overflow-wrap: normal; }
@@ -3205,6 +3223,14 @@ body { container: viewport-shell / inline-size; }
 .course-sidebar__toggle > .gift-dot { top: 6px; right: 6px; }
 .course-sidebar.is-expanded .course-sidebar__toggle > .gift-dot { display: none; }
 .appearance-card--gift > .gift-dot { z-index: 1; top: 10px; right: 10px; width: 12px; height: 12px; }
+/* Точки в новой навигации: настройки — в меню профиля, новинки «Наград» — у «Моего прогресса». */
+.topbar-profile-menu a { position: relative; }
+.topbar-profile-menu .settings-dot { top: 50%; right: 10px; transform: translateY(-50%); }
+.view [data-hub-card] { position: relative; }
+.view [data-hub-card] .settings-dot { top: 12px; right: 12px; }
+.mobile-nav a { position: relative; }
+.primary-nav .gift-dot { top: 4px; right: 4px; }
+.mobile-nav .gift-dot { top: 5px; right: 5px; }
 .settings-hint { position: fixed; z-index: 80; right: 20px; bottom: 20px; width: min(360px, calc(100% - 24px)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); animation: settings-hint-in .25s var(--ease); }
 .settings-hint__icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--primary-soft); color: var(--primary); }
 .settings-hint__body { display: grid; gap: 2px; align-content: center; }
@@ -3346,14 +3372,9 @@ html[data-navigation="new"] .topbar-settings { display: none !important; }
 html[data-navigation="new"] body:not([data-subject="admin"]) #histologySidebar,
 html[data-navigation="new"] body:not([data-subject="admin"]) #adminSidebar { display: none !important; }
 
-/* Под шапкой — только выбранная база анатомии; пути нет. */
-html[data-navigation="new"] .context-nav > :not(.context-nav__base) { display: none !important; }
-html[data-navigation="new"] .context-nav__base { margin-left: 0; }
-html[data-navigation="new"] .context-nav.is-empty { display: none; }
-@media (max-width: 700px) {
-  /* На телефоне строка остаётся и пустой: в ней место для кнопки бокового меню. */
-  html[data-navigation="new"] .context-nav.is-empty { display: flex; }
-}
+/* Путь под шапкой одинаковый в обеих навигациях: предмет, текущий раздел и бейдж
+   базы. Иначе на вложенных экранах («Награды и оформление» из «Моего прогресса»,
+   разделы «Сообщества») непонятно, где находишься и куда дальше. */
 
 
 html[data-navigation="new"] .training-back-nav {
@@ -3462,3 +3483,50 @@ html[data-navigation="new"].focus-mode .mobile-nav { display: none !important; }
 .key-settings > summary::after { content: '⌄'; flex: 0 0 auto; color: var(--text-2); font-size: 1.15em; transition: transform .18s ease; }
 .key-settings[open] > summary::after { transform: rotate(180deg); }
 .key-settings:not([open]) > :not(summary) { display: none; }
+
+
+/* Компактное знакомство с новым оформлением — не должно конкурировать с содержимым страницы. */
+.nav-prompt.nav-prompt--notice { max-width: 920px; margin: 8px auto 0; padding: 8px 12px; gap: 8px 12px; border-radius: 12px; box-shadow: none; }
+.nav-prompt--notice .nav-prompt__copy { flex: 1 1 260px; gap: 1px; }
+.nav-prompt--notice .nav-prompt__copy strong { font-size: .86rem; }
+.nav-prompt--notice .nav-prompt__copy span { font-size: .78rem; line-height: 1.35; }
+.nav-prompt--notice .nav-prompt__actions { flex: none; gap: 5px; }
+.nav-prompt--notice .nav-prompt__actions .btn { min-height: 34px; padding: 6px 10px; font-size: .78rem; }
+.nav-prompt--notice .nav-prompt__close { width: 28px; min-width: 28px; height: 28px; }
+.pwa-install__row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.pwa-install__copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pwa-install__copy strong { font-size: .9rem; }
+.pwa-install__copy span { color: var(--text-2); font-size: .82rem; line-height: 1.45; }
+.pwa-install__copy [data-status="installed"] { color: var(--ok); }
+.pwa-install__copy [data-status="unavailable"] { color: var(--muted); }
+.pwa-install__row .btn { flex: none; }
+.section-search { width: min(520px, calc(100% - 24px)); max-width: none; max-height: min(680px, calc(100dvh - 24px)); margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 24px 70px rgba(4, 10, 30, .32); }
+.section-search[open] { display: flex; flex-direction: column; }
+.section-search::backdrop { background: rgba(8, 13, 30, .58); }
+.section-search__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 22px 14px; }
+.section-search__head h2 { font-size: 1.05rem; }
+.section-search__head p { margin-top: 3px; color: var(--muted); font-size: .8rem; }
+.section-search__close { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 1.25rem; line-height: 1; }
+.section-search__field { display: flex; align-items: center; gap: 10px; margin: 0 22px 14px; padding: 0 12px; min-height: 48px; border: 1px solid var(--primary-border); border-radius: 12px; background: var(--surface-2); }
+.section-search__field svg { flex: none; width: 19px; height: 19px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
+.section-search__field input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 1rem; }
+.section-search__results { min-height: 72px; max-height: min(430px, 55dvh); overflow-y: auto; padding: 0 12px 12px; }
+.section-search__result { display: flex; flex-direction: column; gap: 3px; padding: 12px 10px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.section-search__result + .section-search__result { border-top: 1px solid var(--border); }
+.section-search__result:hover, .section-search__result:focus-visible { outline: 0; background: var(--primary-soft); }
+.section-search__result strong { font-size: .88rem; }
+.section-search__result span { color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.section-search__empty { padding: 18px 10px; color: var(--muted); font-size: .84rem; text-align: center; }
+@media (max-width: 700px) {
+  .nav-prompt.nav-prompt--notice { margin: 8px 12px 0 46px; padding: 8px 10px; flex-direction: row; align-items: center; }
+  .nav-prompt--notice .nav-prompt__copy { flex-basis: 100%; }
+  .nav-prompt--notice .nav-prompt__actions { justify-content: flex-start; }
+  .pwa-install__row { align-items: stretch; flex-direction: column; }
+  .pwa-install__row .btn { width: 100%; justify-content: center; }
+  .section-search__head { padding: 17px 16px 12px; }
+  .section-search__field { margin: 0 16px 12px; }
+}
+
+.pwa-install [hidden] { display: none !important; }
+.section-search-trigger .icon { width: 19px; height: 19px; }
+.nav-prompt--notice .nav-prompt__actions { display: flex; flex-wrap: wrap; }

@@ -44,6 +44,10 @@ test('после выбора база запоминается; маршрут 
   assert.equal(AT.nextRoute('skills'), '#/anatomy-skills');
   assert.equal(AT.nextRoute('javascript:alert(1)'), null);
   assert.equal(AT.nextRoute(undefined), null);
+  assert.equal(AT.baseSwitchTarget('#/study', undefined), '#/study', 'обычная смена базы сохраняет текущий раздел');
+  assert.equal(AT.baseSwitchTarget('#/settings?section=data', null), '#/settings?section=data', 'сохраняются параметры текущего маршрута');
+  assert.equal(AT.baseSwitchTarget('#/tests?next=train', 'train'), '#/train', 'первый выбор базы из онбординга ведёт в запрошенный раздел');
+  assert.equal(AT.baseSwitchTarget('/', undefined), '#/', 'некорректный адрес безопасно заменяется главной');
 });
 
 test('главная: у новичка «Тесты» и «Навыки» ведут в «Базы» с ?next=, у остальных — сразу в раздел', () => {
@@ -60,7 +64,7 @@ test('«Базы» объясняют, зачем человек здесь, и 
   // Та же база: выбор запоминается и сразу переход; другая — через смену базы с перезагрузкой.
   assert.match(study, /if\(id===select\.value\)\{if\(AT\.markBaseChosen\)AT\.markBaseChosen\(id\);AT\.go\(AT\.nextRoute\(next\)\);return;\}/);
   assert.match(study, /select\.dataset\.nextRoute=next;/);
-  assert.match(app, /location\.hash = NEXT_ROUTES\[moduleSelect\.dataset\.nextRoute\] \|\| '#\/';/);
+  assert.match(app, /location\.hash = AT\.baseSwitchTarget\(location\.hash, moduleSelect\.dataset\.nextRoute\);/);
   // Для навыков подсказываем, у каких баз они есть.
   assert.match(study, /AT\.materialsFor\(option\.value\)\.skills\.length\?' · есть навыки'/);
 });
