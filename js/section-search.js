@@ -86,6 +86,8 @@
     input.focus();
   }
   toggle.addEventListener('click', open);
+  const closeButton = dialog.querySelector('[data-search-close]');
+  if (closeButton) closeButton.addEventListener('click', () => dialog.close());
   input.addEventListener('input', render);
   dialog.addEventListener('click', event => {
     if (event.target === dialog) dialog.close();
